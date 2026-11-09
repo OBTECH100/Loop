@@ -14,6 +14,15 @@ describe("demo seed", () => {
     expect(channels.length).toBe(5);
   });
 
+  it("labels the demo feedback and links it to themes inside the same workspace", async () => {
+    const r = await seedDemoWorkspace(testPrisma);
+    const unlabeled = await testPrisma.feedback.count({ where: { workspaceId: r.workspaceId, sentiment: null } });
+    expect(unlabeled).toBe(0);
+    expect(r.themeCount).toBeGreaterThan(5);
+    const links = await testPrisma.feedbackTheme.findMany({ where: { workspaceId: r.workspaceId } });
+    expect(links.length).toBeGreaterThan(10);
+  });
+
   it("stores bcrypt hashes that verify against the documented demo passwords", async () => {
     for (const d of DEMO_USERS) {
       const u = await testPrisma.user.findUniqueOrThrow({ where: { email: d.email } });

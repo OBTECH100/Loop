@@ -274,6 +274,10 @@ describe("analytics (hand-calculated fixture)", () => {
     await testPrisma.feedback.deleteMany({ where: { workspaceId: B.ws.id, content: { in: ["cur-pos", "cur-neg-1"] } } });
     expect((await getOverview(bCtx, q(), NOW)).total).toBe(3);
     expect((await getOverview(ctx, q(), NOW)).total).toBe(5);
+    const sum = async (c: AuthContext) => (await getVolume(c, q(), NOW)).points.reduce((n, pt) => n + pt.count, 0);
+    expect(await sum(bCtx)).toBe(3);
+    expect(await sum(ctx)).toBe(5);
+    expect((await getSentiment(bCtx, q(), NOW)).total).toBe(3);
     expect((await getThemes(bCtx, q(), 8, NOW)).themes.find((t) => t.name === "Billing")?.count).toBe(2);
     expect((await getThemes(ctx, q(), 8, NOW)).themes.find((t) => t.name === "Billing")?.count).toBe(3);
   });

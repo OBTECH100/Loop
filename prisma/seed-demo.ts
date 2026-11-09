@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { Channel, Role, type PrismaClient } from "@prisma/client";
+import { Channel, ClassificationStatus, Role, Sentiment, type PrismaClient } from "@prisma/client";
 import { feedbackHash } from "../src/lib/server-utils";
 
 /** Demo-only credentials. They exist solely in the seeded demo workspace; never reuse them. */
@@ -37,6 +37,26 @@ const SAMPLE: Array<[number, Channel, string, string]> = [
   [17, "APP_STORE_REVIEW", "iOS user", "Does what it says. Nothing special, nothing broken."],
 ];
 
+
+/**
+ * Seed-provided labels, in the same order as SAMPLE. These stand in for classification so the demo
+ * dashboard has data on first run. They are NOT AI output; the AI release re-classifies on demand.
+ */
+const LABELS: Array<[Sentiment, number, string, string[]]> = [
+  ["NEGATIVE", -0.8, "Billing", ["Billing issues", "Slow support response"]],
+  ["NEGATIVE", -0.4, "Reports", ["Export problems"]],
+  ["POSITIVE", 0.85, "Onboarding", ["Onboarding experience"]],
+  ["NEUTRAL", -0.1, "Tagging", ["Feature requests"]],
+  ["NEUTRAL", 0, "Security", ["Feature requests", "Enterprise security"]],
+  ["NEGATIVE", -0.7, "Search", ["Performance"]],
+  ["NEGATIVE", -0.5, "Notifications", ["Notification overload"]],
+  ["POSITIVE", 0.9, "Support", ["Helpful support"]],
+  ["NEGATIVE", -0.8, "Import", ["Data import issues"]],
+  ["NEUTRAL", 0, "Security", ["Feature requests", "Enterprise security"]],
+  ["NEGATIVE", -0.4, "Pricing", ["Pricing clarity"]],
+  ["NEUTRAL", 0.05, "General", []],
+];
+
 export async function seedDemoWorkspace(prisma: PrismaClient, now = new Date()) {
   // Re-running resets the demo workspace to a known state (cascade removes its users and feedback).
   await prisma.workspace.deleteMany({ where: { slug: DEMO_SLUG } });
@@ -58,9 +78,22 @@ export async function seedDemoWorkspace(prisma: PrismaClient, now = new Date()) 
       customerLabel,
       submittedAt,
       contentHash: feedbackHash(content, channel, customerLabel, submittedAt),
+      sentiment: LABELS[i][0], sentimentScore: LABELS[i][1], featureArea: LABELS[i][2],
+      explanation: "Seed data label (not AI output).", classificationStatus: ClassificationStatus.CLASSIFIED, classifiedAt: submittedAt,
       status: (i % 4 === 0 ? "REVIEWED" : i % 7 === 0 ? "ACTIONED" : "NEW") as "NEW" | "REVIEWED" | "ACTIONED",
     };
   });
   await prisma.feedback.createMany({ data: rows });
-  return { workspaceId: ws.id, feedbackCount: rows.length, users: DEMO_USERS.length };
+
+  const themeNames = [...new Set(LABELS.flatMap((l) => l[3]))];
+  await prisma.theme.createMany({ data: themeNames.map((name) => ({ workspaceId: ws.id, name })) });
+  const [themes, stored] = await Promise.all([
+    prisma.theme.findMany({ where: { workspaceId: ws.id }, select: { id: true, name: true } }),
+    prisma.feedback.findMany({ where: { workspaceId: ws.id }, select: { id: true, contentHash: true } }),
+  ]);
+  const themeId = new Map(themes.map((t) => [t.name, t.id]));
+  const feedbackId = new Map(stored.map((f) => [f.contentHash, f.id]));
+  const links = rows.flatMap((r, i) => LABELS[i][3].map((name) => ({ workspaceId: ws.id, feedbackId: feedbackId.get(r.contentHash)!, themeId: themeId.get(name)!, confidence: 1 })));
+  await prisma.feedbackTheme.createMany({ data: links });
+  return { workspaceId: ws.id, feedbackCount: rows.length, users: DEMO_USERS.length, themeCount: themeNames.length };
 }

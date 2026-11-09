@@ -1,20 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { format } from "date-fns";
+import { Sentiment } from "@prisma/client";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
-import { Badge, SentimentBadge, StatusBadge } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { inputClass } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { AddFeedbackForm } from "@/components/inbox/add-feedback-form";
-import { FeedbackActions } from "@/components/inbox/feedback-actions";
+import { ImportPanel } from "@/components/inbox/import-panel";
+import { InboxList } from "@/components/inbox/inbox-list";
 import { requirePageContext } from "@/lib/guards";
 import { can } from "@/lib/permissions";
-import { CHANNELS, CHANNEL_LABEL, STATUSES, STATUS_LABEL } from "@/lib/labels";
+import { CHANNELS, CHANNEL_LABEL, SENTIMENT_LABEL, STATUSES, STATUS_LABEL } from "@/lib/labels";
 import { listFeedbackQuerySchema } from "@/lib/validations/feedback";
-import { listFeedback } from "@/services/feedback.service";
+import { listFeedback, listThemeOptions } from "@/services/feedback.service";
 
 export const metadata: Metadata = { title: "Feedback inbox" };
 export const dynamic = "force-dynamic";
+
+const iso = (d?: Date) => (d ? d.toISOString().slice(0, 10) : "");
 
 export default async function InboxPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
   const ctx = await requirePageContext("feedback:read");
@@ -25,46 +28,52 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
   );
   const parsed = listFeedbackQuerySchema.safeParse(flat);
   const query = parsed.success ? parsed.data : listFeedbackQuerySchema.parse({});
-  const result = await listFeedback(ctx, query);
+  const [result, themes] = await Promise.all([listFeedback(ctx, query), listThemeOptions(ctx)]);
   const canWrite = can(ctx.role, "feedback:write");
 
-  const href = (page: number) => {
-    const p = new URLSearchParams(
-      Object.entries({ q: query.q, channel: query.channel, status: query.status, page: String(page) }).filter(([, v]) => v) as [
-        string,
-        string,
-      ][],
-    );
-    return `/inbox?${p.toString()}`;
+  const active = {
+    q: query.q,
+    channel: query.channel,
+    status: query.status,
+    sentiment: query.sentiment,
+    theme: query.theme,
+    from: iso(query.from),
+    to: iso(query.to),
   };
-  const filtered = !!(query.q || query.channel || query.status);
+  const filtered = Object.values(active).some(Boolean);
+  const href = (page: number) =>
+    `/inbox?${new URLSearchParams([...Object.entries(active).filter(([, v]) => v), ["page", String(page)]] as [string, string][]).toString()}`;
 
   return (
     <>
-      <PageHeader
-        title="Feedback inbox"
-        description="Everything customers have told you, newest first."
-        action={canWrite ? undefined : <Badge>Read-only access</Badge>}
-      />
+      <PageHeader title="Feedback inbox" description="Everything customers have told you, newest first." action={canWrite ? undefined : <Badge>Read-only access</Badge>} />
+      {!parsed.success && (
+        <p role="alert" className="mb-4 rounded-lg bg-negative-50 px-3 py-2 text-sm text-negative-700">
+          Some filters were not valid and were ignored.
+        </p>
+      )}
       {canWrite && (
-        <div className="mb-5">
+        <div className="mb-5 space-y-3">
           <AddFeedbackForm />
+          <ImportPanel />
         </div>
       )}
 
-      <form method="get" className="mb-4 grid gap-3 sm:grid-cols-[1fr_11rem_9rem_auto]" role="search">
-        <input
-          name="q"
-          defaultValue={query.q}
-          placeholder="Search feedback or customer"
-          aria-label="Search feedback"
-          className={inputClass}
-        />
+      <form method="get" role="search" aria-label="Filter feedback" className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <input name="q" defaultValue={query.q} placeholder="Search words, “phrases”, or customer" aria-label="Search feedback" className={`${inputClass} lg:col-span-2`} />
         <select name="channel" defaultValue={query.channel ?? ""} aria-label="Channel" className={inputClass}>
           <option value="">All channels</option>
           {CHANNELS.map((c) => (
             <option key={c} value={c}>
               {CHANNEL_LABEL[c]}
+            </option>
+          ))}
+        </select>
+        <select name="sentiment" defaultValue={query.sentiment ?? ""} aria-label="Sentiment" className={inputClass}>
+          <option value="">All sentiment</option>
+          {Object.values(Sentiment).map((s) => (
+            <option key={s} value={s}>
+              {SENTIMENT_LABEL[s]}
             </option>
           ))}
         </select>
@@ -76,9 +85,32 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
             </option>
           ))}
         </select>
-        <Button type="submit" variant="secondary">
-          Apply
-        </Button>
+        <select name="theme" defaultValue={query.theme ?? ""} aria-label="Theme" className={inputClass}>
+          <option value="">{themes.length ? "All themes" : "No themes yet"}</option>
+          {themes.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+        <label className="flex items-center gap-2 text-xs text-ink-soft">
+          From
+          <input type="date" name="from" defaultValue={iso(query.from)} className={inputClass} />
+        </label>
+        <label className="flex items-center gap-2 text-xs text-ink-soft">
+          To
+          <input type="date" name="to" defaultValue={iso(query.to)} className={inputClass} />
+        </label>
+        <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
+          <Button type="submit" variant="secondary">
+            Apply filters
+          </Button>
+          {filtered && (
+            <Link href="/inbox">
+              <Button variant="ghost">Clear</Button>
+            </Link>
+          )}
+        </div>
       </form>
 
       <Card>
@@ -86,11 +118,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
           <EmptyState
             title={filtered ? "Nothing matches those filters" : "No feedback yet"}
             description={
-              filtered
-                ? "Try a different search or clear the filters."
-                : canWrite
-                  ? "Add your first piece of feedback above."
-                  : "An analyst or admin needs to add feedback first."
+              filtered ? "Try different words or clear the filters." : canWrite ? "Add feedback, import a CSV, or generate sample data above." : "An analyst or admin needs to add feedback first."
             }
             action={
               filtered ? (
@@ -103,35 +131,12 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
             }
           />
         ) : (
-          <ul className="divide-y divide-surface-line">
-            {result.items.map((f) => (
-              <li key={f.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0 max-w-2xl">
-                  <p className="text-sm text-ink">{f.content}</p>
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-faint">
-                    <Badge>{CHANNEL_LABEL[f.channel]}</Badge>
-                    <SentimentBadge sentiment={f.sentiment} />
-                    {f.featureArea && <Badge>{f.featureArea}</Badge>}
-                    {f.themes.map((t) => (
-                      <Badge key={t.theme.id} className="bg-brand-50 text-brand-700">
-                        {t.theme.name}
-                      </Badge>
-                    ))}
-                    <span>
-                      {format(f.submittedAt, "d MMM yyyy")}
-                      {f.customerLabel ? ` · ${f.customerLabel}` : ""}
-                    </span>
-                  </div>
-                </div>
-                {canWrite ? <FeedbackActions id={f.id} status={f.status} /> : <StatusBadge status={f.status} />}
-              </li>
-            ))}
-          </ul>
+          <InboxList canWrite={canWrite} items={result.items.map((f) => ({ ...f, submittedAt: f.submittedAt.toISOString() }))} />
         )}
         {result.total > 0 && (
           <nav className="flex items-center justify-between border-t border-surface-line px-5 py-3 text-sm" aria-label="Pagination">
             <p className="text-ink-soft">
-              Page {result.page} of {result.totalPages} · {result.total.toLocaleString()} items
+              Page {result.page} of {result.totalPages} · {result.total.toLocaleString()} {result.total === 1 ? "item" : "items"}
             </p>
             <div className="flex gap-2">
               {result.page > 1 && (
