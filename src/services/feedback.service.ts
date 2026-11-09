@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { conflict, notFound } from "@/lib/errors";
 import { feedbackHash } from "@/lib/server-utils";
 import type { AuthContext } from "@/lib/session";
-import type { CreateFeedbackInput, ListFeedbackQuery } from "@/lib/validations/feedback";
+import type { BulkFeedbackInput, CreateFeedbackInput, ListFeedbackQuery } from "@/lib/validations/feedback";
 import type { FeedbackStatus } from "@prisma/client";
 
 const feedbackSelect = {
@@ -25,27 +25,58 @@ const feedbackSelect = {
 // Every function below takes the AuthContext and puts ctx.workspaceId in the WHERE clause.
 // Looking up by id alone (findUnique({ id })) is forbidden — it is how cross-tenant leaks happen.
 
+const MAX_SEARCH_MATCHES = 5000;
+
+/**
+ * Full-text search (Postgres tsvector, English stemming, web-search syntax such as "quoted phrase" and -exclude)
+ * plus a substring match on the customer label. Always scoped to the workspace.
+ */
+async function searchFeedbackIds(workspaceId: string, q: string): Promise<string[]> {
+  const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "Feedback"
+    WHERE "workspaceId" = ${workspaceId}
+      AND (to_tsvector('english', "content") @@ websearch_to_tsquery('english', ${q}) OR "customerLabel" ILIKE ${like})
+    LIMIT ${MAX_SEARCH_MATCHES}`;
+  return rows.map((r) => r.id);
+}
+
 export async function listFeedback(ctx: AuthContext, query: ListFeedbackQuery) {
+  const ids = query.q ? await searchFeedbackIds(ctx.workspaceId, query.q) : null;
+  const submittedAt: Prisma.DateTimeFilter | undefined =
+    query.from || query.to ? { ...(query.from && { gte: query.from }), ...(query.to && { lt: new Date(query.to.getTime() + 86_400_000) }) } : undefined;
   const where: Prisma.FeedbackWhereInput = {
     workspaceId: ctx.workspaceId,
+    ...(ids && { id: { in: ids } }),
     ...(query.channel && { channel: query.channel }),
     ...(query.status && { status: query.status }),
     ...(query.sentiment && { sentiment: query.sentiment }),
-    ...(query.q && {
-      OR: [{ content: { contains: query.q, mode: "insensitive" } }, { customerLabel: { contains: query.q, mode: "insensitive" } }],
-    }),
+    ...(submittedAt && { submittedAt }),
+    // theme id is matched together with workspaceId, so a foreign theme id simply matches nothing
+    ...(query.theme && { themes: { some: { themeId: query.theme, workspaceId: ctx.workspaceId } } }),
   };
   const [items, total] = await Promise.all([
     prisma.feedback.findMany({
-      where,
-      select: feedbackSelect,
-      orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
-      skip: (query.page - 1) * query.pageSize,
-      take: query.pageSize,
+      where, select: feedbackSelect, orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
+      skip: (query.page - 1) * query.pageSize, take: query.pageSize,
     }),
     prisma.feedback.count({ where }),
   ]);
   return { items, page: query.page, pageSize: query.pageSize, total, totalPages: Math.max(1, Math.ceil(total / query.pageSize)) };
+}
+
+export async function listThemeOptions(ctx: AuthContext) {
+  return prisma.theme.findMany({ where: { workspaceId: ctx.workspaceId }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+}
+
+/** Bulk status change / delete. Ids from other workspaces match nothing, so `affected` can be lower than `requested`. */
+export async function bulkFeedback(ctx: AuthContext, input: BulkFeedbackInput) {
+  const where = { id: { in: input.ids }, workspaceId: ctx.workspaceId };
+  const { count } =
+    input.action === "status"
+      ? await prisma.feedback.updateMany({ where, data: { status: input.status } })
+      : await prisma.feedback.deleteMany({ where });
+  return { requested: input.ids.length, affected: count };
 }
 
 export async function getFeedback(ctx: AuthContext, id: string) {
