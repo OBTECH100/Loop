@@ -17,19 +17,44 @@ export const dynamic = "force-dynamic";
 
 export default async function FeedbackDetailPage({ params }: { params: { id: string } }) {
   const ctx = await requirePageContext("feedback:read");
-  const f = await getFeedback(ctx, params.id.slice(0, 64)).catch((e) => { if (e instanceof ApiError && e.status === 404) notFound(); throw e; });
+  const f = await getFeedback(ctx, params.id.slice(0, 64)).catch((e) => {
+    if (e instanceof ApiError && e.status === 404) notFound();
+    throw e;
+  });
   const rows: [string, React.ReactNode][] = [
     ["Channel", CHANNEL_LABEL[f.channel]],
     ["Customer", f.customerLabel ?? "Not recorded"],
     ["Received", format(f.submittedAt, "d MMMM yyyy")],
     ["Added to LOOP", format(f.createdAt, "d MMM yyyy, HH:mm")],
     ["Feature area", f.featureArea ?? "Not classified yet"],
-    ["Sentiment", <span key="s" className="flex items-center gap-2"><SentimentBadge sentiment={f.sentiment} />{f.sentimentScore !== null && <span className="text-ink-soft">score {f.sentimentScore.toFixed(2)}</span>}</span>],
-    ["Themes", f.themes.length ? <span key="t" className="flex flex-wrap gap-1.5">{f.themes.map((t) => <Badge key={t.theme.id} className="bg-brand-50 text-brand-700">{t.theme.name}</Badge>)}</span> : "None assigned yet"],
+    [
+      "Sentiment",
+      <span key="s" className="flex items-center gap-2">
+        <SentimentBadge sentiment={f.sentiment} />
+        {f.sentimentScore !== null && <span className="text-ink-soft">score {f.sentimentScore.toFixed(2)}</span>}
+      </span>,
+    ],
+    [
+      "Themes",
+      f.themes.length ? (
+        <span key="t" className="flex flex-wrap gap-1.5">
+          {f.themes.map((t) => (
+            <Badge key={t.theme.id} className="bg-brand-50 text-brand-700">
+              {t.theme.name}
+            </Badge>
+          ))}
+        </span>
+      ) : (
+        "None assigned yet"
+      ),
+    ],
   ];
   return (
     <>
-      <Link href="/inbox" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-ink-soft hover:text-ink"><ArrowLeft size={15} aria-hidden="true" />Back to inbox</Link>
+      <Link href="/inbox" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-ink-soft hover:text-ink">
+        <ArrowLeft size={15} aria-hidden="true" />
+        Back to inbox
+      </Link>
       <Card className="max-w-3xl p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h1 className="text-lg font-semibold text-ink">Feedback</h1>
@@ -38,7 +63,12 @@ export default async function FeedbackDetailPage({ params }: { params: { id: str
         <blockquote className="mt-4 whitespace-pre-wrap border-l-2 border-brand-600 pl-4 text-ink">{f.content}</blockquote>
         {f.explanation && <p className="mt-4 rounded-lg bg-ai-50 px-3 py-2 text-sm text-ai-700">{f.explanation}</p>}
         <dl className="mt-6 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-[9rem_1fr]">
-          {rows.map(([k, v]) => (<div key={k} className="contents"><dt className="text-ink-soft">{k}</dt><dd className="text-ink">{v}</dd></div>))}
+          {rows.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-ink-soft">{k}</dt>
+              <dd className="text-ink">{v}</dd>
+            </div>
+          ))}
         </dl>
       </Card>
     </>

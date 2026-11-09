@@ -63,7 +63,9 @@ export function ImportPanel() {
         method: "POST",
         body: { count: Number(f.get("count")), ...(channel ? { channel } : {}) },
       });
-      setSimMsg(`Added ${r.created} simulated ${r.created === 1 ? "item" : "items"}${r.skipped ? ` (${r.skipped} skipped as duplicates)` : ""}.`);
+      setSimMsg(
+        `Added ${r.created} simulated ${r.created === 1 ? "item" : "items"}${r.skipped ? ` (${r.skipped} skipped as duplicates)` : ""}.`,
+      );
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not generate sample feedback.");
@@ -114,8 +116,13 @@ export function ImportPanel() {
             <h2 className="font-medium text-ink">Import feedback from CSV</h2>
             <p className="mt-1 text-sm text-ink-soft">
               Columns: <code className="rounded bg-surface px-1">content</code>, <code className="rounded bg-surface px-1">channel</code>,{" "}
-              <code className="rounded bg-surface px-1">customer_label</code>, <code className="rounded bg-surface px-1">created_at</code>. Up to 5,000 rows and 2 MB.{" "}
-              <a href="/loop-feedback-template.csv" download className="inline-flex items-center gap-1 font-medium text-brand-600 hover:underline">
+              <code className="rounded bg-surface px-1">customer_label</code>, <code className="rounded bg-surface px-1">created_at</code>.
+              Up to 5,000 rows and 2 MB.{" "}
+              <a
+                href="/loop-feedback-template.csv"
+                download
+                className="inline-flex items-center gap-1 font-medium text-brand-600 hover:underline"
+              >
                 <Download size={13} aria-hidden="true" />
                 Download template
               </a>
@@ -181,8 +188,8 @@ export function ImportPanel() {
           <div>
             <h2 className="font-medium text-ink">Simulate channel feedback</h2>
             <p className="mt-1 text-sm text-ink-soft">
-              Generates realistic <strong>sample</strong> feedback so you can explore LOOP. This is a simulation: LOOP is not connected to live support, app-store, survey, CRM or
-              community platforms. Simulated items are labelled “(simulated)”.
+              Generates realistic <strong>sample</strong> feedback so you can explore LOOP. This is a simulation: LOOP is not connected to
+              live support, app-store, survey, CRM or community platforms. Simulated items are labelled “(simulated)”.
             </p>
           </div>
           <FormAlert message={error} />

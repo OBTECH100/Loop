@@ -22,14 +22,22 @@ const fmtDay = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", mont
 
 export default async function DashboardPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
   const ctx = await requirePageContext("analytics:read");
-  const flat = Object.fromEntries(Object.entries(searchParams).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]).filter(([, v]) => v));
+  const flat = Object.fromEntries(
+    Object.entries(searchParams)
+      .map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
+      .filter(([, v]) => v),
+  );
   const parsed = analyticsQuerySchema.safeParse(flat);
-  const filterError = parsed.success ? null : parsed.error.issues[0]?.message ?? "Those filters are not valid.";
+  const filterError = parsed.success ? null : (parsed.error.issues[0]?.message ?? "Those filters are not valid.");
   const query = parsed.success ? parsed.data : analyticsQuerySchema.parse({});
   const period = resolvePeriod(query);
 
   const [overview, volume, sentiment, themes, trends, recent] = await Promise.all([
-    getOverview(ctx, query), getVolume(ctx, query), getSentiment(ctx, query), getThemes(ctx, query), getTrends(ctx, query),
+    getOverview(ctx, query),
+    getVolume(ctx, query),
+    getSentiment(ctx, query),
+    getThemes(ctx, query),
+    getTrends(ctx, query),
     listFeedback(ctx, { page: 1, pageSize: 5, channel: query.channel }),
   ]);
   const lastDay = (d: Date) => new Date(d.getTime() - 1);
@@ -38,50 +46,130 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
 
   return (
     <>
-      <PageHeader title="Dashboard" description={`${fmtDay(period.start)} – ${fmtDay(lastDay(period.end))}, compared with ${fmtDay(period.prevStart)} – ${fmtDay(lastDay(period.prevEnd))}.`} />
+      <PageHeader
+        title="Dashboard"
+        description={`${fmtDay(period.start)} – ${fmtDay(lastDay(period.end))}, compared with ${fmtDay(period.prevStart)} – ${fmtDay(lastDay(period.prevEnd))}.`}
+      />
 
-      <form method="get" role="search" aria-label="Dashboard filters" className="mb-5 grid gap-3 sm:grid-cols-[9rem_11rem_9rem_9rem_auto] sm:items-end">
-        <label className="text-xs font-medium text-ink-soft">Period
-          <select name="range" defaultValue={query.range} className={`${inputClass} mt-1`}><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option></select>
+      <form
+        method="get"
+        role="search"
+        aria-label="Dashboard filters"
+        className="mb-5 grid gap-3 sm:grid-cols-[9rem_11rem_9rem_9rem_auto] sm:items-end"
+      >
+        <label className="text-xs font-medium text-ink-soft">
+          Period
+          <select name="range" defaultValue={query.range} className={`${inputClass} mt-1`}>
+            <option value="7d">Last 7 days</option>
+            <option value="30d">Last 30 days</option>
+            <option value="90d">Last 90 days</option>
+          </select>
         </label>
-        <label className="text-xs font-medium text-ink-soft">Channel
-          <select name="channel" defaultValue={query.channel ?? ""} className={`${inputClass} mt-1`}><option value="">All channels</option>{CHANNELS.map((c) => <option key={c} value={c}>{CHANNEL_LABEL[c]}</option>)}</select>
+        <label className="text-xs font-medium text-ink-soft">
+          Channel
+          <select name="channel" defaultValue={query.channel ?? ""} className={`${inputClass} mt-1`}>
+            <option value="">All channels</option>
+            {CHANNELS.map((c) => (
+              <option key={c} value={c}>
+                {CHANNEL_LABEL[c]}
+              </option>
+            ))}
+          </select>
         </label>
-        <label className="text-xs font-medium text-ink-soft">From (optional)<input type="date" name="from" defaultValue={flat.from as string | undefined} className={`${inputClass} mt-1`} /></label>
-        <label className="text-xs font-medium text-ink-soft">To<input type="date" name="to" defaultValue={flat.to as string | undefined} className={`${inputClass} mt-1`} /></label>
-        <div className="flex gap-2"><Button type="submit" variant="secondary">Apply</Button><Link href="/dashboard"><Button variant="ghost">Reset</Button></Link></div>
+        <label className="text-xs font-medium text-ink-soft">
+          From (optional)
+          <input type="date" name="from" defaultValue={flat.from as string | undefined} className={`${inputClass} mt-1`} />
+        </label>
+        <label className="text-xs font-medium text-ink-soft">
+          To
+          <input type="date" name="to" defaultValue={flat.to as string | undefined} className={`${inputClass} mt-1`} />
+        </label>
+        <div className="flex gap-2">
+          <Button type="submit" variant="secondary">
+            Apply
+          </Button>
+          <Link href="/dashboard">
+            <Button variant="ghost">Reset</Button>
+          </Link>
+        </div>
       </form>
-      {filterError && <p role="alert" className="mb-4 rounded-lg bg-negative-50 px-3 py-2 text-sm text-negative-700">{filterError} Showing the last 30 days instead.</p>}
+      {filterError && (
+        <p role="alert" className="mb-4 rounded-lg bg-negative-50 px-3 py-2 text-sm text-negative-700">
+          {filterError} Showing the last 30 days instead.
+        </p>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Total feedback" value={overview.total.toLocaleString()} delta={overview.totalChangePct} />
-        <Kpi label="Positive" value={overview.positivePct === null ? "—" : `${overview.positivePct}%`} hint="Appears once feedback is classified" />
-        <Kpi label="Negative" value={overview.negativePct === null ? "—" : `${overview.negativePct}%`} delta={overview.negativePctChangePoints} unit="pts" goodWhen="down" hint={overview.negativePct === null ? "Appears once feedback is classified" : "No previous period to compare"} />
+        <Kpi
+          label="Positive"
+          value={overview.positivePct === null ? "—" : `${overview.positivePct}%`}
+          hint="Appears once feedback is classified"
+        />
+        <Kpi
+          label="Negative"
+          value={overview.negativePct === null ? "—" : `${overview.negativePct}%`}
+          delta={overview.negativePctChangePoints}
+          unit="pts"
+          goodWhen="down"
+          hint={overview.negativePct === null ? "Appears once feedback is classified" : "No previous period to compare"}
+        />
         <Kpi label="New in the last 7 days" value={overview.newThisWeek.toLocaleString()} hint="Rolling 7 days, up to now" />
       </div>
       {overview.unclassified > 0 && (
-        <p className="mt-3 text-sm text-ink-soft">{overview.unclassified.toLocaleString()} of {overview.total.toLocaleString()} items in this period are not classified yet, so sentiment percentages cover the other {overview.classified.toLocaleString()}.</p>
+        <p className="mt-3 text-sm text-ink-soft">
+          {overview.unclassified.toLocaleString()} of {overview.total.toLocaleString()} items in this period are not classified yet, so
+          sentiment percentages cover the other {overview.classified.toLocaleString()}.
+        </p>
       )}
 
       {noData ? (
-        <Card className="mt-6"><EmptyState title="No feedback in this period" description="Widen the date range or clear the channel filter, or add feedback in the inbox."
-          action={can(ctx.role, "feedback:write") ? <Link href="/inbox"><Button size="sm">Go to inbox</Button></Link> : undefined} /></Card>
+        <Card className="mt-6">
+          <EmptyState
+            title="No feedback in this period"
+            description="Widen the date range or clear the channel filter, or add feedback in the inbox."
+            action={
+              can(ctx.role, "feedback:write") ? (
+                <Link href="/inbox">
+                  <Button size="sm">Go to inbox</Button>
+                </Link>
+              ) : undefined
+            }
+          />
+        </Card>
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
-          <Card className="p-5 lg:col-span-2"><h2 className="mb-4 font-medium text-ink">Feedback volume</h2><VolumeChart points={volume.points} /></Card>
-          <Card className="p-5"><h2 className="mb-4 font-medium text-ink">Sentiment</h2><SentimentChart data={sentiment} /></Card>
+          <Card className="p-5 lg:col-span-2">
+            <h2 className="mb-4 font-medium text-ink">Feedback volume</h2>
+            <VolumeChart points={volume.points} />
+          </Card>
+          <Card className="p-5">
+            <h2 className="mb-4 font-medium text-ink">Sentiment</h2>
+            <SentimentChart data={sentiment} />
+          </Card>
 
           <Card className="p-5 lg:col-span-2">
             <h2 className="mb-4 font-medium text-ink">Top themes</h2>
-            {themes.themes.length === 0 ? <p className="py-8 text-center text-sm text-ink-soft">No themes yet. Themes are created by AI clustering, which arrives with the AI release.</p> : <ThemesChart themes={themes.themes} />}
+            {themes.themes.length === 0 ? (
+              <p className="py-8 text-center text-sm text-ink-soft">
+                No themes yet. Themes are created by AI clustering, which arrives with the AI release.
+              </p>
+            ) : (
+              <ThemesChart themes={themes.themes} />
+            )}
           </Card>
           <Card className="p-5">
             <h2 className="mb-4 font-medium text-ink">Channels</h2>
             <ul className="space-y-3">
               {overview.channels.map((c) => (
                 <li key={c.channel}>
-                  <div className="mb-1 flex justify-between text-sm"><span className="text-ink-soft">{CHANNEL_LABEL[c.channel]}</span><span className="font-medium text-ink">{c.count.toLocaleString()}</span></div>
-                  <div className="h-2 rounded-full bg-surface"><div className="h-2 rounded-full bg-brand-600" style={{ width: `${(c.count / maxChannel) * 100}%` }} /></div>
+                  <div className="mb-1 flex justify-between text-sm">
+                    <span className="text-ink-soft">{CHANNEL_LABEL[c.channel]}</span>
+                    <span className="font-medium text-ink">{c.count.toLocaleString()}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-surface">
+                    <div className="h-2 rounded-full bg-brand-600" style={{ width: `${(c.count / maxChannel) * 100}%` }} />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -89,24 +177,43 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
 
           <Card className="p-5">
             <h2 className="mb-4 font-medium text-ink">Trending issues</h2>
-            {trends.trending.length === 0 ? <p className="text-sm text-ink-soft">Nothing is growing against the previous period.</p> : (
+            {trends.trending.length === 0 ? (
+              <p className="text-sm text-ink-soft">Nothing is growing against the previous period.</p>
+            ) : (
               <ul className="space-y-3">
                 {trends.trending.map((t) => (
                   <li key={t.id} className="flex items-center justify-between gap-3 text-sm">
-                    <Link href={`/inbox?theme=${t.id}`} className="font-medium text-ink hover:underline">{t.name}</Link>
-                    <span className="flex items-center gap-2">{t.spike && <Badge className="bg-negative-50 text-negative-700">Spike</Badge>}<span className="text-ink-soft">{t.direction === "new" ? "New" : `+${t.change}`}</span></span>
+                    <Link href={`/inbox?theme=${t.id}`} className="font-medium text-ink hover:underline">
+                      {t.name}
+                    </Link>
+                    <span className="flex items-center gap-2">
+                      {t.spike && <Badge className="bg-negative-50 text-negative-700">Spike</Badge>}
+                      <span className="text-ink-soft">{t.direction === "new" ? "New" : `+${t.change}`}</span>
+                    </span>
                   </li>
                 ))}
               </ul>
             )}
           </Card>
           <Card className="lg:col-span-2">
-            <div className="flex items-center justify-between border-b border-surface-line px-5 py-4"><h2 className="font-medium text-ink">Latest feedback</h2><Link href="/inbox" className="text-sm font-medium text-brand-600 hover:underline">Open inbox</Link></div>
+            <div className="flex items-center justify-between border-b border-surface-line px-5 py-4">
+              <h2 className="font-medium text-ink">Latest feedback</h2>
+              <Link href="/inbox" className="text-sm font-medium text-brand-600 hover:underline">
+                Open inbox
+              </Link>
+            </div>
             <ul className="divide-y divide-surface-line">
               {recent.items.map((f) => (
                 <li key={f.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3.5">
-                  <div className="min-w-0 max-w-xl"><Link href={`/inbox/${f.id}`} className="line-clamp-2 text-sm text-ink hover:underline">{f.content}</Link>
-                    <p className="mt-1 text-xs text-ink-faint">{CHANNEL_LABEL[f.channel]} · {format(f.submittedAt, "d MMM yyyy")}{f.customerLabel ? ` · ${f.customerLabel}` : ""}</p></div>
+                  <div className="min-w-0 max-w-xl">
+                    <Link href={`/inbox/${f.id}`} className="line-clamp-2 text-sm text-ink hover:underline">
+                      {f.content}
+                    </Link>
+                    <p className="mt-1 text-xs text-ink-faint">
+                      {CHANNEL_LABEL[f.channel]} · {format(f.submittedAt, "d MMM yyyy")}
+                      {f.customerLabel ? ` · ${f.customerLabel}` : ""}
+                    </p>
+                  </div>
                   <SentimentBadge sentiment={f.sentiment} />
                 </li>
               ))}

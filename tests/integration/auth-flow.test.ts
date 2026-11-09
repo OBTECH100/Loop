@@ -26,7 +26,8 @@ async function login(email: string, password: string) {
   return { res, cookies: cookieHeader(res) };
 }
 
-const sessionFor = async (cookie: string) => (await handlers.GET(new NextRequest(`${BASE}/api/auth/session`, { headers: { cookie } }))).json();
+const sessionFor = async (cookie: string) =>
+  (await handlers.GET(new NextRequest(`${BASE}/api/auth/session`, { headers: { cookie } }))).json();
 
 describe("Auth.js credentials flow (real handlers, real DB)", () => {
   let user: { id: string; email: string };

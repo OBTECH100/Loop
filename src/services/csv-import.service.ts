@@ -25,7 +25,11 @@ export async function importFeedbackCsv(ctx: AuthContext, text: string): Promise
   const candidates = [];
   for (const r of parsed.rows) {
     const contentHash = feedbackHash(r.content, r.channel, r.customerLabel, r.submittedAt);
-    if (seen.has(contentHash)) { duplicates++; errors.push({ row: r.row, message: "Duplicate of an earlier row in this file." }); continue; }
+    if (seen.has(contentHash)) {
+      duplicates++;
+      errors.push({ row: r.row, message: "Duplicate of an earlier row in this file." });
+      continue;
+    }
     seen.add(contentHash);
     candidates.push({ ...r, contentHash });
   }
@@ -53,8 +57,12 @@ export async function importFeedbackCsv(ctx: AuthContext, text: string): Promise
     imported = await prisma.$transaction(async (tx) => {
       const res = await tx.feedback.createMany({
         data: toInsert.map((c) => ({
-          workspaceId: ctx.workspaceId, content: c.content, channel: c.channel, customerLabel: c.customerLabel,
-          submittedAt: c.submittedAt, contentHash: c.contentHash, // classificationStatus defaults to PENDING
+          workspaceId: ctx.workspaceId,
+          content: c.content,
+          channel: c.channel,
+          customerLabel: c.customerLabel,
+          submittedAt: c.submittedAt,
+          contentHash: c.contentHash, // classificationStatus defaults to PENDING
         })),
         skipDuplicates: true,
       });

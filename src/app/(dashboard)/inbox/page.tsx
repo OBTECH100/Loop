@@ -46,7 +46,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
 
   return (
     <>
-      <PageHeader title="Feedback inbox" description="Everything customers have told you, newest first." action={canWrite ? undefined : <Badge>Read-only access</Badge>} />
+      <PageHeader
+        title="Feedback inbox"
+        description="Everything customers have told you, newest first."
+        action={canWrite ? undefined : <Badge>Read-only access</Badge>}
+      />
       {!parsed.success && (
         <p role="alert" className="mb-4 rounded-lg bg-negative-50 px-3 py-2 text-sm text-negative-700">
           Some filters were not valid and were ignored.
@@ -60,7 +64,13 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
       )}
 
       <form method="get" role="search" aria-label="Filter feedback" className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <input name="q" defaultValue={query.q} placeholder="Search words, “phrases”, or customer" aria-label="Search feedback" className={`${inputClass} lg:col-span-2`} />
+        <input
+          name="q"
+          defaultValue={query.q}
+          placeholder="Search words, “phrases”, or customer"
+          aria-label="Search feedback"
+          className={`${inputClass} lg:col-span-2`}
+        />
         <select name="channel" defaultValue={query.channel ?? ""} aria-label="Channel" className={inputClass}>
           <option value="">All channels</option>
           {CHANNELS.map((c) => (
@@ -118,7 +128,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
           <EmptyState
             title={filtered ? "Nothing matches those filters" : "No feedback yet"}
             description={
-              filtered ? "Try different words or clear the filters." : canWrite ? "Add feedback, import a CSV, or generate sample data above." : "An analyst or admin needs to add feedback first."
+              filtered
+                ? "Try different words or clear the filters."
+                : canWrite
+                  ? "Add feedback, import a CSV, or generate sample data above."
+                  : "An analyst or admin needs to add feedback first."
             }
             action={
               filtered ? (

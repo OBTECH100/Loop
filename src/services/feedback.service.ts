@@ -44,7 +44,9 @@ async function searchFeedbackIds(workspaceId: string, q: string): Promise<string
 export async function listFeedback(ctx: AuthContext, query: ListFeedbackQuery) {
   const ids = query.q ? await searchFeedbackIds(ctx.workspaceId, query.q) : null;
   const submittedAt: Prisma.DateTimeFilter | undefined =
-    query.from || query.to ? { ...(query.from && { gte: query.from }), ...(query.to && { lt: new Date(query.to.getTime() + 86_400_000) }) } : undefined;
+    query.from || query.to
+      ? { ...(query.from && { gte: query.from }), ...(query.to && { lt: new Date(query.to.getTime() + 86_400_000) }) }
+      : undefined;
   const where: Prisma.FeedbackWhereInput = {
     workspaceId: ctx.workspaceId,
     ...(ids && { id: { in: ids } }),
@@ -57,8 +59,11 @@ export async function listFeedback(ctx: AuthContext, query: ListFeedbackQuery) {
   };
   const [items, total] = await Promise.all([
     prisma.feedback.findMany({
-      where, select: feedbackSelect, orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
-      skip: (query.page - 1) * query.pageSize, take: query.pageSize,
+      where,
+      select: feedbackSelect,
+      orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
+      skip: (query.page - 1) * query.pageSize,
+      take: query.pageSize,
     }),
     prisma.feedback.count({ where }),
   ]);

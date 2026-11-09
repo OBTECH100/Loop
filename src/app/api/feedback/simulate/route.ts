@@ -10,7 +10,11 @@ export const POST = withAuth("feedback:write", async (ctx, req) => {
   const raw = await req.text();
   let body: unknown = {};
   if (raw.trim()) {
-    try { body = JSON.parse(raw); } catch { throw badRequest("Request body must be valid JSON."); }
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      throw badRequest("Request body must be valid JSON.");
+    }
   }
   const { count, channel } = simulateSchema.parse(body);
   return created(await simulateFeedback(ctx, count, channel));

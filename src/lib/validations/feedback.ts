@@ -12,8 +12,16 @@ export const dateOnly = z
 export const createFeedbackSchema = z.object({
   content: z.string().trim().min(5, "Feedback must be at least 5 characters.").max(5000),
   channel: z.nativeEnum(Channel),
-  customerLabel: z.string().trim().max(120).transform((v) => v || undefined).optional(),
-  submittedAt: z.coerce.date().refine((d) => d.getTime() <= oneDayAhead(), "Date cannot be in the future.").optional(),
+  customerLabel: z
+    .string()
+    .trim()
+    .max(120)
+    .transform((v) => v || undefined)
+    .optional(),
+  submittedAt: z.coerce
+    .date()
+    .refine((d) => d.getTime() <= oneDayAhead(), "Date cannot be in the future.")
+    .optional(),
 });
 
 // Only status is editable. Re-classification is its own endpoint (Phase 3).

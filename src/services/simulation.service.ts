@@ -68,7 +68,7 @@ const SAMPLES: Record<Channel, { customers: string[]; texts: string[] }> = {
   },
 };
 
-const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+const pick = <T>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
 export function generateSimulatedFeedback(count: number, channel?: Channel, now = new Date()) {
   const channels = Object.values(Channel);
@@ -83,7 +83,9 @@ export function generateSimulatedFeedback(count: number, channel?: Channel, now 
 export async function simulateFeedback(ctx: AuthContext, count: number, channel?: Channel) {
   const generated = generateSimulatedFeedback(count, channel);
   const rows = generated.map((g) => ({
-    workspaceId: ctx.workspaceId, ...g, contentHash: feedbackHash(g.content, g.channel, g.customerLabel, g.submittedAt),
+    workspaceId: ctx.workspaceId,
+    ...g,
+    contentHash: feedbackHash(g.content, g.channel, g.customerLabel, g.submittedAt),
   }));
   // De-duplicate within the batch, then let the unique index skip anything already stored.
   const unique = Array.from(new Map(rows.map((r) => [r.contentHash, r])).values());

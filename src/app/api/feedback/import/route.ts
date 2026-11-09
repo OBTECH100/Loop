@@ -8,7 +8,11 @@ export const dynamic = "force-dynamic";
 /** multipart/form-data with a single `file` field (.csv, up to 2 MB / 5000 rows). */
 export const POST = withAuth("feedback:write", async (ctx, req) => {
   let form: FormData;
-  try { form = await req.formData(); } catch { throw badRequest("Send the CSV as multipart form data in a field named “file”."); }
+  try {
+    form = await req.formData();
+  } catch {
+    throw badRequest("Send the CSV as multipart form data in a field named “file”.");
+  }
   const file = form.get("file");
   if (!(file instanceof File)) throw badRequest("Choose a CSV file to upload.");
   if (file.size === 0) throw badRequest("The file is empty.");

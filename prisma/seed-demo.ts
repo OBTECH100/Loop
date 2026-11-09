@@ -37,7 +37,6 @@ const SAMPLE: Array<[number, Channel, string, string]> = [
   [17, "APP_STORE_REVIEW", "iOS user", "Does what it says. Nothing special, nothing broken."],
 ];
 
-
 /**
  * Seed-provided labels, in the same order as SAMPLE. These stand in for classification so the demo
  * dashboard has data on first run. They are NOT AI output; the AI release re-classifies on demand.
@@ -78,8 +77,12 @@ export async function seedDemoWorkspace(prisma: PrismaClient, now = new Date()) 
       customerLabel,
       submittedAt,
       contentHash: feedbackHash(content, channel, customerLabel, submittedAt),
-      sentiment: LABELS[i][0], sentimentScore: LABELS[i][1], featureArea: LABELS[i][2],
-      explanation: "Seed data label (not AI output).", classificationStatus: ClassificationStatus.CLASSIFIED, classifiedAt: submittedAt,
+      sentiment: LABELS[i][0],
+      sentimentScore: LABELS[i][1],
+      featureArea: LABELS[i][2],
+      explanation: "Seed data label (not AI output).",
+      classificationStatus: ClassificationStatus.CLASSIFIED,
+      classifiedAt: submittedAt,
       status: (i % 4 === 0 ? "REVIEWED" : i % 7 === 0 ? "ACTIONED" : "NEW") as "NEW" | "REVIEWED" | "ACTIONED",
     };
   });
@@ -93,7 +96,14 @@ export async function seedDemoWorkspace(prisma: PrismaClient, now = new Date()) 
   ]);
   const themeId = new Map(themes.map((t) => [t.name, t.id]));
   const feedbackId = new Map(stored.map((f) => [f.contentHash, f.id]));
-  const links = rows.flatMap((r, i) => LABELS[i][3].map((name) => ({ workspaceId: ws.id, feedbackId: feedbackId.get(r.contentHash)!, themeId: themeId.get(name)!, confidence: 1 })));
+  const links = rows.flatMap((r, i) =>
+    LABELS[i][3].map((name) => ({
+      workspaceId: ws.id,
+      feedbackId: feedbackId.get(r.contentHash)!,
+      themeId: themeId.get(name)!,
+      confidence: 1,
+    })),
+  );
   await prisma.feedbackTheme.createMany({ data: links });
   return { workspaceId: ws.id, feedbackCount: rows.length, users: DEMO_USERS.length, themeCount: themeNames.length };
 }

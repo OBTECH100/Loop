@@ -15,7 +15,8 @@ export const analyticsQuerySchema = z
     if (!!q.from !== !!q.to) ctx.addIssue({ code: "custom", message: "Provide both from and to, or neither.", path: ["from"] });
     if (q.from && q.to) {
       if (q.from > q.to) ctx.addIssue({ code: "custom", message: "from must be on or before to.", path: ["from"] });
-      else if ((q.to.getTime() - q.from.getTime()) / 86_400_000 > MAX_SPAN_DAYS) ctx.addIssue({ code: "custom", message: `Range cannot exceed ${MAX_SPAN_DAYS} days.`, path: ["to"] });
+      else if ((q.to.getTime() - q.from.getTime()) / 86_400_000 > MAX_SPAN_DAYS)
+        ctx.addIssue({ code: "custom", message: `Range cannot exceed ${MAX_SPAN_DAYS} days.`, path: ["to"] });
     }
   });
 

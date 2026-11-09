@@ -83,7 +83,12 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
                   </option>
                 ))}
               </select>
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => bulk({ action: "status", ids: [...selected], status: bulkStatus }, "updated")}>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => bulk({ action: "status", ids: [...selected], status: bulkStatus }, "updated")}
+              >
                 Set status
               </Button>
               <Button
@@ -91,7 +96,8 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
                 variant="danger"
                 disabled={busy}
                 onClick={() => {
-                  if (confirm(`Delete ${selected.size} selected items? This cannot be undone.`)) bulk({ action: "delete", ids: [...selected] }, "deleted");
+                  if (confirm(`Delete ${selected.size} selected items? This cannot be undone.`))
+                    bulk({ action: "delete", ids: [...selected] }, "deleted");
                 }}
               >
                 Delete

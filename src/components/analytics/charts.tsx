@@ -6,7 +6,8 @@ const GRID = "#E2E6EE";
 const AXIS = { fontSize: 12, fill: "#76829B" };
 export const SENTIMENT_COLORS = { positive: "#2F8F5B", neutral: "#D9962B", negative: "#C94040", unclassified: "#B7BFCF" } as const;
 
-const shortDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const shortDate = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 export function VolumeChart({ points }: { points: { date: string; count: number }[] }) {
   const total = points.reduce((n, p) => n + p.count, 0);
@@ -23,7 +24,11 @@ export function VolumeChart({ points }: { points: { date: string; count: number 
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="date" tickFormatter={shortDate} tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} minTickGap={28} />
           <YAxis allowDecimals={false} tick={AXIS} tickLine={false} axisLine={false} />
-          <Tooltip labelFormatter={(l) => shortDate(String(l))} formatter={(v) => [String(v), "Feedback"]} contentStyle={{ borderRadius: 8, border: `1px solid ${GRID}`, fontSize: 13 }} />
+          <Tooltip
+            labelFormatter={(l) => shortDate(String(l))}
+            formatter={(v) => [String(v), "Feedback"]}
+            contentStyle={{ borderRadius: 8, border: `1px solid ${GRID}`, fontSize: 13 }}
+          />
           <Area type="monotone" dataKey="count" stroke="#2456E5" strokeWidth={2} fill="url(#vol)" />
         </AreaChart>
       </ResponsiveContainer>
@@ -31,7 +36,11 @@ export function VolumeChart({ points }: { points: { date: string; count: number 
   );
 }
 
-export function SentimentChart({ data }: { data: { positive: number; neutral: number; negative: number; unclassified: number; total: number } }) {
+export function SentimentChart({
+  data,
+}: {
+  data: { positive: number; neutral: number; negative: number; unclassified: number; total: number };
+}) {
   const slices = [
     { key: "positive", name: "Positive", value: data.positive },
     { key: "neutral", name: "Neutral", value: data.neutral },
@@ -41,20 +50,32 @@ export function SentimentChart({ data }: { data: { positive: number; neutral: nu
   const visible = slices.filter((s) => s.value > 0);
   return (
     <div className="flex flex-col items-center gap-4 sm:flex-row">
-      <div role="img" aria-label={`Sentiment: ${slices.map((s) => `${s.name} ${s.value}`).join(", ")}`} className="h-[190px] w-[190px] shrink-0">
+      <div
+        role="img"
+        aria-label={`Sentiment: ${slices.map((s) => `${s.name} ${s.value}`).join(", ")}`}
+        className="h-[190px] w-[190px] shrink-0"
+      >
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie data={visible} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={2} stroke="none">
-              {visible.map((s) => <Cell key={s.key} fill={SENTIMENT_COLORS[s.key]} />)}
+              {visible.map((s) => (
+                <Cell key={s.key} fill={SENTIMENT_COLORS[s.key]} />
+              ))}
             </Pie>
-            <Tooltip formatter={(v, n) => [`${v} (${Math.round((Number(v) / data.total) * 100)}%)`, String(n)]} contentStyle={{ borderRadius: 8, border: `1px solid ${GRID}`, fontSize: 13 }} />
+            <Tooltip
+              formatter={(v, n) => [`${v} (${Math.round((Number(v) / data.total) * 100)}%)`, String(n)]}
+              contentStyle={{ borderRadius: 8, border: `1px solid ${GRID}`, fontSize: 13 }}
+            />
           </PieChart>
         </ResponsiveContainer>
       </div>
       <ul className="w-full space-y-2 text-sm">
         {slices.map((s) => (
           <li key={s.key} className="flex items-center justify-between gap-4">
-            <span className="flex items-center gap-2 text-ink-soft"><span className="h-2.5 w-2.5 rounded-full" style={{ background: SENTIMENT_COLORS[s.key] }} aria-hidden="true" />{s.name}</span>
+            <span className="flex items-center gap-2 text-ink-soft">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: SENTIMENT_COLORS[s.key] }} aria-hidden="true" />
+              {s.name}
+            </span>
             <span className="font-medium text-ink">{s.value.toLocaleString()}</span>
           </li>
         ))}

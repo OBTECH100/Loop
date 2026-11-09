@@ -6,15 +6,21 @@ import { analyticsQuerySchema } from "@/lib/validations/analytics";
 const NOW = new Date("2026-03-15T10:00:00Z");
 
 describe("normalizeChannel", () => {
-  it.each([["SUPPORT_TICKET", "SUPPORT_TICKET"], ["support ticket", "SUPPORT_TICKET"], ["App Store", "APP_STORE_REVIEW"], ["nps", "NPS_SURVEY"], ["Sales-Call", "SALES_CALL_NOTE"], ["forum", "COMMUNITY_POST"]])(
-    "%s → %s", (raw, expected) => expect(normalizeChannel(raw)).toBe(expected),
-  );
+  it.each([
+    ["SUPPORT_TICKET", "SUPPORT_TICKET"],
+    ["support ticket", "SUPPORT_TICKET"],
+    ["App Store", "APP_STORE_REVIEW"],
+    ["nps", "NPS_SURVEY"],
+    ["Sales-Call", "SALES_CALL_NOTE"],
+    ["forum", "COMMUNITY_POST"],
+  ])("%s → %s", (raw, expected) => expect(normalizeChannel(raw)).toBe(expected));
   it("returns null for unknown channels", () => expect(normalizeChannel("fax")).toBeNull());
 });
 
 describe("parseFeedbackCsv", () => {
   it("parses quoted commas, a BOM, flexible headers and reports spreadsheet row numbers", () => {
-    const csv = '\uFEFFContent, Channel ,Customer Label,Created_At\n"Checkout fails, again",support,Acme,2026-03-01\nTiny,nps,x,2026-03-02\nLong enough text,fax,y,2026-03-03\nGood text here,nps,,not-a-date\nFuture text here,nps,,2999-01-01\n';
+    const csv =
+      '\uFEFFContent, Channel ,Customer Label,Created_At\n"Checkout fails, again",support,Acme,2026-03-01\nTiny,nps,x,2026-03-02\nLong enough text,fax,y,2026-03-03\nGood text here,nps,,not-a-date\nFuture text here,nps,,2999-01-01\n';
     const r = parseFeedbackCsv(csv, NOW);
     expect(r.totalRows).toBe(5);
     expect(r.rows).toHaveLength(1);
@@ -66,7 +72,15 @@ describe("analyticsQuerySchema", () => {
 });
 
 describe("classifyTrend", () => {
-  it.each([[5, 0, "new", true], [2, 0, "new", false], [6, 3, "up", true], [5, 3, "up", false], [2, 4, "down", false], [3, 3, "flat", false], [0, 0, "flat", false]] as const)(
-    "count %i vs previous %i → %s, spike %s", (c, p, dir, spike) => expect(classifyTrend(c, p)).toEqual({ direction: dir, spike }),
+  it.each([
+    [5, 0, "new", true],
+    [2, 0, "new", false],
+    [6, 3, "up", true],
+    [5, 3, "up", false],
+    [2, 4, "down", false],
+    [3, 3, "flat", false],
+    [0, 0, "flat", false],
+  ] as const)("count %i vs previous %i → %s, spike %s", (c, p, dir, spike) =>
+    expect(classifyTrend(c, p)).toEqual({ direction: dir, spike }),
   );
 });

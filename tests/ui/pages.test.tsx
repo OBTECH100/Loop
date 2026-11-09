@@ -7,8 +7,12 @@ vi.mock("@/lib/prisma", async () => ({ prisma: (await import("../helpers/db")).t
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh() {}, push() {} }),
   usePathname: () => "/",
-  redirect: (url: string) => { throw new Error(`NEXT_REDIRECT:${url}`); },
-  notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
+  redirect: (url: string) => {
+    throw new Error(`NEXT_REDIRECT:${url}`);
+  },
+  notFound: () => {
+    throw new Error("NEXT_NOT_FOUND");
+  },
 }));
 
 import { makeWorkspace, resetDb, testPrisma } from "../helpers/db";
@@ -30,7 +34,8 @@ let outsider: { id: string };
 beforeAll(async () => {
   await resetDb();
   const seeded = await seedDemoWorkspace(testPrisma);
-  feedbackIdA = (await testPrisma.feedback.findFirstOrThrow({ where: { workspaceId: seeded.workspaceId, content: { contains: "SAML" } } })).id;
+  feedbackIdA = (await testPrisma.feedback.findFirstOrThrow({ where: { workspaceId: seeded.workspaceId, content: { contains: "SAML" } } }))
+    .id;
   outsider = (await makeWorkspace("Globex")).admin; // empty workspace
 });
 

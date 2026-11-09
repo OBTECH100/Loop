@@ -101,7 +101,9 @@ describe("simulated channels", () => {
     expect(body.data.created + body.data.skipped).toBe(12);
     const rows = await testPrisma.feedback.findMany();
     expect(rows.length).toBe(body.data.created);
-    expect(rows.every((r) => r.workspaceId === A.ws.id && r.channel === "NPS_SURVEY" && r.customerLabel?.endsWith("(simulated)"))).toBe(true);
+    expect(rows.every((r) => r.workspaceId === A.ws.id && r.channel === "NPS_SURVEY" && r.customerLabel?.endsWith("(simulated)"))).toBe(
+      true,
+    );
   });
   it("works with no body, enforces limits and permissions", async () => {
     asUser(A.analyst.id);
@@ -115,7 +117,16 @@ describe("simulated channels", () => {
 describe("inbox search and filters", () => {
   const mk = async (ws: string, content: string, extra: Record<string, unknown> = {}) => {
     const submittedAt = (extra.submittedAt as Date) ?? new Date();
-    return testPrisma.feedback.create({ data: { workspaceId: ws, content, channel: "SUPPORT_TICKET", contentHash: feedbackHash(content, "SUPPORT_TICKET", undefined, submittedAt), submittedAt, ...extra } });
+    return testPrisma.feedback.create({
+      data: {
+        workspaceId: ws,
+        content,
+        channel: "SUPPORT_TICKET",
+        contentHash: feedbackHash(content, "SUPPORT_TICKET", undefined, submittedAt),
+        submittedAt,
+        ...extra,
+      },
+    });
   };
 
   it("full-text search stems words, supports quoted phrases, and never returns another workspace's rows", async () => {
@@ -134,7 +145,7 @@ describe("inbox search and filters", () => {
   it("treats %, _ and quotes in the search box as plain text without errors", async () => {
     await mk(A.ws.id, "Discount of 100% never applied", { customerLabel: "acme_corp" });
     asUser(A.viewer.id);
-    for (const q of ["100%", "acme_corp", "'; DROP TABLE \"Feedback\"; --", '"unterminated']) {
+    for (const q of ["100%", "acme_corp", '\'; DROP TABLE "Feedback"; --', '"unterminated']) {
       expect((await feedbackRoute.GET(get(`/api/feedback?q=${encodeURIComponent(q)}`))).status).toBe(200);
     }
     expect(ids((await json(await feedbackRoute.GET(get("/api/feedback?q=acme_corp")))).body)).toHaveLength(1);
@@ -142,8 +153,16 @@ describe("inbox search and filters", () => {
   });
 
   it("filters by sentiment, channel, status, inclusive date range and theme; a foreign theme id matches nothing", async () => {
-    const f1 = await mk(A.ws.id, "Negative billing complaint here", { sentiment: "NEGATIVE", submittedAt: new Date("2026-03-10T23:30:00Z") });
-    await mk(A.ws.id, "Positive onboarding praise here", { sentiment: "POSITIVE", channel: "NPS_SURVEY", status: "REVIEWED", submittedAt: new Date("2026-03-12T08:00:00Z") });
+    const f1 = await mk(A.ws.id, "Negative billing complaint here", {
+      sentiment: "NEGATIVE",
+      submittedAt: new Date("2026-03-10T23:30:00Z"),
+    });
+    await mk(A.ws.id, "Positive onboarding praise here", {
+      sentiment: "POSITIVE",
+      channel: "NPS_SURVEY",
+      status: "REVIEWED",
+      submittedAt: new Date("2026-03-12T08:00:00Z"),
+    });
     await mk(A.ws.id, "Old neutral remark from January", { sentiment: "NEUTRAL", submittedAt: new Date("2026-01-05T08:00:00Z") });
     const themeA = await testPrisma.theme.create({ data: { workspaceId: A.ws.id, name: "Billing" } });
     const themeB = await testPrisma.theme.create({ data: { workspaceId: B.ws.id, name: "Billing" } });
@@ -193,23 +212,44 @@ describe("analytics (hand-calculated fixture)", () => {
   let ctx: AuthContext;
 
   async function seed(ws: string) {
-    const rows: [string, string, "POSITIVE" | "NEUTRAL" | "NEGATIVE" | null, "SUPPORT_TICKET" | "APP_STORE_REVIEW" | "NPS_SURVEY" | "COMMUNITY_POST"][] = [
+    const rows: [
+      string,
+      string,
+      "POSITIVE" | "NEUTRAL" | "NEGATIVE" | null,
+      "SUPPORT_TICKET" | "APP_STORE_REVIEW" | "NPS_SURVEY" | "COMMUNITY_POST",
+    ][] = [
       // current period (30d to 2026-03-15)
-      ["2026-03-14", "cur-pos", "POSITIVE", "APP_STORE_REVIEW"], ["2026-03-14", "cur-neg-1", "NEGATIVE", "SUPPORT_TICKET"],
-      ["2026-03-10", "cur-neg-2", "NEGATIVE", "SUPPORT_TICKET"], ["2026-03-01", "cur-neu", "NEUTRAL", "NPS_SURVEY"], ["2026-02-20", "cur-unclassified", null, "COMMUNITY_POST"],
+      ["2026-03-14", "cur-pos", "POSITIVE", "APP_STORE_REVIEW"],
+      ["2026-03-14", "cur-neg-1", "NEGATIVE", "SUPPORT_TICKET"],
+      ["2026-03-10", "cur-neg-2", "NEGATIVE", "SUPPORT_TICKET"],
+      ["2026-03-01", "cur-neu", "NEUTRAL", "NPS_SURVEY"],
+      ["2026-02-20", "cur-unclassified", null, "COMMUNITY_POST"],
       // previous period (2026-01-15 → 2026-02-14)
-      ["2026-02-01", "prev-neg", "NEGATIVE", "SUPPORT_TICKET"], ["2026-02-02", "prev-pos-1", "POSITIVE", "SUPPORT_TICKET"], ["2026-01-20", "prev-pos-2", "POSITIVE", "NPS_SURVEY"], ["2026-01-20", "prev-pos-3", "POSITIVE", "NPS_SURVEY"],
+      ["2026-02-01", "prev-neg", "NEGATIVE", "SUPPORT_TICKET"],
+      ["2026-02-02", "prev-pos-1", "POSITIVE", "SUPPORT_TICKET"],
+      ["2026-01-20", "prev-pos-2", "POSITIVE", "NPS_SURVEY"],
+      ["2026-01-20", "prev-pos-3", "POSITIVE", "NPS_SURVEY"],
       // outside both
       ["2025-12-01", "ancient", "NEGATIVE", "SUPPORT_TICKET"],
     ];
     const made: Record<string, string> = {};
     for (const [d, content, sentiment, channel] of rows) {
-      const f = await testPrisma.feedback.create({ data: { workspaceId: ws, content, channel, sentiment, contentHash: feedbackHash(content, channel, undefined, at(d)), submittedAt: at(d) } });
+      const f = await testPrisma.feedback.create({
+        data: {
+          workspaceId: ws,
+          content,
+          channel,
+          sentiment,
+          contentHash: feedbackHash(content, channel, undefined, at(d)),
+          submittedAt: at(d),
+        },
+      });
       made[content] = f.id;
     }
     const billing = await testPrisma.theme.create({ data: { workspaceId: ws, name: "Billing" } });
     const onboarding = await testPrisma.theme.create({ data: { workspaceId: ws, name: "Onboarding" } });
-    const link = (content: string, themeId: string) => testPrisma.feedbackTheme.create({ data: { workspaceId: ws, feedbackId: made[content], themeId } });
+    const link = (content: string, themeId: string) =>
+      testPrisma.feedbackTheme.create({ data: { workspaceId: ws, feedbackId: made[content], themeId } });
     for (const c of ["cur-neg-1", "cur-neg-2", "cur-neu"]) await link(c, billing.id);
     await link("prev-neg", billing.id);
     await link("cur-pos", onboarding.id);
@@ -222,8 +262,25 @@ describe("analytics (hand-calculated fixture)", () => {
 
   it("overview: counts, percentages of classified feedback, week count and previous-period change", async () => {
     const o = await getOverview(ctx, q(), NOW);
-    expect(o).toMatchObject({ total: 5, previousTotal: 4, totalChangePct: 25, classified: 4, unclassified: 1, positivePct: 25, negativePct: 50, negativePctChangePoints: 25, newThisWeek: 3 });
-    expect(o.channels).toEqual(expect.arrayContaining([{ channel: "SUPPORT_TICKET", count: 2 }, { channel: "APP_STORE_REVIEW", count: 1 }, { channel: "NPS_SURVEY", count: 1 }, { channel: "COMMUNITY_POST", count: 1 }]));
+    expect(o).toMatchObject({
+      total: 5,
+      previousTotal: 4,
+      totalChangePct: 25,
+      classified: 4,
+      unclassified: 1,
+      positivePct: 25,
+      negativePct: 50,
+      negativePctChangePoints: 25,
+      newThisWeek: 3,
+    });
+    expect(o.channels).toEqual(
+      expect.arrayContaining([
+        { channel: "SUPPORT_TICKET", count: 2 },
+        { channel: "APP_STORE_REVIEW", count: 1 },
+        { channel: "NPS_SURVEY", count: 1 },
+        { channel: "COMMUNITY_POST", count: 1 },
+      ]),
+    );
   });
 
   it("overview with a channel filter narrows the numbers but not the channel breakdown", async () => {

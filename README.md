@@ -9,7 +9,7 @@ LOOP is a multi-tenant SaaS that collects customer feedback from many channels a
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Foundation, database, auth, workspaces, RBAC, tenant isolation, basic feedback CRUD | **Built and tested locally** |
-| 2 | Manual form polish, CSV import, simulated channels, full-text search, analytics dashboard | Not started |
+| 2 | CSV import, simulated channels, full-text search, filters, bulk actions, analytics dashboard | **Built and tested locally** |
 | 3 | AI classification, theme clustering, embeddings, Ask LOOP (RAG) | Not started |
 | 4 | Reports + PDF export, 120+ record seed, deployment, demo video | Not started |
 
@@ -101,12 +101,30 @@ All responses are `{ "data": … }` or `{ "error": { "code", "message", "details
 | `PATCH, DELETE /api/workspaces/members/[id]` | admin | Cannot demote/remove the last admin or remove yourself |
 | `GET, POST /api/feedback` | read / write | `GET` supports `page, pageSize≤100, q, channel, status, sentiment` |
 | `GET, PATCH, DELETE /api/feedback/[id]` | read / write | `PATCH` changes `status` |
+| `GET /api/feedback` filters | read | also `theme`, `from`, `to` (YYYY-MM-DD, UTC, `to` inclusive); `q` is full-text search |
+| `POST /api/feedback/import` | write | multipart `file` (.csv, ≤2 MB, ≤5,000 rows). Returns `{ totalRows, imported, duplicates, invalid, errors[] }` with spreadsheet row numbers |
+| `POST /api/feedback/simulate` | write | `{ count?: 1-50, channel? }`. **Simulation only**; items are labelled “(simulated)” |
+| `POST /api/feedback/bulk` | write | `{ action: "status"\|"delete", ids[≤100], status? }` → `{ requested, affected }` |
+| `GET /api/analytics/{overview,volume,sentiment,themes,trends}` | read | query: `range=7d\|30d\|90d` or `from`+`to`, optional `channel` |
 
-## Known limitations (Phase 1)
+## How the numbers are defined
+
+- **Period:** the last 7/30/90 days in UTC, including today, or a custom `from`–`to` (inclusive, max 366 days). "Previous period" is the same length immediately before it.
+- **Positive % / Negative %:** share of *classified* feedback in the period. If nothing is classified the value is `null` (shown as “—”), never 0.
+- **New in the last 7 days:** feedback received in the rolling 7 days up to now; ignores the date range, respects the channel filter.
+- **Volume:** one point per UTC day, with real zeros for empty days.
+- **Spike:** a theme with at least 3 mentions that is brand new or at least double the previous period.
+- **Duplicates:** same text + channel + customer on the same calendar day, within one workspace.
+- **Search:** Postgres full-text (English stemming; `"quoted phrases"` and `-exclude` work) plus a substring match on customer label. It matches whole words, not word fragments.
+- **Seed labels:** the demo records ship with sentiment and themes so the dashboard is populated. These are seed data, not AI output.
+
+## Known limitations
 
 - No login rate limiting yet.
 - Registration reveals whether an email is already registered (409).
-- Inbox search is a case-insensitive substring match; Postgres full-text search (index already migrated) arrives in Phase 2.
+- CSV import progress is an indeterminate bar for one request, not a per-row counter.
+- Bulk actions apply to the selected rows on the current page (max 100 per request).
+- Themes and sentiment come from the seed until AI classification and clustering are built.
 - Team members are added with an admin-chosen temporary password; there are no email invitations or password reset.
 - New feedback is stored as `PENDING` classification; no AI runs until Phase 3.
 - The initial migration was hand-written to match `schema.prisma` (see below).
