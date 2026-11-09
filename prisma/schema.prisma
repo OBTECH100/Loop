@@ -1,0 +1,189 @@
+// PROJECT LOOP — database schema.
+// Tenant isolation: every tenant-owned table has workspaceId. Child tables use
+// COMPOSITE foreign keys (id, workspaceId) so the database itself rejects a row
+// that links records from two different workspaces.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions", "driverAdapters"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+enum Role {
+  ADMIN
+  ANALYST
+  VIEWER
+}
+
+enum Channel {
+  SUPPORT_TICKET
+  APP_STORE_REVIEW
+  NPS_SURVEY
+  SALES_CALL_NOTE
+  COMMUNITY_POST
+}
+
+enum Sentiment {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
+
+enum FeedbackStatus {
+  NEW
+  REVIEWED
+  ACTIONED
+}
+
+enum ClassificationStatus {
+  PENDING
+  CLASSIFIED
+  FAILED
+  NEEDS_REVIEW
+}
+
+model Workspace {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users          User[]
+  feedback       Feedback[]
+  themes         Theme[]
+  feedbackThemes FeedbackTheme[]
+  embeddings     Embedding[]
+  reports        Report[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(VIEWER)
+  workspaceId  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  reports   Report[]
+
+  @@index([workspaceId])
+  @@index([workspaceId, role])
+}
+
+model Feedback {
+  id            String  @id @default(cuid())
+  workspaceId   String
+  content       String
+  channel       Channel
+  customerLabel String?
+  // Dedupe key: sha256 of normalised content + channel + customerLabel + day.
+  contentHash   String
+
+  sentiment      Sentiment?
+  sentimentScore Float?
+  featureArea    String?
+  explanation    String?
+  status         FeedbackStatus @default(NEW)
+
+  classificationStatus   ClassificationStatus @default(PENDING)
+  classificationAttempts Int                  @default(0)
+  classificationError    String?
+  classifiedAt           DateTime?
+
+  // When the customer actually said it (import/manual date). createdAt = when LOOP stored it.
+  submittedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  themes    FeedbackTheme[]
+  embedding Embedding?
+
+  // Required target for composite FKs from child tables.
+  @@unique([id, workspaceId])
+  @@unique([workspaceId, contentHash])
+  @@index([workspaceId, submittedAt])
+  @@index([workspaceId, sentiment])
+  @@index([workspaceId, status])
+  @@index([workspaceId, channel])
+  @@index([workspaceId, classificationStatus])
+  @@index([workspaceId, featureArea])
+}
+
+model Theme {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  feedback  FeedbackTheme[]
+
+  @@unique([id, workspaceId])
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+}
+
+model FeedbackTheme {
+  id          String   @id @default(cuid())
+  workspaceId String
+  feedbackId  String
+  themeId     String
+  confidence  Float?
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  // Composite FKs: feedback and theme must belong to the SAME workspace as this row.
+  feedback  Feedback  @relation(fields: [feedbackId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  theme     Theme     @relation(fields: [themeId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+
+  @@unique([feedbackId, themeId])
+  @@index([workspaceId, themeId])
+  @@index([feedbackId])
+}
+
+model Embedding {
+  id          String                      @id @default(cuid())
+  workspaceId String
+  feedbackId  String                      @unique
+  // 1536 dims = OpenAI text-embedding-3-small. The column is read/written with raw SQL only
+  // (see src/lib/vector.ts); Prisma treats it as opaque.
+  vector      Unsupported("vector(1536)")
+  model       String
+  createdAt   DateTime                    @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  feedback  Feedback  @relation(fields: [feedbackId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+
+  @@unique([feedbackId, workspaceId])
+  @@index([workspaceId])
+}
+
+model Report {
+  id          String   @id @default(cuid())
+  workspaceId String
+  createdById String?
+  title       String
+  periodStart DateTime
+  periodEnd   DateTime
+  // Structured JSON: computed stats + quotes (from real rows) + AI narrative sections.
+  content     Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+}

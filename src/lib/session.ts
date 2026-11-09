@@ -1,0 +1,28 @@
+import { Role } from "@prisma/client";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+export interface AuthContext {
+  userId: string;
+  workspaceId: string;
+  role: Role;
+  name: string;
+  email: string;
+}
+
+/**
+ * Resolves the caller from the signed session cookie, then RE-READS workspace and role from
+ * the database. The browser/JWT only proves *who* the user is; what they may do is always
+ * current, so a demoted or removed member loses access on their very next request.
+ */
+export async function getAuthContext(): Promise<AuthContext | null> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return null;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, workspaceId: true, role: true, name: true, email: true },
+  });
+  if (!user) return null;
+  return { userId: user.id, workspaceId: user.workspaceId, role: user.role, name: user.name, email: user.email };
+}

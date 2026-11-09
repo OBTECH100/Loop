@@ -1,0 +1,57 @@
+{
+  "name": "project-loop",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:reset": "prisma migrate reset",
+    "postinstall": "prisma generate"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "bcryptjs": "^3.0.3",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
+    "lucide-react": "^1.70.0",
+    "next": "14.2.35",
+    "next-auth": "5.0.0-beta.25",
+    "papaparse": "^5.7.0",
+    "prisma": "^5.22.0",
+    "react": "^18",
+    "react-dom": "^18",
+    "recharts": "^3.10.1",
+    "tailwind-merge": "^3.7.0",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@prisma/adapter-pg": "5.22.0",
+    "@types/node": "^20",
+    "@types/papaparse": "^5.5.2",
+    "@types/pg": "8.23.1",
+    "@types/react": "^18",
+    "@types/react-dom": "^18",
+    "dotenv": "^18.0.10",
+    "eslint": "^8",
+    "eslint-config-next": "14.2.35",
+    "pg": "8.23.1",
+    "postcss": "^8",
+    "prettier": "^3.9.10",
+    "tailwindcss": "^3.4.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^2.1.9"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  }
+}

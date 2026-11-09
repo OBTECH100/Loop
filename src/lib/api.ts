@@ -1,0 +1,75 @@
+import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
+import { ZodError, type ZodTypeAny, type z } from "zod";
+import { ApiError, badRequest, forbidden, unauthorized } from "@/lib/errors";
+import { can, type Permission } from "@/lib/permissions";
+import { getAuthContext, type AuthContext } from "@/lib/session";
+
+/** Consistent envelope: { data } on success, { error: { code, message, details? } } on failure. */
+export const ok = <T>(data: T, status = 200) => NextResponse.json({ data }, { status });
+export const created = <T>(data: T) => ok(data, 201);
+
+export function errorResponse(err: unknown): NextResponse {
+  if (err instanceof ApiError) {
+    return NextResponse.json({ error: { code: err.code, message: err.message, details: err.details } }, { status: err.status });
+  }
+  if (err instanceof ZodError) {
+    return NextResponse.json(
+      { error: { code: "VALIDATION_ERROR", message: "Some fields are invalid.", details: err.flatten().fieldErrors } },
+      { status: 400 },
+    );
+  }
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    if (err.code === "P2002")
+      return NextResponse.json({ error: { code: "CONFLICT", message: "That record already exists." } }, { status: 409 });
+    if (err.code === "P2025") return NextResponse.json({ error: { code: "NOT_FOUND", message: "Resource not found." } }, { status: 404 });
+  }
+  console.error("[api] unhandled error", err); // full detail stays in server logs only
+  return NextResponse.json({ error: { code: "INTERNAL", message: "Something went wrong on our side." } }, { status: 500 });
+}
+
+type RouteParams = { params: Record<string, string> };
+type Handler = (ctx: AuthContext, req: Request, params: Record<string, string>) => Promise<NextResponse>;
+
+/**
+ * Wraps a route handler with: authentication → permission check → centralised error handling.
+ * The AuthContext passed in is the ONLY legitimate source of workspaceId.
+ */
+export function withAuth(permission: Permission, handler: Handler) {
+  return async (req: Request, route?: RouteParams): Promise<NextResponse> => {
+    try {
+      const ctx = await getAuthContext();
+      if (!ctx) throw unauthorized();
+      if (!can(ctx.role, permission)) throw forbidden();
+      return await handler(ctx, req, route?.params ?? {});
+    } catch (err) {
+      return errorResponse(err);
+    }
+  };
+}
+
+/** Public (unauthenticated) routes such as registration still get the same error handling. */
+export function withErrors(handler: (req: Request) => Promise<NextResponse>) {
+  return async (req: Request): Promise<NextResponse> => {
+    try {
+      return await handler(req);
+    } catch (err) {
+      return errorResponse(err);
+    }
+  };
+}
+
+export async function parseJson<S extends ZodTypeAny>(req: Request, schema: S): Promise<z.infer<S>> {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    throw badRequest("Request body must be valid JSON.");
+  }
+  return schema.parse(body);
+}
+
+export function parseQuery<S extends ZodTypeAny>(req: Request, schema: S): z.infer<S> {
+  const raw = Object.fromEntries(new URL(req.url).searchParams.entries());
+  return schema.parse(raw);
+}
