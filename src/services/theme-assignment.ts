@@ -9,9 +9,17 @@ const NEIGHBOURS = 5;
 const MAX_NEIGHBOUR_THEMES = 2;
 
 /** Case/punctuation-insensitive key so "Billing Issues", "billing issues." and "Billing  issues" are one theme. */
-export const themeKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+export const themeKey = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
-export interface ThemePlan { existingThemeIds: string[]; newThemeNames: string[] }
+export interface ThemePlan {
+  existingThemeIds: string[];
+  newThemeNames: string[];
+}
 
 /**
  * Decides which themes a feedback item belongs to.
@@ -25,13 +33,23 @@ export async function planThemes(
   db: Db,
   a: { workspaceId: string; feedbackId: string; vector: number[]; model: string; themeSimilarity: number; suggested: string[] },
 ): Promise<ThemePlan> {
-  const hits = (await findSimilarFeedback(db, { workspaceId: a.workspaceId, vector: a.vector, model: a.model, limit: NEIGHBOURS, excludeFeedbackId: a.feedbackId, onlyThemed: true })).filter(
-    (h) => h.similarity >= a.themeSimilarity,
-  );
+  const hits = (
+    await findSimilarFeedback(db, {
+      workspaceId: a.workspaceId,
+      vector: a.vector,
+      model: a.model,
+      limit: NEIGHBOURS,
+      excludeFeedbackId: a.feedbackId,
+      onlyThemed: true,
+    })
+  ).filter((h) => h.similarity >= a.themeSimilarity);
 
   const fromNeighbours: string[] = [];
   if (hits.length) {
-    const links = await db.feedbackTheme.findMany({ where: { workspaceId: a.workspaceId, feedbackId: { in: hits.map((h) => h.id) } }, select: { feedbackId: true, themeId: true } });
+    const links = await db.feedbackTheme.findMany({
+      where: { workspaceId: a.workspaceId, feedbackId: { in: hits.map((h) => h.id) } },
+      select: { feedbackId: true, themeId: true },
+    });
     const support = new Map<string, number>();
     for (const l of links) support.set(l.themeId, (support.get(l.themeId) ?? 0) + 1);
     [...support.entries()]
@@ -87,7 +105,10 @@ export async function replaceThemeLinks(tx: Prisma.TransactionClient, a: { works
   const unique = [...new Set(themeIds)].slice(0, MAX_THEMES_PER_FEEDBACK);
   if (unique.length) {
     // The composite FKs (feedbackId, workspaceId) and (themeId, workspaceId) reject any cross-workspace link.
-    await tx.feedbackTheme.createMany({ data: unique.map((themeId) => ({ workspaceId: a.workspaceId, feedbackId: a.feedbackId, themeId })), skipDuplicates: true });
+    await tx.feedbackTheme.createMany({
+      data: unique.map((themeId) => ({ workspaceId: a.workspaceId, feedbackId: a.feedbackId, themeId })),
+      skipDuplicates: true,
+    });
   }
   return unique.length;
 }

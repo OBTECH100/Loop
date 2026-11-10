@@ -41,10 +41,18 @@ describe("classification pipeline", () => {
     const f = await makeFeedback(A.ws.id, "We were charged twice and support never replied to our ticket");
     expect(await classifyOne(A.ws.id, f.id)).toMatchObject({ outcome: "classified" });
     const r = await row(f.id);
-    expect(r).toMatchObject({ sentiment: "NEGATIVE", classificationStatus: "CLASSIFIED", classificationAttempts: 1, classificationError: null, featureArea: "Billing" });
+    expect(r).toMatchObject({
+      sentiment: "NEGATIVE",
+      classificationStatus: "CLASSIFIED",
+      classificationAttempts: 1,
+      classificationError: null,
+      featureArea: "Billing",
+    });
     expect(r.sentimentScore).toBeLessThan(0);
     expect(r.classifiedAt).not.toBeNull();
-    const emb = await testPrisma.$queryRaw<{ model: string; workspaceId: string }[]>`SELECT model, "workspaceId" FROM "Embedding" WHERE "feedbackId" = ${f.id}`;
+    const emb = await testPrisma.$queryRaw<
+      { model: string; workspaceId: string }[]
+    >`SELECT model, "workspaceId" FROM "Embedding" WHERE "feedbackId" = ${f.id}`;
     expect(emb).toEqual([{ model: "mock-hash-1536-v1", workspaceId: A.ws.id }]);
     const themes = await testPrisma.feedbackTheme.findMany({ where: { feedbackId: f.id }, include: { theme: true } });
     expect(themes.map((t) => t.theme.name)).toEqual(expect.arrayContaining(["Billing issues"]));
@@ -65,7 +73,13 @@ describe("classification pipeline", () => {
   });
 
   it("rejects out-of-range scores, non-JSON-shaped output and prompt-injected extra shapes", async () => {
-    for (const bad of [goodClassification({ sentimentScore: 7 }), "I cannot comply", null, { sentiment: "POSITIVE" }, goodClassification({ themes: "Billing" })]) {
+    for (const bad of [
+      goodClassification({ sentimentScore: 7 }),
+      "I cannot comply",
+      null,
+      { sentiment: "POSITIVE" },
+      goodClassification({ themes: "Billing" }),
+    ]) {
       setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => bad).llm }));
       const f = await makeFeedback(A.ws.id, `Feedback for bad output ${JSON.stringify(bad)}`);
       expect((await classifyOne(A.ws.id, f.id)).outcome).toBe("failed");
@@ -74,7 +88,9 @@ describe("classification pipeline", () => {
   });
 
   it("records provider failures, retries across runs, and parks the item in NEEDS_REVIEW after the limit", async () => {
-    const { llm, calls } = scriptedLlm(() => { throw badKey(); });
+    const { llm, calls } = scriptedLlm(() => {
+      throw badKey();
+    });
     setAIRuntimeForTests(mockRuntime({ llm }));
     const f = await makeFeedback(A.ws.id, "This will keep failing at the provider");
     const first = await classifyOne(A.ws.id, f.id);
@@ -104,7 +120,13 @@ describe("classification pipeline", () => {
   }, 15_000);
 
   it("manual reclassification resets the counter, rescues NEEDS_REVIEW items and replaces old themes", async () => {
-    setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => { throw badKey(); }).llm }));
+    setAIRuntimeForTests(
+      mockRuntime({
+        llm: scriptedLlm(() => {
+          throw badKey();
+        }).llm,
+      }),
+    );
     const f = await makeFeedback(A.ws.id, "We were charged twice on the last invoice");
     for (let i = 0; i < MAX_ATTEMPTS; i++) await classifyOne(A.ws.id, f.id);
     expect((await row(f.id)).classificationStatus).toBe("NEEDS_REVIEW");
@@ -117,16 +139,25 @@ describe("classification pipeline", () => {
     expect(ok1.body.data.feedback.classificationStatus).toBe("CLASSIFIED");
     expect(await row(f.id)).toMatchObject({ classificationAttempts: 1, classificationError: null });
 
-    setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => goodClassification({ sentiment: "POSITIVE", sentimentScore: 0.6, themes: ["New theme"] })).llm }));
+    setAIRuntimeForTests(
+      mockRuntime({
+        llm: scriptedLlm(() => goodClassification({ sentiment: "POSITIVE", sentimentScore: 0.6, themes: ["New theme"] })).llm,
+      }),
+    );
     await classifyOneRoute.POST(jsonReq("POST"), params(f.id));
     expect((await row(f.id)).sentiment).toBe("POSITIVE");
-    const names = (await testPrisma.feedbackTheme.findMany({ where: { feedbackId: f.id }, include: { theme: true } })).map((t) => t.theme.name);
+    const names = (await testPrisma.feedbackTheme.findMany({ where: { feedbackId: f.id }, include: { theme: true } })).map(
+      (t) => t.theme.name,
+    );
     expect(names).toEqual(["New theme"]);
   });
 
   it("two workers racing for the same item call the model once", async () => {
     const inner = new MockJsonLlm();
-    const { llm, calls } = scriptedLlm(async (req) => { await new Promise((r) => setTimeout(r, 150)); return inner.completeJson(req); });
+    const { llm, calls } = scriptedLlm(async (req) => {
+      await new Promise((r) => setTimeout(r, 150));
+      return inner.completeJson(req);
+    });
     setAIRuntimeForTests(mockRuntime({ llm }));
     const f = await makeFeedback(A.ws.id, "The export crashes whenever I click download");
     const outcomes = (await Promise.all([classifyOne(A.ws.id, f.id), classifyOne(A.ws.id, f.id)])).map((r) => r.outcome).sort();
@@ -141,7 +172,10 @@ describe("queue, permissions and isolation", () => {
     for (let i = 0; i < 5; i++) ids.push((await makeFeedback(A.ws.id, `Queue item number ${i} about exports crashing`)).id);
     const res = await classifyPending(A.ws.id, 3);
     expect(res).toMatchObject({ processed: 3, classified: 3, failed: 0, remaining: 2 });
-    const done = await testPrisma.feedback.findMany({ where: { workspaceId: A.ws.id, classificationStatus: "CLASSIFIED" }, select: { id: true } });
+    const done = await testPrisma.feedback.findMany({
+      where: { workspaceId: A.ws.id, classificationStatus: "CLASSIFIED" },
+      select: { id: true },
+    });
     expect(done.map((d) => d.id).sort()).toEqual(ids.slice(0, 3).sort());
   });
 
@@ -183,12 +217,22 @@ describe("queue, permissions and isolation", () => {
 
   it("creating feedback classifies it inline; a failing provider never blocks saving; a missing provider leaves it queued", async () => {
     asUser(A.analyst.id);
-    const good = await json(await feedbackRoute.POST(jsonReq("POST", { content: "Love the new reports, the team was helpful", channel: "NPS_SURVEY" })));
+    const good = await json(
+      await feedbackRoute.POST(jsonReq("POST", { content: "Love the new reports, the team was helpful", channel: "NPS_SURVEY" })),
+    );
     expect(good.status).toBe(201);
     expect(good.body.data).toMatchObject({ classificationStatus: "CLASSIFIED", sentiment: "POSITIVE" });
 
-    setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => { throw badKey(); }).llm }));
-    const failing = await json(await feedbackRoute.POST(jsonReq("POST", { content: "This one hits a failing provider", channel: "NPS_SURVEY" })));
+    setAIRuntimeForTests(
+      mockRuntime({
+        llm: scriptedLlm(() => {
+          throw badKey();
+        }).llm,
+      }),
+    );
+    const failing = await json(
+      await feedbackRoute.POST(jsonReq("POST", { content: "This one hits a failing provider", channel: "NPS_SURVEY" })),
+    );
     expect(failing.status).toBe(201);
     expect(failing.body.data.classificationStatus).toBe("FAILED");
 
@@ -196,7 +240,9 @@ describe("queue, permissions and isolation", () => {
     vi.stubEnv("AI_PROVIDER", "openai");
     vi.stubEnv("OPENAI_API_KEY", "");
     resetAIRuntimeCache();
-    const unconfigured = await json(await feedbackRoute.POST(jsonReq("POST", { content: "No provider is configured right now", channel: "NPS_SURVEY" })));
+    const unconfigured = await json(
+      await feedbackRoute.POST(jsonReq("POST", { content: "No provider is configured right now", channel: "NPS_SURVEY" })),
+    );
     expect(unconfigured.status).toBe(201);
     expect(unconfigured.body.data).toMatchObject({ classificationStatus: "PENDING" });
     expect((await testPrisma.feedback.findUniqueOrThrow({ where: { id: unconfigured.body.data.id } })).classificationAttempts).toBe(0); // no attempt consumed
@@ -215,7 +261,8 @@ describe("queue, permissions and isolation", () => {
 });
 
 describe("scheduler and status", () => {
-  const call = (auth?: string) => cronRoute.GET(new Request("http://localhost/api/cron/classify", { headers: auth ? { authorization: auth } : {} }));
+  const call = (auth?: string) =>
+    cronRoute.GET(new Request("http://localhost/api/cron/classify", { headers: auth ? { authorization: auth } : {} }));
   const SECRET = "cron-secret-0123456789";
 
   it("is disabled (503) without CRON_SECRET and rejects wrong credentials (401)", async () => {

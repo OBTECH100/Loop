@@ -40,7 +40,9 @@ export function buildAIRuntime(env: Record<string, string | undefined> = process
       if (!c.OPENAI_API_KEY) throw new AIConfigError("OPENAI_API_KEY is required for OpenAI embeddings.");
       return new OpenAIEmbedder({ apiKey: c.OPENAI_API_KEY, model: c.EMBEDDING_MODEL, themeSimilarity: theme });
     }
-    throw new AIConfigError("Anthropic has no embeddings API. Set EMBEDDING_PROVIDER=openai (with OPENAI_API_KEY), or EMBEDDING_PROVIDER=mock for development only.");
+    throw new AIConfigError(
+      "Anthropic has no embeddings API. Set EMBEDDING_PROVIDER=openai (with OPENAI_API_KEY), or EMBEDDING_PROVIDER=mock for development only.",
+    );
   };
 
   if (c.AI_PROVIDER === "openai") {
@@ -52,7 +54,13 @@ export function buildAIRuntime(env: Record<string, string | undefined> = process
 
   if (!c.ANTHROPIC_API_KEY) throw new AIConfigError("AI_PROVIDER=anthropic requires ANTHROPIC_API_KEY.");
   const emb = embedder();
-  return { provider: "anthropic", isLive: true, llmModel: c.ANTHROPIC_MODEL, llm: new AnthropicJsonLlm({ apiKey: c.ANTHROPIC_API_KEY, model: c.ANTHROPIC_MODEL }), embedder: emb };
+  return {
+    provider: "anthropic",
+    isLive: true,
+    llmModel: c.ANTHROPIC_MODEL,
+    llm: new AnthropicJsonLlm({ apiKey: c.ANTHROPIC_API_KEY, model: c.ANTHROPIC_MODEL }),
+    embedder: emb,
+  };
 }
 
 let cached: AIRuntime | null = null;
@@ -76,7 +84,14 @@ export function resetAIRuntimeCache() {
 export function getAIStatus() {
   try {
     const r = getAIRuntime();
-    return { configured: true as const, provider: r.provider, live: r.isLive, llmModel: r.llmModel, embeddingModel: r.embedder.model, embeddingsLive: r.embedder.isLive };
+    return {
+      configured: true as const,
+      provider: r.provider,
+      live: r.isLive,
+      llmModel: r.llmModel,
+      embeddingModel: r.embedder.model,
+      embeddingsLive: r.embedder.isLive,
+    };
   } catch (err) {
     return { configured: false as const, error: err instanceof AIConfigError ? err.message : "AI configuration error." };
   }

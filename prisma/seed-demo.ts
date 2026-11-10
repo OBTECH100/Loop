@@ -112,6 +112,13 @@ export async function seedDemoWorkspace(prisma: PrismaClient, now = new Date()) 
   // demo with no API keys. They are tagged with the mock model name; if you switch to a live provider, run
   // "Generate missing embeddings" in Settings and Ask LOOP will use the live ones instead.
   const model = new MockEmbedder().model;
-  for (const r of rows) await upsertEmbedding(prisma, { workspaceId: ws.id, feedbackId: feedbackId.get(r.contentHash)!, vector: hashEmbed(r.content), model });
-  return { workspaceId: ws.id, feedbackCount: rows.length, users: DEMO_USERS.length, themeCount: themeNames.length, embeddingCount: rows.length };
+  for (const r of rows)
+    await upsertEmbedding(prisma, { workspaceId: ws.id, feedbackId: feedbackId.get(r.contentHash)!, vector: hashEmbed(r.content), model });
+  return {
+    workspaceId: ws.id,
+    feedbackCount: rows.length,
+    users: DEMO_USERS.length,
+    themeCount: themeNames.length,
+    embeddingCount: rows.length,
+  };
 }

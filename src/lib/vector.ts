@@ -18,7 +18,10 @@ export async function upsertEmbedding(db: Db, e: { workspaceId: string; feedback
     ON CONFLICT ("feedbackId") DO UPDATE SET vector = EXCLUDED.vector, model = EXCLUDED.model, "createdAt" = now()`;
 }
 
-export interface SimilarHit { id: string; similarity: number }
+export interface SimilarHit {
+  id: string;
+  similarity: number;
+}
 
 /**
  * Nearest feedback by cosine similarity within ONE workspace and ONE embedding model.
@@ -48,7 +51,9 @@ export async function findSimilarFeedback(
 }
 
 export async function countEmbeddings(db: Db, workspaceId: string, model: string): Promise<number> {
-  const rows = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM "Embedding" WHERE "workspaceId" = ${workspaceId} AND model = ${model}`;
+  const rows = await db.$queryRaw<
+    { n: number }[]
+  >`SELECT count(*)::int AS n FROM "Embedding" WHERE "workspaceId" = ${workspaceId} AND model = ${model}`;
   return rows[0]?.n ?? 0;
 }
 

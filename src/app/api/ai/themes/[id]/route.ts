@@ -5,4 +5,6 @@ import { getThemeDetail } from "@/services/theme.service";
 
 export const dynamic = "force-dynamic";
 
-export const GET = withAuth("themes:read", async (ctx, req, params) => ok(await getThemeDetail(ctx, idParamSchema.parse(params.id), parseQuery(req, analyticsQuerySchema))));
+export const GET = withAuth("themes:read", async (ctx, req, params) =>
+  ok(await getThemeDetail(ctx, idParamSchema.parse(params.id), parseQuery(req, analyticsQuerySchema))),
+);

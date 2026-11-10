@@ -2,7 +2,12 @@ import { MockEmbedder, MockJsonLlm } from "@/lib/ai/mock";
 import type { AIRuntime, JsonLlm, JsonLlmRequest } from "@/lib/ai/types";
 
 export const mockRuntime = (over: Partial<AIRuntime> = {}): AIRuntime => ({
-  provider: "mock", isLive: false, llmModel: "mock", llm: new MockJsonLlm(), embedder: new MockEmbedder(), ...over,
+  provider: "mock",
+  isLive: false,
+  llmModel: "mock",
+  llm: new MockJsonLlm(),
+  embedder: new MockEmbedder(),
+  ...over,
 });
 
 /** An LLM whose behaviour the test scripts; records every request it receives. */
@@ -25,5 +30,10 @@ export function countingLlm() {
 }
 
 export const goodClassification = (over: Record<string, unknown> = {}) => ({
-  sentiment: "NEGATIVE", sentimentScore: -0.7, themes: ["Export problems"], featureArea: "Reports", explanation: "Test classification.", ...over,
+  sentiment: "NEGATIVE",
+  sentimentScore: -0.7,
+  themes: ["Export problems"],
+  featureArea: "Reports",
+  explanation: "Test classification.",
+  ...over,
 });

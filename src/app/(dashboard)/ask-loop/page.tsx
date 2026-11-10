@@ -11,9 +11,14 @@ export default async function AskLoopPage() {
   await requirePageContext("ai:ask");
   return (
     <>
-      <PageHeader title="Ask LOOP" description="Questions answered from your own customer feedback, with the records behind every answer." />
+      <PageHeader
+        title="Ask LOOP"
+        description="Questions answered from your own customer feedback, with the records behind every answer."
+      />
       <AiModeNotice />
-      <div className="max-w-4xl"><AskChat /></div>
+      <div className="max-w-4xl">
+        <AskChat />
+      </div>
     </>
   );
 }

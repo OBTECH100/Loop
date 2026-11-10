@@ -16,11 +16,16 @@ export const MAX_ATTEMPTS = 3;
 const CONCURRENCY = 3;
 
 export type Outcome = "classified" | "failed" | "needs_review" | "skipped";
-export interface ClassifyResult { id: string; outcome: Outcome; error?: string }
+export interface ClassifyResult {
+  id: string;
+  outcome: Outcome;
+  error?: string;
+}
 
 /** Turns any failure into a short message that is safe to store and show (no keys, no stack traces). */
 function describeFailure(err: unknown): string {
-  if (err instanceof ZodError) return `The model's answer was not in the required format (${[...new Set(err.issues.map((i) => i.path.join(".") || "response"))].join(", ")}).`;
+  if (err instanceof ZodError)
+    return `The model's answer was not in the required format (${[...new Set(err.issues.map((i) => i.path.join(".") || "response"))].join(", ")}).`;
   if (err instanceof AIProviderError || err instanceof AIOutputError) return err.message.slice(0, 300);
   console.error("[classification] unexpected error", err);
   return "Unexpected error while classifying.";
@@ -40,7 +45,9 @@ export async function classifyOne(workspaceId: string, feedbackId: string, opts:
   if (!row) throw notFound("Feedback");
 
   // Claim the item with a compare-and-swap on the attempt counter so two workers (cron + a click) never both process it.
-  const claimable = opts.force || ([ClassificationStatus.PENDING, ClassificationStatus.FAILED] as ClassificationStatus[]).includes(row.classificationStatus);
+  const claimable =
+    opts.force ||
+    ([ClassificationStatus.PENDING, ClassificationStatus.FAILED] as ClassificationStatus[]).includes(row.classificationStatus);
   if (!claimable || (!opts.force && row.classificationAttempts >= MAX_ATTEMPTS)) return { id: row.id, outcome: "skipped" };
   const claimed = await prisma.feedback.updateMany({
     where: { id: row.id, workspaceId, classificationAttempts: row.classificationAttempts },
@@ -51,11 +58,22 @@ export async function classifyOne(workspaceId: string, feedbackId: string, opts:
 
   try {
     const existing = await prisma.theme.findMany({ where: { workspaceId }, select: { name: true }, orderBy: { name: "asc" }, take: 60 });
-    const raw = await withRetry(() => runtime.llm.completeJson(classifyRequest({ content: row.content, channel: row.channel, existingThemes: existing.map((t) => t.name) })));
+    const raw = await withRetry(() =>
+      runtime.llm.completeJson(
+        classifyRequest({ content: row.content, channel: row.channel, existingThemes: existing.map((t) => t.name) }),
+      ),
+    );
     const result = classificationSchema.parse(raw); // nothing below runs on an unvalidated response
 
     const [vector] = await withRetry(() => runtime.embedder.embed([row.content]));
-    const plan = await planThemes(prisma, { workspaceId, feedbackId: row.id, vector, model: runtime.embedder.model, themeSimilarity: runtime.embedder.themeSimilarity, suggested: result.themes });
+    const plan = await planThemes(prisma, {
+      workspaceId,
+      feedbackId: row.id,
+      vector,
+      model: runtime.embedder.model,
+      themeSimilarity: runtime.embedder.themeSimilarity,
+      suggested: result.themes,
+    });
 
     const themeIds = [...plan.existingThemeIds, ...(await ensureThemes(prisma, workspaceId, plan.newThemeNames))];
 
@@ -63,8 +81,13 @@ export async function classifyOne(workspaceId: string, feedbackId: string, opts:
       await tx.feedback.updateMany({
         where: { id: row.id, workspaceId },
         data: {
-          sentiment: result.sentiment, sentimentScore: result.sentimentScore, featureArea: result.featureArea, explanation: result.explanation,
-          classificationStatus: ClassificationStatus.CLASSIFIED, classificationError: null, classifiedAt: new Date(),
+          sentiment: result.sentiment,
+          sentimentScore: result.sentimentScore,
+          featureArea: result.featureArea,
+          explanation: result.explanation,
+          classificationStatus: ClassificationStatus.CLASSIFIED,
+          classificationError: null,
+          classifiedAt: new Date(),
         },
       });
       await upsertEmbedding(tx, { workspaceId, feedbackId: row.id, vector, model: runtime.embedder.model });
@@ -74,24 +97,40 @@ export async function classifyOne(workspaceId: string, feedbackId: string, opts:
   } catch (err) {
     const message = describeFailure(err);
     const status = attempts >= MAX_ATTEMPTS ? ClassificationStatus.NEEDS_REVIEW : ClassificationStatus.FAILED;
-    await prisma.feedback.updateMany({ where: { id: row.id, workspaceId }, data: { classificationStatus: status, classificationError: message } });
+    await prisma.feedback.updateMany({
+      where: { id: row.id, workspaceId },
+      data: { classificationStatus: status, classificationError: message },
+    });
     return { id: row.id, outcome: status === ClassificationStatus.NEEDS_REVIEW ? "needs_review" : "failed", error: message };
   }
 }
 
-const pendingWhere = (workspaceId: string) => ({ workspaceId, classificationStatus: { in: [ClassificationStatus.PENDING, ClassificationStatus.FAILED] }, classificationAttempts: { lt: MAX_ATTEMPTS } });
+const pendingWhere = (workspaceId: string) => ({
+  workspaceId,
+  classificationStatus: { in: [ClassificationStatus.PENDING, ClassificationStatus.FAILED] },
+  classificationAttempts: { lt: MAX_ATTEMPTS },
+});
 
 /** Works through the queue (oldest first), a few items at a time. Bounded so one request cannot run for minutes. */
 export async function classifyPending(workspaceId: string, limit = 10) {
   getAIRuntime();
-  const rows = await prisma.feedback.findMany({ where: pendingWhere(workspaceId), orderBy: { createdAt: "asc" }, take: limit, select: { id: true } });
+  const rows = await prisma.feedback.findMany({
+    where: pendingWhere(workspaceId),
+    orderBy: { createdAt: "asc" },
+    take: limit,
+    select: { id: true },
+  });
   const results: ClassifyResult[] = [];
   for (let i = 0; i < rows.length; i += CONCURRENCY) {
     results.push(...(await Promise.all(rows.slice(i, i + CONCURRENCY).map((r) => classifyOne(workspaceId, r.id)))));
   }
   const count = (o: Outcome) => results.filter((r) => r.outcome === o).length;
   return {
-    processed: results.length, classified: count("classified"), failed: count("failed"), needsReview: count("needs_review"), skipped: count("skipped"),
+    processed: results.length,
+    classified: count("classified"),
+    failed: count("failed"),
+    needsReview: count("needs_review"),
+    skipped: count("skipped"),
     remaining: await prisma.feedback.count({ where: pendingWhere(workspaceId) }),
   };
 }

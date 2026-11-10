@@ -25,13 +25,19 @@ function secretMatches(header: string | null, secret: string): boolean {
 export async function GET(req: Request): Promise<NextResponse> {
   try {
     const secret = process.env.CRON_SECRET;
-    if (!secret || secret.length < 16) return NextResponse.json({ error: { code: "CRON_DISABLED", message: "Set CRON_SECRET (16+ characters) to enable the scheduler." } }, { status: 503 });
+    if (!secret || secret.length < 16)
+      return NextResponse.json(
+        { error: { code: "CRON_DISABLED", message: "Set CRON_SECRET (16+ characters) to enable the scheduler." } },
+        { status: 503 },
+      );
     if (!secretMatches(req.headers.get("authorization"), secret)) throw unauthorized("Invalid scheduler credentials.");
 
     const waiting = await prisma.feedback.groupBy({
-      by: ["workspaceId"], _count: { _all: true },
+      by: ["workspaceId"],
+      _count: { _all: true },
       where: { classificationStatus: { in: ["PENDING", "FAILED"] }, classificationAttempts: { lt: MAX_ATTEMPTS } },
-      orderBy: { _count: { workspaceId: "desc" } }, take: MAX_WORKSPACES_PER_RUN,
+      orderBy: { _count: { workspaceId: "desc" } },
+      take: MAX_WORKSPACES_PER_RUN,
     });
     const results = [];
     for (const w of waiting) {

@@ -25,7 +25,9 @@ describe("demo seed", () => {
 
   it("embeds every demo record so Ask LOOP works with no API keys", async () => {
     const r = await seedDemoWorkspace(testPrisma);
-    const rows = await testPrisma.$queryRaw<{ n: number; models: string[] }[]>`SELECT count(*)::int AS n, array_agg(DISTINCT model) AS models FROM "Embedding" WHERE "workspaceId" = ${r.workspaceId}`;
+    const rows = await testPrisma.$queryRaw<
+      { n: number; models: string[] }[]
+    >`SELECT count(*)::int AS n, array_agg(DISTINCT model) AS models FROM "Embedding" WHERE "workspaceId" = ${r.workspaceId}`;
     expect(rows[0].n).toBe(r.feedbackCount);
     expect(rows[0].models).toEqual(["mock-hash-1536-v1"]);
   });

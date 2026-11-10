@@ -54,12 +54,21 @@ export interface AskResult {
 export async function askLoop(ctx: AuthContext, question: string): Promise<AskResult> {
   const runtime = getAIRuntime();
   const base = { provider: runtime.provider, live: runtime.isLive };
-  const empty = (reason: Exclude<AskReason, "ok" | "model_declined">, retrievedCount = 0): AskResult => ({ answer: MESSAGES[reason], grounded: false, reason, sources: [], retrievedCount, ...base });
+  const empty = (reason: Exclude<AskReason, "ok" | "model_declined">, retrievedCount = 0): AskResult => ({
+    answer: MESSAGES[reason],
+    grounded: false,
+    reason,
+    sources: [],
+    retrievedCount,
+    ...base,
+  });
 
   if ((await countEmbeddings(prisma, ctx.workspaceId, runtime.embedder.model)) === 0) return empty("not_indexed");
 
   const [qVec] = await withRetry(() => runtime.embedder.embed([question]));
-  const hits = (await findSimilarFeedback(prisma, { workspaceId: ctx.workspaceId, vector: qVec, model: runtime.embedder.model, limit: TOP_K })).filter((h) => h.similarity >= runtime.embedder.minSimilarity);
+  const hits = (
+    await findSimilarFeedback(prisma, { workspaceId: ctx.workspaceId, vector: qVec, model: runtime.embedder.model, limit: TOP_K })
+  ).filter((h) => h.similarity >= runtime.embedder.minSimilarity);
   if (hits.length === 0) return empty("no_evidence"); // no model call
 
   const rows = await prisma.feedback.findMany({
@@ -71,10 +80,23 @@ export async function askLoop(ctx: AuthContext, question: string): Promise<AskRe
   if (ordered.length === 0) return empty("no_evidence");
 
   const sources: AskSource[] = ordered.map(({ hit, row }, i) => ({
-    n: i + 1, id: row.id, content: row.content.slice(0, SNIPPET), channel: row.channel, sentiment: row.sentiment, customerLabel: row.customerLabel,
-    submittedAt: row.submittedAt.toISOString(), similarity: Math.round(hit.similarity * 1000) / 1000, cited: false,
+    n: i + 1,
+    id: row.id,
+    content: row.content.slice(0, SNIPPET),
+    channel: row.channel,
+    sentiment: row.sentiment,
+    customerLabel: row.customerLabel,
+    submittedAt: row.submittedAt.toISOString(),
+    similarity: Math.round(hit.similarity * 1000) / 1000,
+    cited: false,
   }));
-  const evidence: EvidenceItem[] = sources.map((s) => ({ n: s.n, content: s.content, channel: s.channel, sentiment: s.sentiment, date: s.submittedAt.slice(0, 10) }));
+  const evidence: EvidenceItem[] = sources.map((s) => ({
+    n: s.n,
+    content: s.content,
+    channel: s.channel,
+    sentiment: s.sentiment,
+    date: s.submittedAt.slice(0, 10),
+  }));
 
   let parsed;
   try {
@@ -85,11 +107,15 @@ export async function askLoop(ctx: AuthContext, question: string): Promise<AskRe
     throw err;
   }
 
-  if (parsed.insufficientEvidence) return { answer: parsed.answer, grounded: false, reason: "model_declined", sources: [], retrievedCount: sources.length, ...base };
+  if (parsed.insufficientEvidence)
+    return { answer: parsed.answer, grounded: false, reason: "model_declined", sources: [], retrievedCount: sources.length, ...base };
 
   // Keep only citations that point at real evidence; drop invented [n] markers from the text.
   const valid = new Set(sources.map((s) => s.n));
-  const answer = parsed.answer.replace(/\s?\[(\d+)\]/g, (m, d) => (valid.has(Number(d)) ? m : "")).replace(/ {2,}/g, " ").trim();
+  const answer = parsed.answer
+    .replace(/\s?\[(\d+)\]/g, (m, d) => (valid.has(Number(d)) ? m : ""))
+    .replace(/ {2,}/g, " ")
+    .trim();
   const inText = [...answer.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1]));
   const cited = new Set([...parsed.citations.filter((n) => valid.has(n)), ...inText]);
   if (cited.size === 0) return empty("uncited", sources.length);

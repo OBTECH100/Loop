@@ -7,8 +7,12 @@ vi.mock("@/lib/prisma", async () => ({ prisma: (await import("../helpers/db")).t
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh() {}, push() {} }),
   usePathname: () => "/",
-  redirect: (url: string) => { throw new Error(`NEXT_REDIRECT:${url}`); },
-  notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
+  redirect: (url: string) => {
+    throw new Error(`NEXT_REDIRECT:${url}`);
+  },
+  notFound: () => {
+    throw new Error("NEXT_NOT_FOUND");
+  },
 }));
 
 import { makeWorkspace, resetDb, testPrisma } from "../helpers/db";
@@ -36,9 +40,30 @@ beforeAll(async () => {
   wsId = (await seedDemoWorkspace(testPrisma)).workspaceId;
   themeId = (await testPrisma.theme.findFirstOrThrow({ where: { workspaceId: wsId, name: "Feature requests" } })).id;
   const mk = (content: string, data: object) =>
-    testPrisma.feedback.create({ data: { workspaceId: wsId, content, channel: "SUPPORT_TICKET", submittedAt: new Date(), contentHash: feedbackHash(content, "SUPPORT_TICKET", undefined, new Date()), ...data } });
-  failedId = (await mk("Waiting item that failed once", { classificationStatus: "FAILED", classificationAttempts: 1, classificationError: "The AI provider returned HTTP 429." })).id;
-  reviewId = (await mk("Item that exhausted its retries", { classificationStatus: "NEEDS_REVIEW", classificationAttempts: 3, classificationError: "The AI provider returned HTTP 401. Check the API key." })).id;
+    testPrisma.feedback.create({
+      data: {
+        workspaceId: wsId,
+        content,
+        channel: "SUPPORT_TICKET",
+        submittedAt: new Date(),
+        contentHash: feedbackHash(content, "SUPPORT_TICKET", undefined, new Date()),
+        ...data,
+      },
+    });
+  failedId = (
+    await mk("Waiting item that failed once", {
+      classificationStatus: "FAILED",
+      classificationAttempts: 1,
+      classificationError: "The AI provider returned HTTP 429.",
+    })
+  ).id;
+  reviewId = (
+    await mk("Item that exhausted its retries", {
+      classificationStatus: "NEEDS_REVIEW",
+      classificationAttempts: 3,
+      classificationError: "The AI provider returned HTTP 401. Check the API key.",
+    })
+  ).id;
   await mk("A brand new pending item", {});
   outsider = (await makeWorkspace("Globex")).admin;
 });

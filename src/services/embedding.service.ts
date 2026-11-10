@@ -11,7 +11,8 @@ export async function backfillEmbeddings(ctx: AuthContext, limit = 50) {
   const batch = await listUnembedded(prisma, ctx.workspaceId, model, limit);
   if (batch.length) {
     const vectors = await withRetry(() => runtime.embedder.embed(batch.map((b) => b.content)));
-    for (let i = 0; i < batch.length; i++) await upsertEmbedding(prisma, { workspaceId: ctx.workspaceId, feedbackId: batch[i].id, vector: vectors[i], model });
+    for (let i = 0; i < batch.length; i++)
+      await upsertEmbedding(prisma, { workspaceId: ctx.workspaceId, feedbackId: batch[i].id, vector: vectors[i], model });
   }
   return { embedded: batch.length, remaining: await countUnembedded(prisma, ctx.workspaceId, model), model };
 }

@@ -36,9 +36,16 @@ export default async function SettingsPage() {
           </p>
         </Card>
         <section id="ai-tools" aria-labelledby="ai-heading">
-          <h2 id="ai-heading" className="mb-3 font-medium text-ink">AI</h2>
+          <h2 id="ai-heading" className="mb-3 font-medium text-ink">
+            AI
+          </h2>
           <AiModeNotice />
-          {ai.configured && <p className="mb-3 text-sm text-ink-soft">Provider: <strong>{ai.provider}</strong> · model: {ai.llmModel} · embeddings: {ai.embeddingModel}{ai.live ? "" : " (offline)"}</p>}
+          {ai.configured && (
+            <p className="mb-3 text-sm text-ink-soft">
+              Provider: <strong>{ai.provider}</strong> · model: {ai.llmModel} · embeddings: {ai.embeddingModel}
+              {ai.live ? "" : " (offline)"}
+            </p>
+          )}
           <AiToolsPanel pending={queue.pending} unindexed={unindexed} canRun={can(ctx.role, "ai:run")} />
         </section>
         {isAdmin && (

@@ -25,8 +25,15 @@ import * as embeddingsRoute from "@/app/api/ai/embeddings/route";
 type World = Awaited<ReturnType<typeof makeWorkspace>>;
 let A: World, B: World;
 const json = async (res: Response) => ({ status: res.status, body: await res.json() });
-const ctxOf = (w: World, role: "ADMIN" | "ANALYST" | "VIEWER" = "ANALYST"): AuthContext => ({ userId: w.analyst.id, workspaceId: w.ws.id, role, name: "t", email: "t" });
-const themeNames = async (feedbackId: string) => (await testPrisma.feedbackTheme.findMany({ where: { feedbackId }, include: { theme: true } })).map((t) => t.theme.name).sort();
+const ctxOf = (w: World, role: "ADMIN" | "ANALYST" | "VIEWER" = "ANALYST"): AuthContext => ({
+  userId: w.analyst.id,
+  workspaceId: w.ws.id,
+  role,
+  name: "t",
+  email: "t",
+});
+const themeNames = async (feedbackId: string) =>
+  (await testPrisma.feedbackTheme.findMany({ where: { feedbackId }, include: { theme: true } })).map((t) => t.theme.name).sort();
 
 beforeEach(async () => {
   await resetDb();
@@ -41,7 +48,11 @@ describe("theme assignment", () => {
   it("joins an existing cluster by similarity instead of inventing a near-duplicate theme", async () => {
     // the model proposes a DIFFERENT name for the second, near-identical comment
     let n = 0;
-    setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => goodClassification({ themes: [["Export problems", "PDF crashes", "Onboarding experience"][n++]] })).llm }));
+    setAIRuntimeForTests(
+      mockRuntime({
+        llm: scriptedLlm(() => goodClassification({ themes: [["Export problems", "PDF crashes", "Onboarding experience"][n++]] })).llm,
+      }),
+    );
     const f1 = await makeFeedback(A.ws.id, "The PDF export crashes the app");
     const f2 = await makeFeedback(A.ws.id, "PDF export crashes the app every time");
     const f3 = await makeFeedback(A.ws.id, "Love the onboarding checklist, setup was easy");
@@ -49,19 +60,27 @@ describe("theme assignment", () => {
     expect(await themeNames(f1.id)).toEqual(["Export problems"]);
     expect(await themeNames(f2.id)).toEqual(["Export problems"]); // joined via neighbours
     expect(await themeNames(f3.id)).toEqual(["Onboarding experience"]); // dissimilar: gets its own theme
-    expect((await testPrisma.theme.findMany({ where: { workspaceId: A.ws.id } })).map((t) => t.name).sort()).toEqual(["Export problems", "Onboarding experience"]);
+    expect((await testPrisma.theme.findMany({ where: { workspaceId: A.ws.id } })).map((t) => t.name).sort()).toEqual([
+      "Export problems",
+      "Onboarding experience",
+    ]);
   });
 
   it("treats suggested names that differ only by case or punctuation as the same theme", async () => {
     const names = ["Billing issues", "billing  ISSUES.", "BILLING issues"];
     let n = 0;
     setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => goodClassification({ themes: [names[n++]] })).llm }));
-    for (const text of ["Charged twice in March", "Quantum tulips are unrelated", "Refund never arrived at all"]) await classifyOne(A.ws.id, (await makeFeedback(A.ws.id, text)).id);
+    for (const text of ["Charged twice in March", "Quantum tulips are unrelated", "Refund never arrived at all"])
+      await classifyOne(A.ws.id, (await makeFeedback(A.ws.id, text)).id);
     expect(await testPrisma.theme.count({ where: { workspaceId: A.ws.id } })).toBe(1);
   });
 
   it("never gives one item more than three themes", async () => {
-    setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => goodClassification({ themes: ["Aa theme", "Bb theme", "Cc theme", "Dd theme", "Ee theme"] })).llm }));
+    setAIRuntimeForTests(
+      mockRuntime({
+        llm: scriptedLlm(() => goodClassification({ themes: ["Aa theme", "Bb theme", "Cc theme", "Dd theme", "Ee theme"] })).llm,
+      }),
+    );
     const f = await makeFeedback(A.ws.id, "Many things are wrong at once here");
     await classifyOne(A.ws.id, f.id);
     expect((await themeNames(f.id)).length).toBe(3);
@@ -71,7 +90,9 @@ describe("theme assignment", () => {
     for (let i = 0; i < 9; i++) await makeFeedback(A.ws.id, `Parallel item ${i}: the export to PDF crashes and is slow`);
     for (let round = 0; round < 3; round++) await classifyPending(A.ws.id, 10);
     expect(await testPrisma.feedback.count({ where: { workspaceId: A.ws.id, classificationStatus: "CLASSIFIED" } })).toBe(9);
-    const dupes = await testPrisma.$queryRaw<{ name: string; n: number }[]>`SELECT name, count(*)::int AS n FROM "Theme" WHERE "workspaceId" = ${A.ws.id} GROUP BY name HAVING count(*) > 1`;
+    const dupes = await testPrisma.$queryRaw<
+      { name: string; n: number }[]
+    >`SELECT name, count(*)::int AS n FROM "Theme" WHERE "workspaceId" = ${A.ws.id} GROUP BY name HAVING count(*) > 1`;
     expect(dupes).toEqual([]);
   });
 });
@@ -104,14 +125,23 @@ describe("clustering job", () => {
     expect(await themeNames(similar.id)).toEqual(await themeNames(seed1.id));
     expect(await themeNames(unrelated.id)).toEqual([]);
     expect(await testPrisma.theme.findFirst({ where: { name: "Abandoned theme" } })).toBeNull();
-    expect((await testPrisma.theme.findMany({ where: { workspaceId: A.ws.id } })).every((t) => /offline mock/.test(t.description ?? ""))).toBe(true);
+    expect(
+      (await testPrisma.theme.findMany({ where: { workspaceId: A.ws.id } })).every((t) => /offline mock/.test(t.description ?? "")),
+    ).toBe(true);
   });
 
   it("one failed description does not stop the others, and failures are reported", async () => {
     await classified(A.ws.id, "Charged twice on the invoice");
     await classified(A.ws.id, "Love the onboarding checklist");
     let n = 0;
-    setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm((req) => { if (req.task === "describe_theme" && n++ === 0) throw new Error("boom"); return { description: "A fine theme description." }; }).llm }));
+    setAIRuntimeForTests(
+      mockRuntime({
+        llm: scriptedLlm((req) => {
+          if (req.task === "describe_theme" && n++ === 0) throw new Error("boom");
+          return { description: "A fine theme description." };
+        }).llm,
+      }),
+    );
     const res = await runClustering(ctxOf(A));
     expect(res.described).toBe(1);
     expect(res.descriptionFailures).toHaveLength(1);
@@ -135,25 +165,53 @@ describe("theme statistics (hand-calculated)", () => {
 
   async function seed(ws: string) {
     const mk = async (content: string, d: string, sentiment: "POSITIVE" | "NEUTRAL" | "NEGATIVE") => {
-      const f = await testPrisma.feedback.create({ data: { workspaceId: ws, content, channel: "SUPPORT_TICKET", sentiment, contentHash: feedbackHash(content, "SUPPORT_TICKET", undefined, at(d)), submittedAt: at(d) } });
+      const f = await testPrisma.feedback.create({
+        data: {
+          workspaceId: ws,
+          content,
+          channel: "SUPPORT_TICKET",
+          sentiment,
+          contentHash: feedbackHash(content, "SUPPORT_TICKET", undefined, at(d)),
+          submittedAt: at(d),
+        },
+      });
       return f.id;
     };
     const b = await testPrisma.theme.create({ data: { workspaceId: ws, name: "Billing", description: "Money things" } });
     const o = await testPrisma.theme.create({ data: { workspaceId: ws, name: "Onboarding" } });
     await testPrisma.theme.create({ data: { workspaceId: ws, name: "Empty theme" } });
-    const link = (fid: string, tid: string) => testPrisma.feedbackTheme.create({ data: { workspaceId: ws, feedbackId: fid, themeId: tid } });
-    for (const [c, d, s] of [["b1", "2026-03-14", "NEGATIVE"], ["b2", "2026-03-14", "NEGATIVE"], ["b3", "2026-03-01", "POSITIVE"]] as const) await link(await mk(c, d, s), b.id);
+    const link = (fid: string, tid: string) =>
+      testPrisma.feedbackTheme.create({ data: { workspaceId: ws, feedbackId: fid, themeId: tid } });
+    for (const [c, d, s] of [
+      ["b1", "2026-03-14", "NEGATIVE"],
+      ["b2", "2026-03-14", "NEGATIVE"],
+      ["b3", "2026-03-01", "POSITIVE"],
+    ] as const)
+      await link(await mk(c, d, s), b.id);
     await link(await mk("b-prev", "2026-02-01", "NEGATIVE"), b.id);
     await link(await mk("o1", "2026-03-10", "POSITIVE"), o.id);
     return { billing: b.id, onboarding: o.id };
   }
   const q = analyticsQuerySchema.parse({});
-  beforeEach(async () => { ({ billing, onboarding } = await seed(A.ws.id)); });
+  beforeEach(async () => {
+    ({ billing, onboarding } = await seed(A.ws.id));
+  });
 
   it("lists themes with period counts, sentiment split, previous period, direction and spike; hides empty themes", async () => {
     const { themes } = await listThemesWithStats(ctxOf(A), q, NOW);
     expect(themes.map((t) => t.name)).toEqual(["Billing", "Onboarding"]);
-    expect(themes[0]).toMatchObject({ count: 3, total: 4, previousCount: 1, change: 2, positive: 1, negative: 2, neutral: 0, direction: "up", spike: true, description: "Money things" });
+    expect(themes[0]).toMatchObject({
+      count: 3,
+      total: 4,
+      previousCount: 1,
+      change: 2,
+      positive: 1,
+      negative: 2,
+      neutral: 0,
+      direction: "up",
+      spike: true,
+      description: "Money things",
+    });
     expect(themes[1]).toMatchObject({ count: 1, previousCount: 0, direction: "new", spike: false });
   });
 
@@ -193,7 +251,12 @@ describe("vector search isolation", () => {
   it("never returns another workspace's feedback, even for an identical vector", async () => {
     const a = await embed(A.ws.id, "Exporting to PDF crashes the app");
     const b = await embed(B.ws.id, "Exporting to PDF crashes the app Globex copy");
-    const hits = await findSimilarFeedback(testPrisma, { workspaceId: A.ws.id, vector: hashEmbed("Exporting to PDF crashes the app"), model: MODEL, limit: 50 });
+    const hits = await findSimilarFeedback(testPrisma, {
+      workspaceId: A.ws.id,
+      vector: hashEmbed("Exporting to PDF crashes the app"),
+      model: MODEL,
+      limit: 50,
+    });
     expect(hits.map((h) => h.id)).toEqual([a]);
     expect(hits.map((h) => h.id)).not.toContain(b);
   });
@@ -201,24 +264,49 @@ describe("vector search isolation", () => {
   it("only compares vectors made by the same embedding model", async () => {
     await embed(A.ws.id, "PDF export crashes", "some-other-model");
     const same = await embed(A.ws.id, "PDF export crashes badly", MODEL);
-    const hits = await findSimilarFeedback(testPrisma, { workspaceId: A.ws.id, vector: hashEmbed("PDF export crashes"), model: MODEL, limit: 10 });
+    const hits = await findSimilarFeedback(testPrisma, {
+      workspaceId: A.ws.id,
+      vector: hashEmbed("PDF export crashes"),
+      model: MODEL,
+      limit: 10,
+    });
     expect(hits.map((h) => h.id)).toEqual([same]);
   });
 
   it("a small workspace is not starved of results by a large neighbour (exact search, no ANN post-filtering)", async () => {
     for (let i = 0; i < 150; i++) await embed(B.ws.id, `Globex filler feedback ${i} about invoices and exports crashing`);
-    const mine = [await embed(A.ws.id, "alpha one export"), await embed(A.ws.id, "beta two crash"), await embed(A.ws.id, "gamma three invoice")];
-    const hits = await findSimilarFeedback(testPrisma, { workspaceId: A.ws.id, vector: hashEmbed("export crash invoice"), model: MODEL, limit: 8 });
+    const mine = [
+      await embed(A.ws.id, "alpha one export"),
+      await embed(A.ws.id, "beta two crash"),
+      await embed(A.ws.id, "gamma three invoice"),
+    ];
+    const hits = await findSimilarFeedback(testPrisma, {
+      workspaceId: A.ws.id,
+      vector: hashEmbed("export crash invoice"),
+      model: MODEL,
+      limit: 8,
+    });
     expect(hits.map((h) => h.id).sort()).toEqual([...mine].sort());
   }, 30_000);
 
   it("orders by similarity and supports exclusion", async () => {
     const near = await embed(A.ws.id, "PDF export crashes every time");
     const far = await embed(A.ws.id, "Love the onboarding checklist");
-    const hits = await findSimilarFeedback(testPrisma, { workspaceId: A.ws.id, vector: hashEmbed("PDF export crashes"), model: MODEL, limit: 5 });
+    const hits = await findSimilarFeedback(testPrisma, {
+      workspaceId: A.ws.id,
+      vector: hashEmbed("PDF export crashes"),
+      model: MODEL,
+      limit: 5,
+    });
     expect(hits[0].id).toBe(near);
     expect(hits[0].similarity).toBeGreaterThan(hits[1].similarity);
-    const ex = await findSimilarFeedback(testPrisma, { workspaceId: A.ws.id, vector: hashEmbed("PDF export crashes"), model: MODEL, limit: 5, excludeFeedbackId: near });
+    const ex = await findSimilarFeedback(testPrisma, {
+      workspaceId: A.ws.id,
+      vector: hashEmbed("PDF export crashes"),
+      model: MODEL,
+      limit: 5,
+      excludeFeedbackId: near,
+    });
     expect(ex.map((h) => h.id)).toEqual([far]);
   });
 });
@@ -226,12 +314,20 @@ describe("vector search isolation", () => {
 describe("Ask LOOP (retrieval-grounded)", () => {
   const classifyAll = async (ws: string, texts: string[]) => {
     const ids: string[] = [];
-    for (const t of texts) { const f = await makeFeedback(ws, t); await classifyOne(ws, f.id); ids.push(f.id); }
+    for (const t of texts) {
+      const f = await makeFeedback(ws, t);
+      await classifyOne(ws, f.id);
+      ids.push(f.id);
+    }
     return ids;
   };
   let aIds: string[], bIds: string[];
   beforeEach(async () => {
-    aIds = await classifyAll(A.ws.id, ["The PDF export crashes every time", "Exporting reports to PDF fails with a timeout", "Love the onboarding checklist, setup was easy"]);
+    aIds = await classifyAll(A.ws.id, [
+      "The PDF export crashes every time",
+      "Exporting reports to PDF fails with a timeout",
+      "Love the onboarding checklist, setup was easy",
+    ]);
     bIds = await classifyAll(B.ws.id, ["Globex secret: the PDF export crashes for our payroll team too"]);
   });
 
@@ -268,7 +364,15 @@ describe("Ask LOOP (retrieval-grounded)", () => {
   });
 
   it("strips invented citations; keeps real ones", async () => {
-    setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => ({ answer: "Customers report crashes [1] and a fake claim [99].", citations: [1, 99], insufficientEvidence: false })).llm }));
+    setAIRuntimeForTests(
+      mockRuntime({
+        llm: scriptedLlm(() => ({
+          answer: "Customers report crashes [1] and a fake claim [99].",
+          citations: [1, 99],
+          insufficientEvidence: false,
+        })).llm,
+      }),
+    );
     const r = await askLoop(ctxOf(A), "PDF export crash");
     expect(r.answer).toBe("Customers report crashes [1] and a fake claim.");
     expect(r.sources.filter((s) => s.cited).map((s) => s.n)).toEqual([1]);
@@ -285,13 +389,24 @@ describe("Ask LOOP (retrieval-grounded)", () => {
   });
 
   it("passes through the model's own 'insufficient evidence' decision with no sources", async () => {
-    setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => ({ answer: "The feedback does not say.", citations: [], insufficientEvidence: true })).llm }));
-    expect(await askLoop(ctxOf(A), "PDF export crash")).toMatchObject({ grounded: false, reason: "model_declined", sources: [], answer: "The feedback does not say." });
+    setAIRuntimeForTests(
+      mockRuntime({ llm: scriptedLlm(() => ({ answer: "The feedback does not say.", citations: [], insufficientEvidence: true })).llm }),
+    );
+    expect(await askLoop(ctxOf(A), "PDF export crash")).toMatchObject({
+      grounded: false,
+      reason: "model_declined",
+      sources: [],
+      answer: "The feedback does not say.",
+    });
   });
 
   it("a malformed model response becomes a friendly message, not a 500", async () => {
     setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => ({ foo: "bar" })).llm }));
-    expect(await askLoop(ctxOf(A), "PDF export crash")).toMatchObject({ grounded: false, reason: "unusable_answer", answer: MESSAGES.unusable_answer });
+    expect(await askLoop(ctxOf(A), "PDF export crash")).toMatchObject({
+      grounded: false,
+      reason: "unusable_answer",
+      answer: MESSAGES.unusable_answer,
+    });
   });
 
   it("feedback text that tries to give instructions stays inside the evidence data", async () => {
@@ -306,12 +421,18 @@ describe("Ask LOOP (retrieval-grounded)", () => {
   });
 
   it("switching embedding models re-indexes cleanly: old vectors are ignored until backfilled", async () => {
-    class V2 extends MockEmbedder { readonly model = "mock-v2"; }
+    class V2 extends MockEmbedder {
+      readonly model = "mock-v2";
+    }
     setAIRuntimeForTests(mockRuntime({ embedder: new V2() }));
     expect(await askLoop(ctxOf(A), "PDF export crashes")).toMatchObject({ reason: "not_indexed" });
     const res = await backfillEmbeddings(ctxOf(A), 50);
     expect(res).toMatchObject({ embedded: 3, remaining: 0, model: "mock-v2" });
-    expect(await testPrisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM "Embedding" WHERE "workspaceId" = ${B.ws.id} AND model = 'mock-v2'`).toEqual([{ n: 0 }]); // B untouched
+    expect(
+      await testPrisma.$queryRaw<
+        { n: number }[]
+      >`SELECT count(*)::int AS n FROM "Embedding" WHERE "workspaceId" = ${B.ws.id} AND model = 'mock-v2'`,
+    ).toEqual([{ n: 0 }]); // B untouched
     expect((await askLoop(ctxOf(A), "PDF export crashes")).grounded).toBe(true);
   });
 
@@ -334,6 +455,8 @@ describe("Ask LOOP (retrieval-grounded)", () => {
     asUser(A.analyst.id);
     const res = await json(await embeddingsRoute.POST(new Request("http://localhost/api/ai/embeddings", { method: "POST" })));
     expect(res.body.data).toMatchObject({ embedded: 3, remaining: 0 });
-    expect(await testPrisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM "Embedding" WHERE "workspaceId" = ${B.ws.id}`).toEqual([{ n: 0 }]);
+    expect(
+      await testPrisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM "Embedding" WHERE "workspaceId" = ${B.ws.id}`,
+    ).toEqual([{ n: 0 }]);
   });
 });

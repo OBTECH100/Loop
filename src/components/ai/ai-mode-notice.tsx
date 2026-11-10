@@ -16,7 +16,8 @@ export function AiModeNotice() {
       <p className="mb-5 flex items-start gap-2 rounded-lg bg-ai-50 px-3 py-2 text-sm text-ai-700">
         <Sparkles size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
         <span>
-          <strong>Demo AI.</strong> LOOP is running on its offline mock provider (keyword rules, not a real AI model), so sentiment, themes and answers are illustrative. An admin can connect a live provider in the environment settings.
+          <strong>Demo AI.</strong> LOOP is running on its offline mock provider (keyword rules, not a real AI model), so sentiment, themes
+          and answers are illustrative. An admin can connect a live provider in the environment settings.
         </span>
       </p>
     );

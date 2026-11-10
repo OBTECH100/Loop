@@ -11,7 +11,17 @@ import { planThemes, replaceThemeLinks } from "@/services/theme-assignment";
 import type { AuthContext } from "@/lib/session";
 import type { AnalyticsQuery } from "@/lib/validations/analytics";
 
-interface StatRow { id: string; name: string; description: string | null; total: number; count: number; previousCount: number; positive: number; neutral: number; negative: number }
+interface StatRow {
+  id: string;
+  name: string;
+  description: string | null;
+  total: number;
+  count: number;
+  previousCount: number;
+  positive: number;
+  neutral: number;
+  negative: number;
+}
 
 async function themeStatRows(workspaceId: string, q: AnalyticsQuery, now: Date, themeId?: string): Promise<StatRow[]> {
   const p = resolvePeriod(q, now);
@@ -60,7 +70,8 @@ export async function getThemeDetail(ctx: AuthContext, themeId: string, q: Analy
   });
   const recent = await prisma.feedback.findMany({
     where: { workspaceId: ctx.workspaceId, themes: { some: { themeId, workspaceId: ctx.workspaceId } } },
-    orderBy: [{ submittedAt: "desc" }, { id: "desc" }], take: 10,
+    orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
+    take: 10,
     select: { id: true, content: true, channel: true, sentiment: true, customerLabel: true, submittedAt: true },
   });
   return { theme: withTrend(stat), points, recent };
@@ -78,7 +89,14 @@ export async function runClustering(ctx: AuthContext, opts: { assignLimit?: numb
   const unthemed = await listUnthemedWithVectors(prisma, ctx.workspaceId, model, opts.assignLimit ?? 200);
   let assigned = 0;
   for (const item of unthemed) {
-    const plan = await planThemes(prisma, { workspaceId: ctx.workspaceId, feedbackId: item.id, vector: item.vector, model, themeSimilarity: runtime.embedder.themeSimilarity, suggested: [] });
+    const plan = await planThemes(prisma, {
+      workspaceId: ctx.workspaceId,
+      feedbackId: item.id,
+      vector: item.vector,
+      model,
+      themeSimilarity: runtime.embedder.themeSimilarity,
+      suggested: [],
+    });
     if (!plan.existingThemeIds.length) continue;
     await prisma.$transaction((tx) => replaceThemeLinks(tx, { workspaceId: ctx.workspaceId, feedbackId: item.id }, plan.existingThemeIds));
     assigned++;
@@ -86,16 +104,24 @@ export async function runClustering(ctx: AuthContext, opts: { assignLimit?: numb
 
   const pruned = await prisma.theme.deleteMany({ where: { workspaceId: ctx.workspaceId, feedback: { none: {} } } });
 
-  const lacking = await prisma.theme.findMany({ where: { workspaceId: ctx.workspaceId, description: null }, select: { id: true, name: true }, take: opts.describeLimit ?? 10 });
+  const lacking = await prisma.theme.findMany({
+    where: { workspaceId: ctx.workspaceId, description: null },
+    select: { id: true, name: true },
+    take: opts.describeLimit ?? 10,
+  });
   let described = 0;
   const descriptionErrors: string[] = [];
   for (const t of lacking) {
     const samples = await prisma.feedback.findMany({
       where: { workspaceId: ctx.workspaceId, themes: { some: { themeId: t.id, workspaceId: ctx.workspaceId } } },
-      orderBy: { submittedAt: "desc" }, take: 8, select: { content: true },
+      orderBy: { submittedAt: "desc" },
+      take: 8,
+      select: { content: true },
     });
     try {
-      const raw = await withRetry(() => runtime.llm.completeJson(describeThemeRequest({ name: t.name, samples: samples.map((s) => s.content.slice(0, 300)) })));
+      const raw = await withRetry(() =>
+        runtime.llm.completeJson(describeThemeRequest({ name: t.name, samples: samples.map((s) => s.content.slice(0, 300)) })),
+      );
       const { description } = themeDescriptionSchema.parse(raw);
       await prisma.theme.updateMany({ where: { id: t.id, workspaceId: ctx.workspaceId }, data: { description } });
       described++;

@@ -3,12 +3,23 @@ import { AIOutputError, AIProviderError } from "@/lib/ai/errors";
 export type FetchLike = typeof fetch;
 
 /** POSTs JSON and returns parsed JSON. Error messages never include request headers (which hold API keys). */
-export async function postJson(fetchImpl: FetchLike, url: string, headers: Record<string, string>, body: unknown, timeoutMs = 30_000): Promise<unknown> {
+export async function postJson(
+  fetchImpl: FetchLike,
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+  timeoutMs = 30_000,
+): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res: Response;
   try {
-    res = await fetchImpl(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), signal: controller.signal });
+    res = await fetchImpl(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
   } catch (err) {
     const timedOut = err instanceof Error && err.name === "AbortError";
     throw new AIProviderError(timedOut ? "The AI provider timed out." : "Could not reach the AI provider.", true);

@@ -151,9 +151,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
           <Card className="p-5 lg:col-span-2">
             <h2 className="mb-4 font-medium text-ink">Top themes</h2>
             {themes.themes.length === 0 ? (
-              <p className="py-8 text-center text-sm text-ink-soft">
-                No themes yet. Themes are created as feedback is classified.
-              </p>
+              <p className="py-8 text-center text-sm text-ink-soft">No themes yet. Themes are created as feedback is classified.</p>
             ) : (
               <ThemesChart themes={themes.themes} />
             )}

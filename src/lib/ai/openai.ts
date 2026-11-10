@@ -46,14 +46,23 @@ export class OpenAIEmbedder implements Embedder {
     const out: number[][] = [];
     for (let i = 0; i < texts.length; i += 100) {
       const batch = texts.slice(i, i + 100);
-      const json = (await postJson(this.cfg.fetchImpl ?? fetch, `${BASE}/embeddings`, { authorization: `Bearer ${this.cfg.apiKey}` }, { model: this.cfg.model, input: batch })) as {
+      const json = (await postJson(
+        this.cfg.fetchImpl ?? fetch,
+        `${BASE}/embeddings`,
+        { authorization: `Bearer ${this.cfg.apiKey}` },
+        { model: this.cfg.model, input: batch },
+      )) as {
         data?: { index: number; embedding: number[] }[];
       };
       const data = json.data;
-      if (!Array.isArray(data) || data.length !== batch.length) throw new AIProviderError("The embeddings response did not match the request.", false);
+      if (!Array.isArray(data) || data.length !== batch.length)
+        throw new AIProviderError("The embeddings response did not match the request.", false);
       for (const d of [...data].sort((a, b) => a.index - b.index)) {
         if (!Array.isArray(d.embedding) || d.embedding.length !== EMBEDDING_DIMS) {
-          throw new AIProviderError(`Embedding model "${this.cfg.model}" returned ${d.embedding?.length ?? 0} dimensions; LOOP's database stores ${EMBEDDING_DIMS}. Use text-embedding-3-small.`, false);
+          throw new AIProviderError(
+            `Embedding model "${this.cfg.model}" returned ${d.embedding?.length ?? 0} dimensions; LOOP's database stores ${EMBEDDING_DIMS}. Use text-embedding-3-small.`,
+            false,
+          );
         }
         out.push(d.embedding);
       }

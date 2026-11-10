@@ -6,7 +6,11 @@ import { EMBEDDING_DIMS, type Embedder, type JsonLlm, type JsonLlmRequest } from
  * API keys. Its outputs say so, and the UI shows a "demo AI" notice whenever it is active.
  */
 
-const STOP = new Set("the and for with that this was are but not you your our from have has had its they them then than into out all any can its were been being would could should about over just also very more most some such only when what which while who how why where there their here".split(" "));
+const STOP = new Set(
+  "the and for with that this was are but not you your our from have has had its they them then than into out all any can its were been being would could should about over just also very more most some such only when what which while who how why where there their here".split(
+    " ",
+  ),
+);
 
 export function stem(w: string): string {
   for (const suf of ["ing", "ed", "es", "s"]) if (w.length > suf.length + 2 && w.endsWith(suf)) return w.slice(0, -suf.length);
@@ -57,8 +61,16 @@ export class MockEmbedder implements Embedder {
   }
 }
 
-const POSITIVE = new Set("love loved great helpful thank thanks outstanding smooth improvement saved quick quickly fast friendly reliable straightforward genuinely recommend excellent perfect easy clean listen finally".split(" ").map(stem));
-const NEGATIVE = new Set("crash crashes broken slow twice cannot fail fails failed failing confusing expensive painful missing bug timeout silently skipped never worse hate frustrating error lost wrong hard sluggish pain".split(" ").map(stem));
+const POSITIVE = new Set(
+  "love loved great helpful thank thanks outstanding smooth improvement saved quick quickly fast friendly reliable straightforward genuinely recommend excellent perfect easy clean listen finally"
+    .split(" ")
+    .map(stem),
+);
+const NEGATIVE = new Set(
+  "crash crashes broken slow twice cannot fail fails failed failing confusing expensive painful missing bug timeout silently skipped never worse hate frustrating error lost wrong hard sluggish pain"
+    .split(" ")
+    .map(stem),
+);
 
 const THEME_RULES: [RegExp, string, string][] = [
   [/charg|invoice|billing|refund|payment/i, "Billing issues", "Billing"],
@@ -74,9 +86,18 @@ const THEME_RULES: [RegExp, string, string][] = [
   [/request|wish|would like|is there a way|bulk|feature/i, "Feature requests", "General"],
 ];
 
-interface ClassifyInput { content: string; existingThemes: string[] }
-interface AnswerInput { question: string; evidence: { n: number; content: string }[] }
-interface ThemeInput { name: string; samples: string[] }
+interface ClassifyInput {
+  content: string;
+  existingThemes: string[];
+}
+interface AnswerInput {
+  question: string;
+  evidence: { n: number; content: string }[];
+}
+interface ThemeInput {
+  name: string;
+  samples: string[];
+}
 
 export class MockJsonLlm implements JsonLlm {
   readonly name = "mock";
