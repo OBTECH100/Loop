@@ -23,6 +23,13 @@ describe("demo seed", () => {
     expect(links.length).toBeGreaterThan(10);
   });
 
+  it("embeds every demo record so Ask LOOP works with no API keys", async () => {
+    const r = await seedDemoWorkspace(testPrisma);
+    const rows = await testPrisma.$queryRaw<{ n: number; models: string[] }[]>`SELECT count(*)::int AS n, array_agg(DISTINCT model) AS models FROM "Embedding" WHERE "workspaceId" = ${r.workspaceId}`;
+    expect(rows[0].n).toBe(r.feedbackCount);
+    expect(rows[0].models).toEqual(["mock-hash-1536-v1"]);
+  });
+
   it("stores bcrypt hashes that verify against the documented demo passwords", async () => {
     for (const d of DEMO_USERS) {
       const u = await testPrisma.user.findUniqueOrThrow({ where: { email: d.email } });

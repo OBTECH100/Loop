@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { AddFeedbackForm } from "@/components/inbox/add-feedback-form";
 import { ImportPanel } from "@/components/inbox/import-panel";
 import { InboxList } from "@/components/inbox/inbox-list";
+import { ClassifyBanner } from "@/components/ai/classify-banner";
+import { getQueueStats } from "@/services/classification.service";
 import { requirePageContext } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { CHANNELS, CHANNEL_LABEL, SENTIMENT_LABEL, STATUSES, STATUS_LABEL } from "@/lib/labels";
@@ -30,6 +32,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
   const query = parsed.success ? parsed.data : listFeedbackQuerySchema.parse({});
   const [result, themes] = await Promise.all([listFeedback(ctx, query), listThemeOptions(ctx)]);
   const canWrite = can(ctx.role, "feedback:write");
+  const queue = can(ctx.role, "feedback:classify") ? await getQueueStats(ctx) : { pending: 0, needsReview: 0 };
 
   const active = {
     q: query.q,
@@ -56,6 +59,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
           Some filters were not valid and were ignored.
         </p>
       )}
+      <ClassifyBanner pending={queue.pending} needsReview={queue.needsReview} />
       {canWrite && (
         <div className="mb-5 space-y-3">
           <AddFeedbackForm />

@@ -1,6 +1,8 @@
 import bcrypt from "bcryptjs";
 import { Channel, ClassificationStatus, Role, Sentiment, type PrismaClient } from "@prisma/client";
 import { feedbackHash } from "../src/lib/server-utils";
+import { hashEmbed, MockEmbedder } from "../src/lib/ai/mock";
+import { upsertEmbedding } from "../src/lib/vector";
 
 /** Demo-only credentials. They exist solely in the seeded demo workspace; never reuse them. */
 export const DEMO_USERS = [
@@ -105,5 +107,11 @@ export async function seedDemoWorkspace(prisma: PrismaClient, now = new Date()) 
     })),
   );
   await prisma.feedbackTheme.createMany({ data: links });
-  return { workspaceId: ws.id, feedbackCount: rows.length, users: DEMO_USERS.length, themeCount: themeNames.length };
+
+  // Embeddings via the offline hashing embedder (the documented development fallback), so Ask LOOP works on a fresh
+  // demo with no API keys. They are tagged with the mock model name; if you switch to a live provider, run
+  // "Generate missing embeddings" in Settings and Ask LOOP will use the live ones instead.
+  const model = new MockEmbedder().model;
+  for (const r of rows) await upsertEmbedding(prisma, { workspaceId: ws.id, feedbackId: feedbackId.get(r.contentHash)!, vector: hashEmbed(r.content), model });
+  return { workspaceId: ws.id, feedbackCount: rows.length, users: DEMO_USERS.length, themeCount: themeNames.length, embeddingCount: rows.length };
 }

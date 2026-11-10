@@ -2,6 +2,7 @@ import { ClassificationStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { conflict, notFound } from "@/lib/errors";
 import { feedbackHash } from "@/lib/server-utils";
+import { can } from "@/lib/permissions";
 import type { AuthContext } from "@/lib/session";
 import type { BulkFeedbackInput, CreateFeedbackInput, ListFeedbackQuery } from "@/lib/validations/feedback";
 import type { FeedbackStatus } from "@prisma/client";
@@ -17,6 +18,7 @@ const feedbackSelect = {
   featureArea: true,
   explanation: true,
   classificationStatus: true,
+  classificationError: true,
   submittedAt: true,
   createdAt: true,
   themes: { select: { theme: { select: { id: true, name: true } } } },
@@ -24,6 +26,12 @@ const feedbackSelect = {
 
 // Every function below takes the AuthContext and puts ctx.workspaceId in the WHERE clause.
 // Looking up by id alone (findUnique({ id })) is forbidden — it is how cross-tenant leaks happen.
+
+/** Failure details are for people who can act on them; read-only roles do not see them. */
+function mask<T extends { classificationError: string | null }>(ctx: AuthContext, row: T): T {
+  if (can(ctx.role, "feedback:classify")) return row;
+  return Object.assign({}, row, { classificationError: null }) as T;
+}
 
 const MAX_SEARCH_MATCHES = 5000;
 
@@ -67,7 +75,7 @@ export async function listFeedback(ctx: AuthContext, query: ListFeedbackQuery) {
     }),
     prisma.feedback.count({ where }),
   ]);
-  return { items, page: query.page, pageSize: query.pageSize, total, totalPages: Math.max(1, Math.ceil(total / query.pageSize)) };
+  return { items: items.map((i) => mask(ctx, i)), page: query.page, pageSize: query.pageSize, total, totalPages: Math.max(1, Math.ceil(total / query.pageSize)) };
 }
 
 export async function listThemeOptions(ctx: AuthContext) {
@@ -87,7 +95,7 @@ export async function bulkFeedback(ctx: AuthContext, input: BulkFeedbackInput) {
 export async function getFeedback(ctx: AuthContext, id: string) {
   const row = await prisma.feedback.findFirst({ where: { id, workspaceId: ctx.workspaceId }, select: feedbackSelect });
   if (!row) throw notFound("Feedback");
-  return row;
+  return mask(ctx, row);
 }
 
 export async function createFeedback(ctx: AuthContext, input: CreateFeedbackInput) {

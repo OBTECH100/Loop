@@ -152,7 +152,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
             <h2 className="mb-4 font-medium text-ink">Top themes</h2>
             {themes.themes.length === 0 ? (
               <p className="py-8 text-center text-sm text-ink-soft">
-                No themes yet. Themes are created by AI clustering, which arrives with the AI release.
+                No themes yet. Themes are created as feedback is classified.
               </p>
             ) : (
               <ThemesChart themes={themes.themes} />

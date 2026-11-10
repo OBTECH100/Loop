@@ -45,7 +45,7 @@ export function hashEmbed(text: string): number[] {
 }
 
 export class MockEmbedder implements Embedder {
-  readonly model = "mock-hash-1536-v1";
+  readonly model: string = "mock-hash-1536-v1";
   readonly isLive = false;
   readonly minSimilarity = 0.15;
   readonly themeSimilarity: number;

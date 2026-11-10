@@ -11,6 +11,7 @@ import { requirePageContext } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { CHANNEL_LABEL } from "@/lib/labels";
 import { getFeedback } from "@/services/feedback.service";
+import { ReclassifyButton } from "@/components/ai/reclassify-button";
 
 export const metadata: Metadata = { title: "Feedback" };
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function FeedbackDetailPage({ params }: { params: { id: str
     ["Customer", f.customerLabel ?? "Not recorded"],
     ["Received", format(f.submittedAt, "d MMMM yyyy")],
     ["Added to LOOP", format(f.createdAt, "d MMM yyyy, HH:mm")],
+    ["Classification", f.classificationStatus === "CLASSIFIED" ? "Classified" : f.classificationStatus === "PENDING" ? "Waiting in the queue" : f.classificationStatus === "FAILED" ? "Failed, will retry automatically" : "Needs review: automatic retries are exhausted"],
     ["Feature area", f.featureArea ?? "Not classified yet"],
     [
       "Sentiment",
@@ -62,6 +64,8 @@ export default async function FeedbackDetailPage({ params }: { params: { id: str
         </div>
         <blockquote className="mt-4 whitespace-pre-wrap border-l-2 border-brand-600 pl-4 text-ink">{f.content}</blockquote>
         {f.explanation && <p className="mt-4 rounded-lg bg-ai-50 px-3 py-2 text-sm text-ai-700">{f.explanation}</p>}
+        {f.classificationError && <p role="alert" className="mt-4 rounded-lg bg-negative-50 px-3 py-2 text-sm text-negative-700">Last classification error: {f.classificationError}</p>}
+        {can(ctx.role, "feedback:classify") && <div className="mt-4"><ReclassifyButton id={f.id} label={f.classificationStatus === "CLASSIFIED" ? "Reclassify" : "Classify now"} /></div>}
         <dl className="mt-6 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-[9rem_1fr]">
           {rows.map(([k, v]) => (
             <div key={k} className="contents">

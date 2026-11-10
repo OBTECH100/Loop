@@ -10,7 +10,8 @@ import { FormAlert } from "@/components/ui/field";
 import { FeedbackActions } from "@/components/inbox/feedback-actions";
 import { apiFetch } from "@/lib/client-api";
 import { CHANNEL_LABEL, STATUSES, STATUS_LABEL } from "@/lib/labels";
-import type { Channel, FeedbackStatus, Sentiment } from "@prisma/client";
+import { ReclassifyButton } from "@/components/ai/reclassify-button";
+import type { Channel, ClassificationStatus, FeedbackStatus, Sentiment } from "@prisma/client";
 
 export interface InboxItem {
   id: string;
@@ -19,6 +20,8 @@ export interface InboxItem {
   customerLabel: string | null;
   status: FeedbackStatus;
   sentiment: Sentiment | null;
+  classificationStatus: ClassificationStatus;
+  classificationError: string | null;
   featureArea: string | null;
   submittedAt: string;
   themes: { theme: { id: string; name: string } }[];
@@ -131,6 +134,8 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-faint">
                   <Badge>{CHANNEL_LABEL[f.channel]}</Badge>
                   <SentimentBadge sentiment={f.sentiment} />
+                  {f.classificationStatus === "FAILED" && <Badge className="bg-negative-50 text-negative-700" title={f.classificationError ?? undefined}>Classification failed, will retry</Badge>}
+                  {f.classificationStatus === "NEEDS_REVIEW" && <Badge className="bg-neutral-50 text-neutral-700" title={f.classificationError ?? undefined}>Needs review</Badge>}
                   {f.featureArea && <Badge>{f.featureArea}</Badge>}
                   {f.themes.map((t) => (
                     <Badge key={t.theme.id} className="bg-brand-50 text-brand-700">
@@ -143,7 +148,14 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
                   </span>
                 </div>
               </div>
-              {canWrite ? <FeedbackActions id={f.id} status={f.status} /> : <StatusBadge status={f.status} />}
+              {canWrite ? (
+                <div className="flex flex-col items-end gap-2">
+                  <FeedbackActions id={f.id} status={f.status} />
+                  {(f.classificationStatus === "FAILED" || f.classificationStatus === "NEEDS_REVIEW") && <ReclassifyButton id={f.id} label="Retry" />}
+                </div>
+              ) : (
+                <StatusBadge status={f.status} />
+              )}
             </div>
           </li>
         ))}

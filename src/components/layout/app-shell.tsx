@@ -4,16 +4,18 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Inbox, LayoutDashboard, LogOut, Menu, Settings, X } from "lucide-react";
+import { Inbox, LayoutDashboard, LogOut, Menu, Settings, Sparkles, Tags, X } from "lucide-react";
 import { Wordmark } from "@/components/ui/wordmark";
 import { cn } from "@/lib/utils";
 import { ROLE_LABEL } from "@/lib/labels";
 import type { Role } from "@prisma/client";
 
-// Only pages that exist are listed. Later phases add Analytics, Themes, Ask LOOP and Reports.
+// Only pages that exist are listed. The reports release adds Reports.
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/inbox", label: "Feedback inbox", icon: Inbox },
+  { href: "/themes", label: "Themes", icon: Tags },
+  { href: "/ask-loop", label: "Ask LOOP", icon: Sparkles },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
