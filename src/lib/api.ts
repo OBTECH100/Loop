@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { ZodError, type ZodTypeAny, type z } from "zod";
+import { AIConfigError } from "@/lib/ai/errors";
 import { ApiError, badRequest, forbidden, unauthorized } from "@/lib/errors";
 import { can, type Permission } from "@/lib/permissions";
 import { getAuthContext, type AuthContext } from "@/lib/session";
@@ -18,6 +19,9 @@ export function errorResponse(err: unknown): NextResponse {
       { error: { code: "VALIDATION_ERROR", message: "Some fields are invalid.", details: err.flatten().fieldErrors } },
       { status: 400 },
     );
+  }
+  if (err instanceof AIConfigError) {
+    return NextResponse.json({ error: { code: "AI_NOT_CONFIGURED", message: err.message } }, { status: 503 });
   }
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === "P2002")
@@ -72,4 +76,17 @@ export async function parseJson<S extends ZodTypeAny>(req: Request, schema: S): 
 export function parseQuery<S extends ZodTypeAny>(req: Request, schema: S): z.infer<S> {
   const raw = Object.fromEntries(new URL(req.url).searchParams.entries());
   return schema.parse(raw);
+}
+
+/** Like parseJson, but an empty body is allowed and parsed as {} (for endpoints whose options are all optional). */
+export async function parseOptionalJson<S extends ZodTypeAny>(req: Request, schema: S): Promise<z.infer<S>> {
+  const raw = await req.text();
+  if (!raw.trim()) return schema.parse({});
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    throw badRequest("Request body must be valid JSON.");
+  }
+  return schema.parse(body);
 }

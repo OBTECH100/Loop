@@ -1,6 +1,7 @@
 import { created, ok, parseJson, parseQuery, withAuth } from "@/lib/api";
 import { createFeedbackSchema, listFeedbackQuerySchema } from "@/lib/validations/feedback";
-import { createFeedback, listFeedback } from "@/services/feedback.service";
+import { classifyOne } from "@/services/classification.service";
+import { createFeedback, getFeedback, listFeedback } from "@/services/feedback.service";
 
 export const dynamic = "force-dynamic";
 
@@ -8,5 +9,14 @@ export const GET = withAuth("feedback:read", async (ctx, req) => ok(await listFe
 
 export const POST = withAuth("feedback:write", async (ctx, req) => {
   const input = await parseJson(req, createFeedbackSchema);
-  return created(await createFeedback(ctx, input));
+  const feedback = await createFeedback(ctx, input);
+  // Best effort: saving the feedback must never fail because the AI did. If classification fails or no provider
+  // is configured, the item stays in the queue (PENDING/FAILED) and is retried by the worker or a manual run.
+  try {
+    await classifyOne(ctx.workspaceId, feedback.id);
+    return created(await getFeedback(ctx, feedback.id));
+  } catch (err) {
+    console.warn("[feedback] inline classification skipped:", err instanceof Error ? err.name : "error");
+    return created(feedback);
+  }
 });

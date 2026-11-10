@@ -71,7 +71,7 @@ export async function listFeedback(ctx: AuthContext, query: ListFeedbackQuery) {
 }
 
 export async function listThemeOptions(ctx: AuthContext) {
-  return prisma.theme.findMany({ where: { workspaceId: ctx.workspaceId }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+  return prisma.theme.findMany({ where: { workspaceId: ctx.workspaceId, feedback: { some: {} } }, select: { id: true, name: true }, orderBy: { name: "asc" } });
 }
 
 /** Bulk status change / delete. Ids from other workspaces match nothing, so `affected` can be lower than `requested`. */
