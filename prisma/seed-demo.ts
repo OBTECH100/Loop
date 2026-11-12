@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { Channel, ClassificationStatus, Role, Sentiment, type PrismaClient } from "@prisma/client";
 import { feedbackHash } from "../src/lib/server-utils";
 import { hashEmbed, MockEmbedder } from "../src/lib/ai/mock";
+import { generateRows, type SeedRow } from "./seed-data";
 import { upsertEmbedding } from "../src/lib/vector";
 
 /** Demo-only credentials. They exist solely in the seeded demo workspace; never reuse them. */
@@ -70,27 +71,26 @@ export async function seedDemoWorkspace(prisma: PrismaClient, now = new Date()) 
     });
   }
 
-  const rows = SAMPLE.map(([daysAgo, channel, customerLabel, content], i) => {
-    const submittedAt = new Date(now.getTime() - daysAgo * 86_400_000);
+  // 12 hand-written records plus ~130 generated ones: 140+ in total, spread over the last 90 days.
+  const handWritten: SeedRow[] = SAMPLE.map(([daysAgo, channel, customerLabel, content], i) => ({
+    daysAgo, channel, customerLabel, content, sentiment: LABELS[i][0], score: LABELS[i][1], featureArea: LABELS[i][2], themes: LABELS[i][3],
+    status: (i % 4 === 0 ? "REVIEWED" : i % 7 === 0 ? "ACTIONED" : "NEW") as SeedRow["status"],
+  }));
+  const seedRows = [...handWritten, ...generateRows(132)];
+  const rows = seedRows.map((r) => {
+    const submittedAt = new Date(now.getTime() - r.daysAgo * 86_400_000);
     return {
-      workspaceId: ws.id,
-      content,
-      channel,
-      customerLabel,
-      submittedAt,
-      contentHash: feedbackHash(content, channel, customerLabel, submittedAt),
-      sentiment: LABELS[i][0],
-      sentimentScore: LABELS[i][1],
-      featureArea: LABELS[i][2],
-      explanation: "Seed data label (not AI output).",
-      classificationStatus: ClassificationStatus.CLASSIFIED,
-      classifiedAt: submittedAt,
-      status: (i % 4 === 0 ? "REVIEWED" : i % 7 === 0 ? "ACTIONED" : "NEW") as "NEW" | "REVIEWED" | "ACTIONED",
+      workspaceId: ws.id, content: r.content, channel: r.channel, customerLabel: r.customerLabel, submittedAt,
+      contentHash: feedbackHash(r.content, r.channel, r.customerLabel, submittedAt),
+      sentiment: r.sentiment, sentimentScore: r.score, featureArea: r.featureArea,
+      explanation: "Seed data label (not AI output).", classificationStatus: ClassificationStatus.CLASSIFIED, classifiedAt: submittedAt, status: r.status,
     };
   });
-  await prisma.feedback.createMany({ data: rows });
+  // the unique index (workspace + content hash) is the final guard against accidental duplicates
+  const unique = Array.from(new Map(rows.map((r) => [r.contentHash, r])).values());
+  await prisma.feedback.createMany({ data: unique });
 
-  const themeNames = [...new Set(LABELS.flatMap((l) => l[3]))];
+  const themeNames = [...new Set(seedRows.flatMap((r) => r.themes))];
   await prisma.theme.createMany({ data: themeNames.map((name) => ({ workspaceId: ws.id, name })) });
   const [themes, stored] = await Promise.all([
     prisma.theme.findMany({ where: { workspaceId: ws.id }, select: { id: true, name: true } }),
@@ -98,27 +98,13 @@ export async function seedDemoWorkspace(prisma: PrismaClient, now = new Date()) 
   ]);
   const themeId = new Map(themes.map((t) => [t.name, t.id]));
   const feedbackId = new Map(stored.map((f) => [f.contentHash, f.id]));
-  const links = rows.flatMap((r, i) =>
-    LABELS[i][3].map((name) => ({
-      workspaceId: ws.id,
-      feedbackId: feedbackId.get(r.contentHash)!,
-      themeId: themeId.get(name)!,
-      confidence: 1,
-    })),
-  );
-  await prisma.feedbackTheme.createMany({ data: links });
+  const links = seedRows.flatMap((r, i) => r.themes.map((name) => ({ workspaceId: ws.id, feedbackId: feedbackId.get(rows[i].contentHash)!, themeId: themeId.get(name)!, confidence: 1 })));
+  await prisma.feedbackTheme.createMany({ data: links, skipDuplicates: true });
 
   // Embeddings via the offline hashing embedder (the documented development fallback), so Ask LOOP works on a fresh
   // demo with no API keys. They are tagged with the mock model name; if you switch to a live provider, run
   // "Generate missing embeddings" in Settings and Ask LOOP will use the live ones instead.
   const model = new MockEmbedder().model;
-  for (const r of rows)
-    await upsertEmbedding(prisma, { workspaceId: ws.id, feedbackId: feedbackId.get(r.contentHash)!, vector: hashEmbed(r.content), model });
-  return {
-    workspaceId: ws.id,
-    feedbackCount: rows.length,
-    users: DEMO_USERS.length,
-    themeCount: themeNames.length,
-    embeddingCount: rows.length,
-  };
+  for (const r of unique) await upsertEmbedding(prisma, { workspaceId: ws.id, feedbackId: feedbackId.get(r.contentHash)!, vector: hashEmbed(r.content), model });
+  return { workspaceId: ws.id, feedbackCount: unique.length, users: DEMO_USERS.length, themeCount: themeNames.length, embeddingCount: unique.length };
 }

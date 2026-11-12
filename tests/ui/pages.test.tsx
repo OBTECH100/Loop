@@ -39,23 +39,57 @@ beforeAll(async () => {
   outsider = (await makeWorkspace("Globex")).admin; // empty workspace
 });
 
+const DAY = 86_400_000;
+/** The dashboard's default period (last 30 UTC days including today), worked out here independently of the app code. */
+function defaultPeriod(now = new Date()) {
+  const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) + DAY;
+  return { start: new Date(end - 30 * DAY), end: new Date(end), prevStart: new Date(end - 60 * DAY) };
+}
+const demoWorkspaceId = async () => (await testPrisma.workspace.findFirstOrThrow({ where: { slug: "northwind-demo" } })).id;
+async function expectedFigures(channel?: "NPS_SURVEY") {
+  const { start, end } = defaultPeriod();
+  const where = { workspaceId: await demoWorkspaceId(), submittedAt: { gte: start, lt: end }, ...(channel && { channel }) };
+  const [total, pos, neg, neu] = await Promise.all([
+    testPrisma.feedback.count({ where }),
+    testPrisma.feedback.count({ where: { ...where, sentiment: "POSITIVE" } }),
+    testPrisma.feedback.count({ where: { ...where, sentiment: "NEGATIVE" } }),
+    testPrisma.feedback.count({ where: { ...where, sentiment: "NEUTRAL" } }),
+  ]);
+  const classified = pos + neg + neu;
+  const pct = (n: number) => `${Math.round((n / classified) * 1000) / 10}%`;
+  return { total, positive: pct(pos), negative: pct(neg) };
+}
+const kpi = (v: string | number) => new RegExp(`text-3xl[^>]*>${String(v).replace(/\./g, "\\.")}<`);
+
 describe("dashboard page (server-rendered with real data)", () => {
-  it("shows KPIs calculated from the seeded rows", async () => {
+  it("shows KPIs calculated from the seeded rows (expected values come from independent queries)", async () => {
     await as("VIEWER");
+    const exp = await expectedFigures();
+    expect(exp.total).toBeGreaterThan(50); // the demo data is large enough to be meaningful
     const html = await render(DashboardPage({ searchParams: {} }));
-    expect(html).toMatch(/text-3xl[^>]*>12</); // total feedback
-    expect(html).toMatch(/text-3xl[^>]*>50%</); // 6 of 12 classified are negative
-    expect(html).toMatch(/text-3xl[^>]*>16.7%</); // 2 of 12 positive
-    expect(html).toContain("Feedback volume per day: 12 items over 30 days");
-    expect(html).toContain("Feature requests 3"); // top theme in the chart's accessible label
-    expect(html).toContain("Spike"); // 3 mentions, none in previous period
+    expect(html).toMatch(kpi(exp.total));
+    expect(html).toMatch(kpi(exp.negative));
+    expect(html).toMatch(kpi(exp.positive));
+    expect(html).toContain(`Feedback volume per day: ${exp.total} items over 30 days`);
+
+    // top theme (by mentions in the period) appears in the chart's accessible label with the right count
+    const { start, end } = defaultPeriod();
+    const [top] = await testPrisma.$queryRaw<{ name: string; n: number }[]>`
+      SELECT t.name, count(*)::int AS n FROM "FeedbackTheme" ft JOIN "Theme" t ON t.id = ft."themeId" JOIN "Feedback" f ON f.id = ft."feedbackId"
+      WHERE ft."workspaceId" = ${await demoWorkspaceId()} AND f."submittedAt" >= ${start} AND f."submittedAt" < ${end}
+      GROUP BY t.name ORDER BY n DESC, t.name ASC LIMIT 1`;
+    expect(html).toContain(`${top.name} ${top.n}`);
     expect(html).toContain("Trending issues");
+    expect(html).toContain("Spike"); // the seed deliberately contains a billing spike
   });
 
   it("respects the channel filter", async () => {
     await as("ADMIN");
+    const exp = await expectedFigures("NPS_SURVEY");
+    expect(exp.total).toBeGreaterThan(0);
     const html = await render(DashboardPage({ searchParams: { channel: "NPS_SURVEY" } }));
-    expect(html).toMatch(/text-3xl[^>]*>2</); // two NPS rows in the seed
+    expect(html).toMatch(kpi(exp.total));
+    expect(html).toContain(`Feedback volume per day: ${exp.total} items over 30 days`);
   });
 
   it("explains invalid filters instead of crashing", async () => {
@@ -96,13 +130,23 @@ describe("inbox page", () => {
     expect(v).toContain("charged twice");
   });
 
-  it("applies search, theme and pagination from the URL", async () => {
+  it("applies search, theme and pagination from the URL (expected counts come from independent queries)", async () => {
     await as("ANALYST");
-    expect(await render(InboxPage({ searchParams: { q: "saml" } }))).toContain("1 item");
-    const theme = await testPrisma.theme.findFirstOrThrow({ where: { name: "Feature requests" } });
-    expect(await render(InboxPage({ searchParams: { theme: theme.id } }))).toContain("3 items");
+    const ws = await demoWorkspaceId();
+    const plural = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
+    const saml = await testPrisma.feedback.count({ where: { workspaceId: ws, content: { contains: "SAML", mode: "insensitive" } } });
+    expect(saml).toBeGreaterThan(1);
+    expect(await render(InboxPage({ searchParams: { q: "saml" } }))).toContain(plural(saml));
+    const theme = await testPrisma.theme.findFirstOrThrow({ where: { workspaceId: ws, name: "Feature requests" } });
+    const themed = await testPrisma.feedbackTheme.count({ where: { workspaceId: ws, themeId: theme.id } });
+    expect(await render(InboxPage({ searchParams: { theme: theme.id } }))).toContain(plural(themed));
+    const total = await testPrisma.feedback.count({ where: { workspaceId: ws } });
+    const pages = Math.ceil(total / 20);
     const paged = await render(InboxPage({ searchParams: { page: "2" } }));
-    expect(paged).toContain("Page 2 of 1"); // out-of-range page degrades gracefully
+    expect(paged).toContain(`Page 2 of ${pages}`);
+    expect(paged).toContain("Previous");
+    expect(paged).toContain("Next");
+    expect(await render(InboxPage({ searchParams: { page: String(pages + 5) } }))).toContain(`Page ${pages + 5} of ${pages}`); // out-of-range page degrades gracefully
   });
 
   it("ignores junk filters, and shows nothing from another workspace", async () => {

@@ -4,18 +4,19 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Inbox, LayoutDashboard, LogOut, Menu, Settings, Sparkles, Tags, X } from "lucide-react";
+import { FileText, Inbox, LayoutDashboard, LogOut, Menu, Settings, Sparkles, Tags, X } from "lucide-react";
 import { Wordmark } from "@/components/ui/wordmark";
 import { cn } from "@/lib/utils";
 import { ROLE_LABEL } from "@/lib/labels";
 import type { Role } from "@prisma/client";
 
-// Only pages that exist are listed. The reports release adds Reports.
+// Only pages that exist are listed.
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/inbox", label: "Feedback inbox", icon: Inbox },
   { href: "/themes", label: "Themes", icon: Tags },
   { href: "/ask-loop", label: "Ask LOOP", icon: Sparkles },
+  { href: "/reports", label: "Reports", icon: FileText },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -55,9 +56,9 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr]">
+    <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr] print:block">
       {/* Desktop sidebar */}
-      <aside className="hidden flex-col bg-navy-900 py-5 lg:flex">
+      <aside className="hidden flex-col bg-navy-900 py-5 lg:flex print:hidden">
         <div className="mb-6 px-5">
           <Wordmark href="/dashboard" light />
         </div>
@@ -66,7 +67,7 @@ export function AppShell({
       </aside>
 
       {/* Mobile top bar + drawer */}
-      <div className="flex h-14 items-center justify-between bg-navy-900 px-4 lg:hidden">
+      <div className="flex h-14 items-center justify-between bg-navy-900 px-4 lg:hidden print:hidden">
         <Wordmark href="/dashboard" light />
         <button onClick={() => setOpen(true)} aria-label="Open menu" className="rounded-lg p-2 text-white hover:bg-navy-800">
           <Menu size={22} />
@@ -88,7 +89,7 @@ export function AppShell({
         </div>
       )}
 
-      <main className="min-w-0 px-4 py-6 sm:px-8 sm:py-8">{children}</main>
+      <main className="min-w-0 px-4 py-6 sm:px-8 sm:py-8 print:p-0">{children}</main>
     </div>
   );
 }

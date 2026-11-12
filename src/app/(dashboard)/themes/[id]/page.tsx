@@ -11,7 +11,7 @@ import { requirePageContext } from "@/lib/guards";
 import { CHANNEL_LABEL } from "@/lib/labels";
 import { analyticsQuerySchema } from "@/lib/validations/analytics";
 import { getThemeDetail } from "@/services/theme.service";
-import { SentimentBar } from "../page";
+import { SentimentBar } from "@/components/analytics/sentiment-bar";
 
 export const metadata: Metadata = { title: "Theme" };
 export const dynamic = "force-dynamic";
