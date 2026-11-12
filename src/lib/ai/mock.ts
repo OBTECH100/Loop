@@ -1,4 +1,6 @@
 import { EMBEDDING_DIMS, type Embedder, type JsonLlm, type JsonLlmRequest } from "@/lib/ai/types";
+import { buildComputedNarrative } from "@/lib/reports/narrative";
+import type { ReportStats } from "@/lib/reports/schema";
 
 /**
  * OFFLINE DEVELOPMENT PROVIDER. Not an AI model: keyword rules and a hashed bag-of-words embedding.
@@ -111,6 +113,10 @@ export class MockJsonLlm implements JsonLlm {
       case "describe_theme": {
         const i = req.input as ThemeInput;
         return { description: `Feedback grouped as “${i.name}” (offline mock description from ${i.samples.length} examples).` };
+      }
+      case "report": {
+        const i = req.input as { stats: ReportStats; period: { start: string; end: string; days: number } };
+        return buildComputedNarrative(i.stats, i.period);
       }
       default:
         throw new Error(`The mock provider does not implement task "${req.task}".`);
