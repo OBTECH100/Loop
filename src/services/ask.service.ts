@@ -1,0 +1,153 @@
+import type { Channel, Sentiment } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import type { AuthContext } from "@/lib/session";
+import { analyticsQuerySchema } from "@/lib/validations/analytics";
+import { CHANNEL_LABEL } from "@/lib/labels";
+import { getThemes, getTrends } from "@/services/analytics.service";
+
+/**
+ * PREVIEW MODE. No AI model is called here. The question is reduced to keywords, matched against
+ * this workspace's real feedback with Postgres full-text search, and the "answer" is a plain
+ * summary of those real rows (counts and themes). Every evidence card is a real database record.
+ * The real retrieval-augmented assistant replaces this function in the AI release.
+ */
+const STOP = new Set(
+  "a an and are as at be been by can could did do does for from has have how i if in into is it its me my of on or our should so than that the their them then there these they this to us was we were what when where which who why will with would you your about most more many much any all some tell show give find list top get make being just like also very".split(
+    " ",
+  ),
+);
+
+export interface Evidence {
+  id: string;
+  excerpt: string;
+  sentiment: Sentiment | null;
+  channel: Channel;
+  themes: string[];
+  submittedAt: string;
+}
+export interface AskPreview {
+  mode: "preview";
+  answer: string;
+  keywords: string[];
+  matched: number;
+  evidence: Evidence[];
+  followUps: string[];
+}
+
+export function extractKeywords(question: string): string[] {
+  const words = question
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !STOP.has(w));
+  return [...new Set(words)].slice(0, 6);
+}
+
+const excerpt = (s: string) => (s.length > 220 ? `${s.slice(0, 217).trimEnd()}…` : s);
+const has = (q: string, re: RegExp) => re.test(q.toLowerCase());
+
+export async function askPreview(ctx: AuthContext, question: string): Promise<AskPreview> {
+  const ws = ctx.workspaceId;
+  const keywords = extractKeywords(question);
+  const wantsNegative = has(question, /complain|negative|problem|issue|bad|frustrat|angry|broken|bug|slow/);
+  const wantsTrend = has(question, /grow|increas|trend|rising|month|week|spike|emerging|why/);
+  const wantsPriority = has(question, /priorit|focus|first|next|roadmap/);
+
+  let ids: string[] = [];
+  if (keywords.length) {
+    const tsq = keywords.join(" OR ");
+    const rows = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Feedback"
+      WHERE "workspaceId" = ${ws} AND to_tsvector('english', "content") @@ websearch_to_tsquery('english', ${tsq})
+      ORDER BY ts_rank(to_tsvector('english', "content"), websearch_to_tsquery('english', ${tsq})) DESC, "submittedAt" DESC
+      LIMIT 40`;
+    ids = rows.map((r) => r.id);
+  }
+
+  const rows = ids.length
+    ? await prisma.feedback.findMany({
+        where: { workspaceId: ws, id: { in: ids } },
+        select: {
+          id: true,
+          content: true,
+          channel: true,
+          sentiment: true,
+          submittedAt: true,
+          themes: { select: { theme: { select: { name: true } } } },
+        },
+      })
+    : [];
+  const order = new Map(ids.map((id, i) => [id, i]));
+  rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  const ranked =
+    wantsNegative && rows.some((r) => r.sentiment === "NEGATIVE")
+      ? [...rows.filter((r) => r.sentiment === "NEGATIVE"), ...rows.filter((r) => r.sentiment !== "NEGATIVE")]
+      : rows;
+
+  const evidence: Evidence[] = ranked.slice(0, 5).map((r) => ({
+    id: r.id,
+    excerpt: excerpt(r.content),
+    sentiment: r.sentiment,
+    channel: r.channel,
+    themes: r.themes.map((t) => t.theme.name),
+    submittedAt: r.submittedAt.toISOString(),
+  }));
+
+  const lines: string[] = [];
+  if (rows.length) {
+    const neg = rows.filter((r) => r.sentiment === "NEGATIVE").length;
+    const pos = rows.filter((r) => r.sentiment === "POSITIVE").length;
+    const classified = rows.filter((r) => r.sentiment).length;
+    lines.push(
+      `I found ${rows.length}${rows.length === 40 ? "+" : ""} feedback ${rows.length === 1 ? "record" : "records"} matching “${keywords.join(", ")}”.`,
+    );
+    if (classified) lines.push(`Of the ${classified} that are classified, ${neg} are negative and ${pos} are positive.`);
+    const themeCount = new Map<string, number>();
+    for (const r of rows) for (const t of r.themes) themeCount.set(t.theme.name, (themeCount.get(t.theme.name) ?? 0) + 1);
+    const topThemes = [...themeCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    if (topThemes.length)
+      lines.push(`The themes that appear most often among them: ${topThemes.map(([n, c]) => `${n} (${c})`).join(", ")}.`);
+    const chan = new Map<Channel, number>();
+    for (const r of rows) chan.set(r.channel, (chan.get(r.channel) ?? 0) + 1);
+    const topChan = [...chan.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (topChan) lines.push(`Most of them came through ${CHANNEL_LABEL[topChan[0]].toLowerCase()}.`);
+  } else {
+    lines.push(
+      keywords.length
+        ? `I could not find any feedback that matches “${keywords.join(", ")}”. Try different words, or check that feedback has been added.`
+        : "I could not pick out any searchable words in that question. Try naming a topic, such as payments, onboarding or login.",
+    );
+  }
+
+  const q30 = analyticsQuerySchema.parse({ range: "30d" });
+  if (wantsTrend) {
+    const { trending } = await getTrends(ctx, q30);
+    lines.push(
+      trending.length
+        ? `Over the last 30 days compared with the 30 before, the fastest-growing themes are ${trending
+            .slice(0, 3)
+            .map((t) => `${t.name} (${t.direction === "new" ? "new" : `+${t.change}`})`)
+            .join(", ")}.`
+        : "No theme is growing against the previous 30 days.",
+    );
+  }
+  if (wantsPriority) {
+    const { themes } = await getThemes(ctx, q30, 50);
+    const top = [...themes].sort((a, b) => b.negative - a.negative || b.count - a.count).slice(0, 3);
+    lines.push(
+      top.length && top[0]!.negative > 0
+        ? `By negative mentions in the last 30 days, the themes with the most unhappy feedback are ${top.map((t) => `${t.name} (${t.negative} negative of ${t.count})`).join(", ")}.`
+        : "There are no negative mentions linked to themes in the last 30 days.",
+    );
+  }
+  lines.push("This is a preview summary built from keyword matches. It is not generated by an AI model.");
+
+  return {
+    mode: "preview",
+    answer: lines.join(" "),
+    keywords,
+    matched: rows.length,
+    evidence,
+    followUps: ["Which themes are growing this month?", "What are customers complaining about most?", "What should our team prioritize?"],
+  };
+}

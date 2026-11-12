@@ -11,13 +11,53 @@ LOOP is a multi-tenant SaaS that collects customer feedback from many channels a
 | 1 | Foundation, database, auth, workspaces, RBAC, tenant isolation, basic feedback CRUD | **Built and tested locally** |
 | 2 | CSV import, simulated channels, full-text search, filters, bulk actions, analytics dashboard | **Built and tested locally** |
 | 3 | AI classification, theme clustering, embeddings, Ask LOOP (RAG) | Not started |
-| 4 | Reports + PDF export, 120+ record seed, deployment, demo video | Not started |
+| 4 | Reports + PDF export, 120+ record seed, deployment, demo video | Reports and print-to-PDF built (rule-based, no AI). Seed, deployment and demo video not started |
 
 Nothing in this repo has been deployed to Vercel, and no live AI provider has been called yet.
 
+## Interface
+
+The whole UI was redesigned (navy `#101828`, blue `#315BEA`, Geist, purple only for AI). Every page below runs on real data from the existing API and services.
+
+| Route | What it is |
+|---|---|
+| `/` | Landing page. Its dashboard preview is drawn in HTML and labelled as sample data |
+| `/login`, `/register` | Split-screen auth with show/hide password, validation, remember-me (remembers the email in this browser) |
+| `/dashboard` | 4 KPI cards, volume / sentiment / themes charts (click-through to filtered inbox), emerging issues, rule-based insights, recent activity, CSV export |
+| `/inbox` | URL-driven search and filters, sortable table (sorts the current page), row selection and bulk actions, slide-over detail panel, Add / Import CSV / Simulate dialogs |
+| `/themes`, `/themes/[id]` | Theme cards with sentiment split and trend, frequency chart, per-theme trend, related feedback |
+| `/analytics` | Range, channel, sentiment and theme filters; volume, sentiment over time, channels, themes, complaints, positives, date comparison |
+| `/ask-loop` | Chat UI with history, suggestions, evidence cards, copy, rating, follow-ups |
+| `/reports`, `/reports/[id]` | Generate, save, view, delete, history, Export PDF (browser print to PDF) |
+| `/admin` | Admin only: team members, roles, invite, remove |
+| `/settings` | Workspace name, account info |
+
+### Interface extras
+
+- **Command palette:** press `Ctrl+K` (or `⌘K`, or `/`) anywhere to jump to a page, search feedback, add or import feedback, generate a report, switch theme or log out.
+- **Dark mode:** toggle in the header, the command palette and the public pages. It follows your system setting until you choose. Colours are CSS variables defined in `src/app/globals.css`, so one edit re-themes the whole app.
+- **Dashboard focus:** one rule-based "what to look at first" card, plus a getting-started checklist for new workspaces (dismissible).
+- **Motion:** staggered card entrances, counting numbers, a route progress line, animated sidebar and tab indicators, and a self-drawing hero. All of it is switched off by the operating system's reduced-motion setting.
+- **Phones:** a bottom tab bar for Dashboard, Inbox, Ask LOOP and Themes, with everything else behind "More".
+
+### What is real and what is a preview
+
+- **Ask LOOP is a preview.** No AI model is called. `POST /api/ask/preview` turns the question into keywords, finds matching feedback with Postgres full-text search, and writes a plain summary of those rows. Every evidence card is a real record. The page says so in a banner. The only file to replace when the AI release lands is `src/services/ask.service.ts`; the browser calls it through `src/services/ask-client.ts`.
+- **Reports are rule-based.** The executive summary and recommended actions are written by rules from your numbers, and each report says so. The server rebuilds a report from the database when you save it; it never trusts content sent by the browser.
+- **Reclassify** in the detail panel is disabled until AI classification exists. Sentiment, themes and scores shown are whatever is stored (seed labels for demo data).
+- **Insights** on the dashboard are calculated observations, badged "Rule-based".
+- The workspace selector shows your one workspace. Switching between workspaces is not built.
+- Conversation history in Ask LOOP and the collapsed-sidebar choice are stored in your browser only.
+
+### Design system
+
+`src/components/ui/` holds the primitives (Button, Card, Badge, Field, Dialog and Sheet, Popover, Tabs, Toast, Skeleton). Tokens live in `tailwind.config.ts`. `MotionConfig reducedMotion="user"` plus a CSS fallback honour `prefers-reduced-motion`.
+
+New services: `explorer.service.ts` (analytics filters), `theme.service.ts`, `report.service.ts`, `ask.service.ts`, `dashboard.service.ts`, `shell.service.ts` (notification bell).
+
 ## Stack
 
-Next.js 14 (App Router) · TypeScript · Tailwind CSS · PostgreSQL + pgvector · Prisma 5 · Auth.js v5 (beta, pinned) · Zod · bcryptjs · Recharts / Papaparse / date-fns (installed for later phases) · Vitest.
+Next.js 14 (App Router) · TypeScript · Tailwind CSS · PostgreSQL + pgvector · Prisma 5 · Auth.js v5 (beta, pinned) · Zod · bcryptjs · Recharts · Framer Motion · Lucide · Papaparse · date-fns · Vitest.
 
 ## Quick start
 

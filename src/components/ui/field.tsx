@@ -1,7 +1,12 @@
+"use client";
+
+import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const inputClass =
-  "w-full rounded-lg border border-surface-line bg-white px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:border-brand-600 disabled:bg-surface disabled:text-ink-faint";
+  "w-full rounded-lg border border-surface-line bg-surface-card px-3 py-2 text-sm text-ink shadow-sm placeholder:text-ink-faint transition-colors hover:border-ink-faint/60 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:bg-surface-sunken disabled:text-ink-faint";
+export const selectClass = cn(inputClass, "h-10 pr-8");
 
 export function Field({
   label,
@@ -22,12 +27,45 @@ export function Field({
         {label}
       </label>
       {children}
-      {hint && !error && <p className="text-xs text-ink-faint">{hint}</p>}
+      {hint && !error && <p className="text-xs text-ink-soft">{hint}</p>}
       {error && (
-        <p role="alert" className="text-xs text-negative-700">
+        <p role="alert" className="text-xs font-medium text-negative-700">
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Password input with a show/hide toggle. */
+export function PasswordInput({
+  id,
+  name,
+  autoComplete,
+  invalid,
+  ...rest
+}: React.InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input
+        id={id}
+        name={name}
+        type={show ? "text" : "password"}
+        autoComplete={autoComplete}
+        aria-invalid={invalid || undefined}
+        className={cn(inputClass, "pr-10", invalid && "border-negative-500")}
+        {...rest}
+      />
+      <button
+        type="button"
+        onClick={() => setShow((s) => !s)}
+        aria-label={show ? "Hide password" : "Show password"}
+        aria-pressed={show}
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-ink-faint hover:text-ink"
+      >
+        {show ? <EyeOff size={16} /> : <Eye size={16} />}
+      </button>
     </div>
   );
 }

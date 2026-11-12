@@ -45,7 +45,8 @@ describe("dashboard page (server-rendered with real data)", () => {
     const html = await render(DashboardPage({ searchParams: {} }));
     expect(html).toMatch(/text-3xl[^>]*>12</); // total feedback
     expect(html).toMatch(/text-3xl[^>]*>50%</); // 6 of 12 classified are negative
-    expect(html).toMatch(/text-3xl[^>]*>16.7%</); // 2 of 12 positive
+    expect(html).toContain("Requiring review");
+    expect(html).toMatch(/text-3xl[^>]*>8</); // 8 seeded rows still have status New
     expect(html).toContain("Feedback volume per day: 12 items over 30 days");
     expect(html).toContain("Feature requests 3"); // top theme in the chart's accessible label
     expect(html).toContain("Spike"); // 3 mentions, none in previous period
@@ -133,10 +134,10 @@ describe("feedback detail page", () => {
 describe("settings page", () => {
   it("only admins see team management", async () => {
     await as("ADMIN");
-    expect(await render(SettingsPage())).toContain("Add a team member");
+    expect(await render(SettingsPage())).toContain("Open Administration");
     await as("ANALYST");
     const a = await render(SettingsPage());
-    expect(a).not.toContain("Add a team member");
+    expect(a).not.toContain("Open Administration");
     expect(a).toContain("Only admins can change this");
   });
 });

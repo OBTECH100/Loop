@@ -4,61 +4,64 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/dialog";
+import { selectClass } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/client-api";
 import { STATUSES, STATUS_LABEL } from "@/lib/labels";
 import type { FeedbackStatus } from "@prisma/client";
 
-export function FeedbackActions({ id, status }: { id: string; status: FeedbackStatus }) {
+/** Status select and delete for one feedback record, used on the full detail page. */
+export function FeedbackActions({ id, status, redirectOnDelete }: { id: string; status: FeedbackStatus; redirectOnDelete?: string }) {
   const router = useRouter();
+  const { toast } = useToast();
   const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
 
-  async function run(fn: () => Promise<unknown>) {
-    setError(null);
+  async function run(fn: () => Promise<unknown>, ok: string) {
     try {
       await fn();
-      start(() => router.refresh());
+      toast({ tone: "success", title: ok });
+      if (redirectOnDelete && ok === "Feedback deleted") router.push(redirectOnDelete);
+      else start(() => router.refresh());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed.");
+      toast({ tone: "error", title: "That did not work", description: e instanceof Error ? e.message : "Failed." });
+    } finally {
+      setConfirm(false);
     }
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex items-center gap-2">
-        <label className="sr-only" htmlFor={`status-${id}`}>
-          Status
-        </label>
-        <select
-          id={`status-${id}`}
-          value={status}
-          disabled={pending}
-          onChange={(e) => run(() => apiFetch(`/api/feedback/${id}`, { method: "PATCH", body: { status: e.target.value } }))}
-          className="h-8 rounded-lg border border-surface-line bg-white px-2 text-sm"
-        >
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {STATUS_LABEL[s]}
-            </option>
-          ))}
-        </select>
-        <Button
-          variant="danger"
-          size="sm"
-          aria-label="Delete feedback"
-          disabled={pending}
-          onClick={() => {
-            if (confirm("Delete this feedback? This cannot be undone.")) run(() => apiFetch(`/api/feedback/${id}`, { method: "DELETE" }));
-          }}
-        >
-          <Trash2 size={14} aria-hidden="true" />
-        </Button>
-      </div>
-      {error && (
-        <p role="alert" className="text-xs text-negative-700">
-          {error}
-        </p>
-      )}
+    <div className="flex items-center gap-2">
+      <label className="sr-only" htmlFor={`status-${id}`}>
+        Status
+      </label>
+      <select
+        id={`status-${id}`}
+        value={status}
+        disabled={pending}
+        onChange={(e) =>
+          run(() => apiFetch(`/api/feedback/${id}`, { method: "PATCH", body: { status: e.target.value } }), "Status updated")
+        }
+        className={`${selectClass} h-8 w-auto py-0 text-[13px]`}
+      >
+        {STATUSES.map((s) => (
+          <option key={s} value={s}>
+            {STATUS_LABEL[s]}
+          </option>
+        ))}
+      </select>
+      <Button variant="danger" size="sm" aria-label="Delete feedback" disabled={pending} onClick={() => setConfirm(true)}>
+        <Trash2 size={14} aria-hidden="true" />
+      </Button>
+      <ConfirmDialog
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        onConfirm={() => run(() => apiFetch(`/api/feedback/${id}`, { method: "DELETE" }), "Feedback deleted")}
+        title="Delete this feedback?"
+        description="This cannot be undone."
+        confirmLabel="Delete"
+      />
     </div>
   );
 }

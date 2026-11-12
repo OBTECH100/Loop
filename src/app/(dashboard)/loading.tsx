@@ -1,13 +1,21 @@
+import { Skeleton } from "@/components/ui/card";
+
 export default function Loading() {
   return (
-    <div role="status" aria-label="Loading" className="animate-pulse space-y-5">
-      <div className="h-7 w-48 rounded-lg bg-surface-line" />
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-28 rounded-xl bg-surface-line" />
+    <div role="status" aria-label="Loading" className="space-y-6">
+      <div className="space-y-2">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-4 w-96 max-w-full" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-32 rounded-xl" />
         ))}
       </div>
-      <div className="h-72 rounded-xl bg-surface-line" />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Skeleton className="h-72 rounded-xl lg:col-span-2" />
+        <Skeleton className="h-72 rounded-xl" />
+      </div>
     </div>
   );
 }

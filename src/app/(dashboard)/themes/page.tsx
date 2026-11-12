@@ -1,0 +1,136 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Sparkles, Tags } from "lucide-react";
+import { Card, EmptyState, PageHeader, SectionCard } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Kpi } from "@/components/analytics/kpi";
+import { SentimentChart, ThemesChart } from "@/components/analytics/charts";
+import { ThemeCard } from "@/components/themes/theme-card";
+import { Stagger, StaggerItem } from "@/components/ui/motion";
+import { DateRangePicker } from "@/components/ui/date-range";
+import { requirePageContext } from "@/lib/guards";
+import { analyticsQuerySchema } from "@/lib/validations/analytics";
+import { listThemeSummaries } from "@/services/theme.service";
+
+export const metadata: Metadata = { title: "Themes" };
+export const dynamic = "force-dynamic";
+
+export default async function ThemesPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
+  const ctx = await requirePageContext("themes:read");
+  const flat = Object.fromEntries(
+    Object.entries(searchParams)
+      .map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
+      .filter(([, v]) => v),
+  );
+  const parsed = analyticsQuerySchema.safeParse(flat);
+  const query = parsed.success ? parsed.data : analyticsQuerySchema.parse({});
+  const { themes, stats } = await listThemeSummaries(ctx, query);
+
+  const active = themes.filter((t) => t.count > 0);
+  const sums = active.reduce(
+    (a, t) => ({
+      positive: a.positive + t.positive,
+      neutral: a.neutral + t.neutral,
+      negative: a.negative + t.negative,
+      tagged: a.tagged + t.count,
+    }),
+    { positive: 0, neutral: 0, negative: 0, tagged: 0 },
+  );
+  const emerging = themes
+    .filter((t) => t.direction === "new" || t.spike || (t.direction === "up" && t.change >= 2))
+    .sort((a, b) => b.change - a.change)
+    .slice(0, 5);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Customer Themes"
+        description="Discover what customers are talking about."
+        action={<DateRangePicker range={query.range} from={flat.from as string | undefined} to={flat.to as string | undefined} />}
+      />
+      {!parsed.success && (
+        <p role="alert" className="rounded-lg bg-negative-50 px-3 py-2 text-sm text-negative-700">
+          {parsed.error.issues[0]?.message} Showing the last 30 days instead.
+        </p>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi label="Total themes" value={stats.total.toLocaleString()} icon={Tags} tone="ai" hint="Themes defined in this workspace" />
+        <Kpi
+          label="Emerging themes"
+          value={stats.emerging.toLocaleString()}
+          tone="negative"
+          icon={Sparkles}
+          hint="New or spiking against the previous period"
+        />
+        <Kpi label="Growing themes" value={stats.growing.toLocaleString()} hint="More mentions than the previous period" />
+        <Kpi label="Declining themes" value={stats.declining.toLocaleString()} hint="Fewer mentions than the previous period" />
+      </div>
+
+      {themes.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<Tags size={20} />}
+            title="No themes yet"
+            description="Themes are created by AI clustering, which arrives with the AI release. Until then, only workspaces with seeded themes show them here."
+          />
+        </Card>
+      ) : (
+        <>
+          <section aria-labelledby="cards-h">
+            <h2 id="cards-h" className="sr-only">
+              Theme cards
+            </h2>
+            <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {themes.map((t) => (
+                <StaggerItem key={t.id}>
+                  <ThemeCard t={t} />
+                </StaggerItem>
+              ))}
+            </Stagger>
+          </section>
+
+          {active.length > 0 && (
+            <div className="grid gap-6 lg:grid-cols-3">
+              <SectionCard title="Theme frequency" description="Mentions per theme. Select a bar to open it." className="lg:col-span-2">
+                <ThemesChart themes={active.slice(0, 8).map((t) => ({ id: t.id, name: t.name, count: t.count, negative: t.negative }))} />
+              </SectionCard>
+              <SectionCard title="Sentiment across themes" description={`${sums.tagged} theme mentions in this period.`}>
+                <SentimentChart
+                  linkSlices={false}
+                  data={{
+                    positive: sums.positive,
+                    neutral: sums.neutral,
+                    negative: sums.negative,
+                    unclassified: sums.tagged - sums.positive - sums.neutral - sums.negative,
+                    total: sums.tagged,
+                  }}
+                />
+              </SectionCard>
+            </div>
+          )}
+
+          <SectionCard title="Emerging issues" description="New themes and the ones growing fastest.">
+            {emerging.length === 0 ? (
+              <p className="text-sm text-ink-soft">Nothing is emerging against the previous period.</p>
+            ) : (
+              <ul className="divide-y divide-surface-line">
+                {emerging.map((t) => (
+                  <li key={t.id} className="flex items-center justify-between gap-3 py-2.5 text-sm first:pt-0 last:pb-0">
+                    <Link href={`/themes/${t.id}`} className="font-medium text-ink hover:underline">
+                      {t.name}
+                    </Link>
+                    <span className="flex items-center gap-2 text-ink-soft">
+                      {t.spike && <Badge className="bg-negative-50 text-negative-700">Spike</Badge>}
+                      {t.direction === "new" ? "New" : `+${t.change}`} · {t.count} now
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+        </>
+      )}
+    </div>
+  );
+}
