@@ -3,72 +3,6 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
-    --c-navy-950: 11 18 32;
-    --c-navy-900: 16 24 40;
-    --c-navy-800: 24 38 58;
-    --c-navy-700: 34 53 82;
-    --c-navy-300: 148 163 184;
-    --c-navy-200: 203 213 225;
-    --c-surface: 248 250 252;
-    --c-card: 255 255 255;
-    --c-line: 229 231 235;
-    --c-sunken: 241 245 249;
-    --c-ink: 17 24 39;
-    --c-ink-soft: 100 116 139;
-    --c-ink-faint: 148 163 184;
-    --c-brand-50: 238 242 255;
-    --c-brand-100: 224 231 255;
-    --c-brand-500: 75 115 240;
-    --c-brand-600: 49 91 234;
-    --c-brand-700: 39 72 196;
-    --c-positive-50: 231 246 240;
-    --c-positive-500: 22 163 122;
-    --c-positive-700: 14 122 91;
-    --c-neutral-50: 253 244 227;
-    --c-neutral-500: 233 162 59;
-    --c-neutral-700: 154 100 18;
-    --c-negative-50: 252 236 236;
-    --c-negative-500: 224 82 82;
-    --c-negative-700: 182 58 58;
-    --c-ai-50: 243 238 254;
-    --c-ai-500: 139 92 246;
-    --c-ai-700: 109 63 209;
-    color-scheme: light;
-  }
-  .dark {
-    --c-navy-950: 11 18 32;
-    --c-navy-900: 16 24 40;
-    --c-navy-800: 24 38 58;
-    --c-navy-700: 34 53 82;
-    --c-navy-300: 148 163 184;
-    --c-navy-200: 203 213 225;
-    --c-surface: 11 18 32;
-    --c-card: 17 27 46;
-    --c-line: 34 49 74;
-    --c-sunken: 22 35 58;
-    --c-ink: 232 236 244;
-    --c-ink-soft: 154 167 189;
-    --c-ink-faint: 107 122 146;
-    --c-brand-50: 22 38 74;
-    --c-brand-100: 29 50 99;
-    --c-brand-500: 107 140 245;
-    --c-brand-600: 91 130 245;
-    --c-brand-700: 165 187 255;
-    --c-positive-50: 15 43 39;
-    --c-positive-500: 34 185 139;
-    --c-positive-700: 95 217 173;
-    --c-neutral-50: 45 37 18;
-    --c-neutral-500: 237 174 79;
-    --c-neutral-700: 242 195 111;
-    --c-negative-50: 50 26 32;
-    --c-negative-500: 233 106 106;
-    --c-negative-700: 247 154 154;
-    --c-ai-50: 37 25 74;
-    --c-ai-500: 155 114 248;
-    --c-ai-700: 194 168 251;
-    color-scheme: dark;
-  }
   html {
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
@@ -103,7 +37,7 @@
   }
   .skeleton::after {
     content: "";
-    @apply absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-surface-card/60 to-transparent;
+    @apply absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/70 to-transparent;
     animation: shimmer 1.4s infinite;
   }
   .scroll-thin {

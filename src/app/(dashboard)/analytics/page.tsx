@@ -6,7 +6,6 @@ import { Card, EmptyState, PageHeader, SectionCard } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge";
 import { Kpi } from "@/components/analytics/kpi";
 import { AnalyticsFilters } from "@/components/analytics/analytics-filters";
-import { ActivityHeatmap } from "@/components/analytics/heatmap";
 import { ChannelChart, SentimentChart, SentimentOverTimeChart, ThemesChart, VolumeChart } from "@/components/analytics/charts";
 import { requirePageContext } from "@/lib/guards";
 import { CHANNEL_LABEL } from "@/lib/labels";
@@ -126,10 +125,6 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Re
               />
             </SectionCard>
           </div>
-
-          <SectionCard title="Activity calendar" description="Feedback per day. Darker means busier. Select a day to open it.">
-            <ActivityHeatmap points={ex.points.map((x) => ({ date: x.date, total: x.total }))} />
-          </SectionCard>
 
           <SectionCard
             title="Sentiment over time"

@@ -34,7 +34,7 @@ export function Tabs<T extends string>({
             {active && (
               <motion.span
                 layoutId={`tab-${group}`}
-                className="absolute inset-0 rounded-md bg-surface-card shadow-sm"
+                className="absolute inset-0 rounded-md bg-white shadow-sm"
                 transition={{ duration: 0.18 }}
               />
             )}

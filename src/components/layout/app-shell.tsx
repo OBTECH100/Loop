@@ -1,18 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bell, Check, ChevronRight, ChevronsLeft, ChevronsUpDown, HelpCircle, LogOut, Menu, Search, X } from "lucide-react";
 import { Wordmark, LoopMark } from "@/components/ui/wordmark";
 import { Popover, menuItemClass } from "@/components/ui/menu";
 import { Dialog } from "@/components/ui/dialog";
-import { ThemeToggle } from "@/components/ui/theme";
-import { CommandPalette } from "@/components/layout/command-palette";
-import { RouteProgress } from "@/components/layout/route-progress";
-import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
 import { cn } from "@/lib/utils";
 import { ROLE_LABEL } from "@/lib/labels";
 import { can } from "@/lib/permissions";
@@ -49,7 +45,6 @@ export function AppShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [help, setHelp] = useState(false);
-  const [palette, setPalette] = useState(false);
 
   useEffect(() => {
     try {
@@ -93,7 +88,7 @@ export function AppShell({
         <button
           onClick={toggle}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="absolute -right-3 top-[72px] flex h-6 w-6 items-center justify-center rounded-full border border-surface-line bg-surface-card text-ink-soft shadow-sm hover:text-ink"
+          className="absolute -right-3 top-[72px] flex h-6 w-6 items-center justify-center rounded-full border border-surface-line bg-white text-ink-soft shadow-sm hover:text-ink"
         >
           <ChevronsLeft size={14} className={cn("transition-transform", collapsed && "rotate-180")} />
         </button>
@@ -142,15 +137,12 @@ export function AppShell({
       </AnimatePresence>
 
       <div className={cn("transition-[padding] duration-200", collapsed ? "lg:pl-[72px]" : "lg:pl-64")}>
-        <Header signals={signals} pathname={pathname} onMenu={() => setMobileOpen(true)} onPalette={() => setPalette(true)} />
-        <main id="main" data-app-main className="mx-auto w-full max-w-[1400px] px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:py-8">
+        <Header signals={signals} pathname={pathname} onMenu={() => setMobileOpen(true)} />
+        <main id="main" data-app-main className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>
       </div>
 
-      <MobileTabBar items={items} onMore={() => setMobileOpen(true)} pathname={pathname} />
-      <CommandPalette items={items} role={user.role} open={palette} setOpen={setPalette} />
-      <RouteProgress />
       <HelpDialog open={help} onClose={() => setHelp(false)} />
     </div>
   );
@@ -337,17 +329,23 @@ function NavLink({ item, collapsed, active }: { item: NavItem; collapsed: boolea
   );
 }
 
-function Header({
-  signals,
-  pathname,
-  onMenu,
-  onPalette,
-}: {
-  signals: ShellSignals;
-  pathname: string;
-  onMenu: () => void;
-  onPalette: () => void;
-}) {
+function Header({ signals, pathname, onMenu }: { signals: ShellSignals; pathname: string; onMenu: () => void }) {
+  const router = useRouter();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [q, setQ] = useState("");
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key === "/" && !/input|textarea|select/i.test(t.tagName) && !t.isContentEditable) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
   const parts = pathname.split("/").filter(Boolean);
   const crumbs = parts.map((p, i) => ({
     href: `/${parts.slice(0, i + 1).join("/")}`,
@@ -368,13 +366,13 @@ function Header({
   return (
     <header
       data-app-chrome
-      className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-surface-line bg-surface-card/80 px-4 backdrop-blur-md sm:px-6 lg:px-8"
+      className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-surface-line bg-white/85 px-4 backdrop-blur sm:px-6 lg:px-8"
     >
       <button onClick={onMenu} aria-label="Open menu" className="rounded-lg p-2 text-ink-soft hover:bg-surface-sunken lg:hidden">
         <Menu size={20} />
       </button>
       <Link href="/dashboard" className="lg:hidden" aria-label="LOOP home">
-        <LoopMark className="text-ink" />
+        <LoopMark className="text-navy-900" />
       </Link>
 
       <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-sm md:flex">
@@ -395,25 +393,35 @@ function Header({
       </nav>
       <span className="truncate text-sm font-semibold text-ink md:hidden">{title}</span>
 
-      <button
-        onClick={onPalette}
-        aria-label="Search or jump to (Ctrl K)"
-        className="group ml-auto hidden h-9 w-full max-w-xs items-center gap-2 rounded-lg border border-surface-line bg-surface px-3 text-sm text-ink-faint transition-colors hover:border-brand-500/50 hover:bg-surface-card sm:flex"
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          router.push(q.trim() ? `/inbox?q=${encodeURIComponent(q.trim())}` : "/inbox");
+        }}
+        className="relative ml-auto hidden w-full max-w-xs sm:block"
       >
-        <Search size={15} aria-hidden="true" />
-        <span className="flex-1 text-left">Search or jump to…</span>
-        <kbd className="rounded border border-surface-line bg-surface-card px-1.5 text-[10px]">Ctrl K</kbd>
-      </button>
+        <label htmlFor="global-search" className="sr-only">
+          Search feedback
+        </label>
+        <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
+        <input
+          id="global-search"
+          ref={searchRef}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search feedback"
+          className="h-9 w-full rounded-lg border border-surface-line bg-surface pl-9 pr-8 text-sm placeholder:text-ink-faint focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-600/20"
+        />
+        <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-surface-line bg-white px-1.5 text-[10px] text-ink-faint">
+          /
+        </kbd>
+      </form>
 
-      <div className="ml-auto flex items-center gap-0.5 sm:ml-0">
-        <button
-          onClick={onPalette}
-          aria-label="Search or jump to"
-          className="rounded-lg p-2 text-ink-soft hover:bg-surface-sunken sm:hidden"
-        >
+      <div className="ml-auto flex items-center gap-1 sm:ml-0">
+        <Link href="/inbox" aria-label="Search feedback" className="rounded-lg p-2 text-ink-soft hover:bg-surface-sunken sm:hidden">
           <Search size={19} />
-        </button>
-        <ThemeToggle />
+        </Link>
         <Popover
           label="Notifications"
           className="w-80"
@@ -425,12 +433,7 @@ function Header({
               className="relative rounded-lg p-2 text-ink-soft hover:bg-surface-sunken hover:text-ink"
             >
               <Bell size={19} />
-              {alerts > 0 && (
-                <span className="absolute right-1.5 top-1.5 flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-negative-500 opacity-60" />
-                  <span className="relative h-2 w-2 rounded-full bg-negative-500 ring-2 ring-surface-card" />
-                </span>
-              )}
+              {alerts > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-negative-500 ring-2 ring-white" />}
             </button>
           )}
         >
@@ -483,7 +486,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
             "Sentiment and themes are filled in by AI classification, which arrives with the AI release. Demo records ship with seed labels.",
           ],
           ["Roles", "Admins manage the workspace and team, analysts work with feedback, viewers have read-only access."],
-          ["Keyboard", "Press Ctrl+K (or /) anywhere to search or jump to a page. Press Esc to close panels and dialogs."],
+          ["Keyboard", "Press / anywhere to jump to search. Press Esc to close panels and dialogs."],
         ].map(([t, d]) => (
           <div key={t}>
             <dt className="font-medium text-ink">{t}</dt>

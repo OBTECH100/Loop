@@ -1,5 +1,4 @@
 import { cn } from "@/lib/utils";
-import { LoopIllustration } from "@/components/ui/illustration";
 
 export const Card = ({ className, ...p }: React.HTMLAttributes<HTMLDivElement>) => (
   <div className={cn("rounded-xl border border-surface-line bg-surface-card shadow-card", className)} {...p} />
@@ -59,8 +58,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center px-6 py-14 text-center">
-      <LoopIllustration className="mb-2 h-24 w-32" />
-      {icon && <span className="sr-only">{title}</span>}
+      {icon && <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-surface-sunken text-ink-soft">{icon}</div>}
       <p className="font-medium text-ink">{title}</p>
       <p className="mt-1 max-w-sm text-sm text-ink-soft">{description}</p>
       {action && <div className="mt-4">{action}</div>}

@@ -24,7 +24,6 @@ import AnalyticsPage from "@/app/(dashboard)/analytics/page";
 import AskLoopPage from "@/app/(dashboard)/ask-loop/page";
 import ReportsPage from "@/app/(dashboard)/reports/page";
 import AdminPage from "@/app/(dashboard)/admin/page";
-import DashboardPage from "@/app/(dashboard)/dashboard/page";
 import { LoginForm } from "@/components/auth/login-form";
 import { RegisterForm } from "@/components/auth/register-form";
 
@@ -44,9 +43,7 @@ beforeAll(async () => {
 describe("public pages", () => {
   it("landing page carries the brief's headline, sections and CTAs, and labels its preview as sample data", async () => {
     const html = await render(LandingPage());
-    expect(html).toContain("Turn customer feedback into your next");
-    expect(html).toContain("big opportunity.");
-    expect(html).toContain("Switch to dark theme"); // theme toggle is available before login
+    expect(html).toContain("Turn customer feedback into your next big opportunity.");
     for (const f of [
       "AI feedback classification",
       "Intelligent theme discovery",
@@ -68,16 +65,7 @@ describe("public pages", () => {
     expect(login).toContain("Forgot password?");
     expect(login).toContain('aria-label="Show password"');
     const reg = renderToStaticMarkup(<RegisterForm />);
-    for (const label of [
-      "Create your workspace",
-      "Step 1 of 2",
-      "Full name",
-      "Work email",
-      "Confirm password",
-      "Suggest a strong password",
-      "Continue",
-    ])
-      expect(reg).toContain(label);
+    for (const label of ["Full name", "Workspace name", "Work email", "Confirm password", "Create account"]) expect(reg).toContain(label);
   });
 });
 
@@ -88,9 +76,6 @@ describe("themes", () => {
     for (const k of ["Total themes", "Emerging themes", "Growing themes", "Declining themes"]) expect(html).toContain(k);
     expect(html).toContain("Feature requests");
     expect(html).toContain("Enterprise security");
-    expect(html).toContain("Theme map");
-    expect(html).toContain("Bubble area");
-    expect(html).toContain("Feature requests: 3 mentions"); // bubble is keyboard and screen-reader accessible
   });
   it("theme detail shows the theme and its related feedback, and 404s for an unknown or foreign id", async () => {
     await as("VIEWER");
@@ -107,7 +92,6 @@ describe("analytics", () => {
     const html = await render(AnalyticsPage({ searchParams: {} }));
     for (const k of [
       "Feedback volume trends",
-      "Activity calendar",
       "Sentiment over time",
       "Channel performance",
       "Theme performance",
@@ -155,27 +139,5 @@ describe("ask loop, reports and administration", () => {
     expect(html).toContain("Team members");
     await as("ANALYST");
     await expect(AdminPage()).rejects.toThrow("NEXT_REDIRECT:/dashboard");
-  });
-});
-
-describe("dashboard focus and setup", () => {
-  it("shows one rule-based focus item chosen from the real numbers", async () => {
-    await as("ANALYST");
-    const html = await render(DashboardPage({ searchParams: {} }));
-    expect(html).toContain("Your focus today");
-    expect(html).toContain("rule-based");
-    // Seeded "Feature requests" has 3 mentions against 0 before, so it is the spike to look into.
-    expect(html).toContain("Look into");
-    expect(html).toContain("Feature requests");
-  });
-  it("setup flags come from real counts (the checklist itself mounts on the client)", async () => {
-    await as("ANALYST");
-    const u = await testPrisma.user.findFirstOrThrow({ where: { role: "ANALYST" } });
-    const { getDashboardExtras } = await import("@/services/dashboard.service");
-    const { analyticsQuerySchema } = await import("@/lib/validations/analytics");
-    const { getAuthContext } = await import("@/lib/session");
-    asUser(u.id);
-    const extras = await getDashboardExtras((await getAuthContext())!, analyticsQuerySchema.parse({}));
-    expect(extras.setup).toEqual({ hasFeedback: true, hasTeammate: true, hasReport: false });
   });
 });

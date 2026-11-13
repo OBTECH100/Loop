@@ -10,7 +10,7 @@ export function ProductPreview({ compact = false }: { compact?: boolean }) {
   const pts = BARS.map((v, i) => `${(i / (BARS.length - 1)) * 300},${110 - v}`).join(" ");
   return (
     <div
-      className="overflow-hidden rounded-2xl border border-surface-line bg-surface-card shadow-pop"
+      className="overflow-hidden rounded-2xl border border-surface-line bg-white shadow-pop"
       role="img"
       aria-label="Illustrative preview of the LOOP dashboard with sample data"
     >
@@ -18,7 +18,7 @@ export function ProductPreview({ compact = false }: { compact?: boolean }) {
         <span className="h-2.5 w-2.5 rounded-full bg-negative-500/60" />
         <span className="h-2.5 w-2.5 rounded-full bg-neutral-500/60" />
         <span className="h-2.5 w-2.5 rounded-full bg-positive-500/60" />
-        <span className="ml-3 rounded-md bg-surface-card px-2 py-0.5 text-[10px] text-ink-faint">loop · dashboard · sample data</span>
+        <span className="ml-3 rounded-md bg-white px-2 py-0.5 text-[10px] text-ink-faint">loop · dashboard · sample data</span>
       </div>
       <div className="grid grid-cols-[56px_1fr] sm:grid-cols-[150px_1fr]">
         <div className="hidden bg-navy-900 p-3 sm:block">
@@ -41,7 +41,7 @@ export function ProductPreview({ compact = false }: { compact?: boolean }) {
               ["Active themes", "14", "+2", "text-ink-soft"],
               ["Needs review", "37", "+8", "text-negative-700"],
             ].map(([l, v, d, c]) => (
-              <div key={l} className="rounded-lg border border-surface-line bg-surface-card p-2.5">
+              <div key={l} className="rounded-lg border border-surface-line bg-white p-2.5">
                 <p className="text-[9px] text-ink-soft">{l}</p>
                 <p className="mt-0.5 text-base font-semibold text-ink">{v}</p>
                 <p className={`text-[9px] ${c}`}>{d}</p>
@@ -50,7 +50,7 @@ export function ProductPreview({ compact = false }: { compact?: boolean }) {
           </div>
           {!compact && (
             <div className="grid gap-2.5 sm:grid-cols-[1.6fr_1fr]">
-              <div className="rounded-lg border border-surface-line bg-surface-card p-3">
+              <div className="rounded-lg border border-surface-line bg-white p-3">
                 <p className="mb-1 text-[10px] font-medium text-ink">Feedback volume</p>
                 <svg viewBox="0 0 300 120" className="h-24 w-full" preserveAspectRatio="none" aria-hidden="true">
                   <defs>
@@ -60,19 +60,10 @@ export function ProductPreview({ compact = false }: { compact?: boolean }) {
                     </linearGradient>
                   </defs>
                   <polygon points={`0,120 ${pts} 300,120`} fill="url(#pv)" />
-                  <polyline
-                    points={pts}
-                    fill="none"
-                    stroke="#4B73F0"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                    pathLength="1"
-                    strokeDasharray="1"
-                    className="animate-draw"
-                  />
+                  <polyline points={pts} fill="none" stroke="#315BEA" strokeWidth="2" strokeLinejoin="round" />
                 </svg>
               </div>
-              <div className="rounded-lg border border-surface-line bg-surface-card p-3">
+              <div className="rounded-lg border border-surface-line bg-white p-3">
                 <p className="mb-1 text-[10px] font-medium text-ink">Sentiment</p>
                 <div className="flex items-center gap-3">
                   <svg viewBox="0 0 42 42" className="h-20 w-20 -rotate-90" aria-hidden="true">

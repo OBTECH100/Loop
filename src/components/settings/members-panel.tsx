@@ -132,7 +132,7 @@ export function MembersPanel({ members, currentUserId }: { members: Member[]; cu
               <tr key={m.id} className="transition-colors hover:bg-surface">
                 <td className="px-5 py-3">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-semibold text-surface-card">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-900 text-xs font-semibold text-white">
                       {initials(m.name)}
                     </span>
                     <div className="min-w-0">

@@ -141,7 +141,7 @@ export function ReportsWorkspace({ reports, canCreate }: { reports: ReportRow[];
             latest?.createdBy ? `By ${latest.createdBy}` : "Date of the latest report",
           ],
         ].map(([l, v, h]) => (
-          <div key={l} className="rounded-xl border border-surface-line bg-surface-card p-5 shadow-card">
+          <div key={l} className="rounded-xl border border-surface-line bg-white p-5 shadow-card">
             <p className="text-sm text-ink-soft">{l}</p>
             <p className="mt-2 line-clamp-2 text-lg font-semibold tracking-tight text-ink">{v}</p>
             <p className="mt-1 text-xs text-ink-faint">{h}</p>

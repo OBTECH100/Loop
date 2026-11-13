@@ -35,7 +35,7 @@ export function StatusBadge({ status }: { status: FeedbackStatus }) {
 }
 
 export const RoleBadge = ({ role }: { role: Role }) => (
-  <Badge className={role === "ADMIN" ? "bg-ink text-surface-card" : role === "ANALYST" ? "bg-brand-50 text-brand-700" : undefined}>
+  <Badge className={role === "ADMIN" ? "bg-navy-900 text-white" : role === "ANALYST" ? "bg-brand-50 text-brand-700" : undefined}>
     {ROLE_LABEL[role]}
   </Badge>
 );

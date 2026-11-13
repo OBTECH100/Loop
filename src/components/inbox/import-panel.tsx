@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download, FlaskConical, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,18 +20,6 @@ interface Summary {
 
 export function ImportPanel() {
   const router = useRouter();
-
-  // Opened from the command palette (Ctrl/⌘ K), either by hash on arrival or by event when already here.
-  useEffect(() => {
-    const open = () => {
-      setOpen("csv");
-      history.replaceState(null, "", window.location.pathname + window.location.search);
-    };
-    if (window.location.hash === "#import") open();
-    const on = (e: Event) => (e as CustomEvent).detail === "import" && open();
-    window.addEventListener("loop:open", on);
-    return () => window.removeEventListener("loop:open", on);
-  }, []);
   const { toast } = useToast();
   const [open, setOpen] = useState<null | "csv" | "sim">(null);
   const [busy, setBusy] = useState(false);

@@ -80,7 +80,7 @@ export function Dialog({
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
             className={cn(
-              "relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-surface-card shadow-pop sm:max-w-lg sm:rounded-2xl",
+              "relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-pop sm:max-w-lg sm:rounded-2xl",
               className,
             )}
           >
@@ -145,7 +145,7 @@ export function Sheet({
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 40, opacity: 0 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="absolute inset-y-0 right-0 flex w-full flex-col bg-surface-card shadow-pop sm:max-w-xl"
+            className="absolute inset-y-0 right-0 flex w-full flex-col bg-white shadow-pop sm:max-w-xl"
           >
             <div className="flex items-center justify-between border-b border-surface-line px-5 py-4">
               <h2 id={titleId} className="text-base font-semibold text-ink">
@@ -190,14 +190,14 @@ export function ConfirmDialog({
       <div className="flex justify-end gap-2">
         <button
           onClick={onClose}
-          className="h-10 rounded-lg border border-surface-line bg-surface-card px-4 text-sm font-medium text-ink hover:bg-surface-sunken"
+          className="h-10 rounded-lg border border-surface-line bg-white px-4 text-sm font-medium text-ink hover:bg-surface-sunken"
         >
           Cancel
         </button>
         <button
           onClick={onConfirm}
           disabled={loading}
-          className="h-10 rounded-lg bg-negative-500 px-4 text-sm font-medium text-white hover:bg-negative-500/90 disabled:opacity-60"
+          className="h-10 rounded-lg bg-negative-500 px-4 text-sm font-medium text-white hover:bg-negative-700 disabled:opacity-60"
         >
           {loading ? "Working…" : confirmLabel}
         </button>
