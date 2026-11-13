@@ -1,5 +1,5 @@
 import { Role } from "@prisma/client";
-import { auth } from "@/lib/auth";
+import { getSessionUserId } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export interface AuthContext {
@@ -16,8 +16,7 @@ export interface AuthContext {
  * current, so a demoted or removed member loses access on their very next request.
  */
 export async function getAuthContext(): Promise<AuthContext | null> {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getSessionUserId();
   if (!userId) return null;
   const user = await prisma.user.findUnique({
     where: { id: userId },

@@ -5,6 +5,8 @@ vi.mock("@/lib/prisma", async () => ({ prisma: (await import("../helpers/db")).t
 
 import { makeWorkspace, resetDb } from "../helpers/db";
 import { handlers } from "@/lib/auth";
+import middleware from "@/middleware";
+import { readSessionUserId } from "@/lib/session-token";
 
 const BASE = "http://localhost:3000";
 const cookieHeader = (res: Response) =>
@@ -62,5 +64,64 @@ describe("Auth.js credentials flow (real handlers, real DB)", () => {
     const { cookies } = await login(user.email, "Password123");
     const tampered = cookies.replace(/(authjs\.session-token=)([^;]+)/, (_, k, v) => `${k}${v.slice(0, -4)}AAAA`);
     expect(await sessionFor(tampered)).toBeNull();
+  });
+});
+
+
+describe("read-only session handling (logout must stick)", () => {
+  let user: { id: string; email: string };
+  let cookie: string;
+  beforeAll(async () => {
+    await resetDb();
+    user = (await makeWorkspace("Initech")).analyst;
+    cookie = (await login(user.email, "Password123")).cookies;
+  });
+  const req = (path: string, cookieHeader = cookie, extra: Record<string, string> = {}) => new NextRequest(`${BASE}${path}`, { headers: { cookie: cookieHeader, ...extra } });
+  const sessionOnly = (c: string) => c.split("; ").find((x) => x.startsWith("authjs.session-token="))!;
+
+  it("reads the user from a real session cookie, and rejects missing, tampered and garbage cookies", async () => {
+    const headers = (c: string) => ({ headers: new Headers({ cookie: c }) });
+    expect(await readSessionUserId(headers(cookie), false)).toBe(user.id);
+    expect(await readSessionUserId(headers(""), false)).toBeNull();
+    expect(await readSessionUserId(headers("authjs.session-token=not-a-token"), false)).toBeNull();
+    expect(await readSessionUserId(headers(sessionOnly(cookie).replace(/.{6}$/, "AAAAAA")), false)).toBeNull();
+  });
+
+  it("on HTTPS only the __Secure- cookie name is accepted (a cookie planted on an insecure origin cannot stand in)", async () => {
+    const plain = sessionOnly(cookie);
+    expect(await readSessionUserId({ headers: new Headers({ cookie: plain }) }, true)).toBeNull();
+    const renamed = plain.replace("authjs.session-token=", "__Secure-authjs.session-token=");
+    expect(await readSessionUserId({ headers: new Headers({ cookie: renamed }) }, true)).toBeNull(); // also bound to its cookie name
+  });
+
+  it("the middleware NEVER sets a cookie, however many requests (page, prefetch, RSC) it sees: this is what broke logout", async () => {
+    for (const [path, extra] of [["/dashboard", {}], ["/inbox?theme=abc&_rsc=1x", { rsc: "1", "next-router-prefetch": "1" }], ["/reports", {}], ["/themes", { purpose: "prefetch" }], ["/", {}]] as const) {
+      const res = await middleware(req(path, cookie, extra));
+      expect(res.headers.get("set-cookie"), `${path} must not set a cookie`).toBeNull();
+      expect(res.headers.get("x-middleware-next"), `${path} should pass through`).toBe("1");
+    }
+  });
+
+  it("signed-out and tampered requests to protected pages are redirected to /login; signed-in users skip /login and /register", async () => {
+    for (const path of ["/dashboard", "/inbox", "/reports/abc", "/settings", "/ask-loop", "/themes/xyz"]) {
+      const none = await middleware(req(path, ""));
+      expect(none.status, path).toBe(307);
+      expect(new URL(none.headers.get("location")!).pathname).toBe("/login");
+      const tampered = await middleware(req(path, sessionOnly(cookie).replace(/.{6}$/, "AAAAAA")));
+      expect(new URL(tampered.headers.get("location")!).pathname).toBe("/login");
+    }
+    for (const path of ["/login", "/register"]) {
+      const res = await middleware(req(path));
+      expect(new URL(res.headers.get("location")!).pathname).toBe("/dashboard");
+    }
+    expect((await middleware(req("/login", ""))).headers.get("x-middleware-next")).toBe("1"); // signed-out users may see /login
+    expect((await middleware(req("/", ""))).headers.get("x-middleware-next")).toBe("1"); // public landing page
+  });
+
+  it("sign-out's deletion header is the only thing that touches the cookie, and the old session is no longer sent by the browser after it", async () => {
+    const csrfRes = await handlers.GET(new NextRequest(`${BASE}/api/auth/csrf`));
+    const { csrfToken } = await csrfRes.json();
+    const out = await handlers.POST(new NextRequest(`${BASE}/api/auth/signout`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", cookie: `${cookie}; ${cookieHeader(csrfRes)}` }, body: new URLSearchParams({ csrfToken, json: "true" }) }));
+    expect(out.headers.getSetCookie().some((c) => /^authjs\.session-token=;.*Max-Age=0/.test(c))).toBe(true);
   });
 });

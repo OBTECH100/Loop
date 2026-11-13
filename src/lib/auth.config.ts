@@ -1,25 +1,13 @@
 import type { NextAuthConfig } from "next-auth";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/inbox", "/settings", "/analytics", "/themes", "/ask-loop", "/reports"];
-
 /**
- * Edge-safe config (no Prisma / bcrypt) shared with middleware.
- * Middleware only improves UX by redirecting; real enforcement is in `withAuth` and page guards.
+ * Auth.js configuration (sessions, pages, token callbacks). The middleware does NOT use Auth.js: see session-token.ts.
  */
 export const authConfig = {
   pages: { signIn: "/login" },
   session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 7 },
   providers: [],
   callbacks: {
-    authorized({ auth, request }) {
-      const { pathname } = request.nextUrl;
-      const signedIn = !!auth?.user;
-      if (PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return signedIn;
-      if (signedIn && (pathname === "/login" || pathname === "/register")) {
-        return Response.redirect(new URL("/dashboard", request.nextUrl));
-      }
-      return true;
-    },
     jwt({ token, user }) {
       if (user?.id) token.userId = user.id;
       return token;
