@@ -1,24 +1,84 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { BarChart3, MessageSquareQuote, Sparkles, Tags } from "lucide-react";
-import { LoopMark } from "@/components/ui/wordmark";
+import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
+import { BarChart3, MessageSquareQuote, ShieldCheck, Sparkles, Tags } from "lucide-react";
 
 const QUOTES = [
-  { text: "I was charged twice for the same invoice this month.", tag: "Billing", tone: "negative", channel: "Support ticket" },
-  { text: "The new export is exactly what our finance team asked for.", tag: "Reporting", tone: "positive", channel: "App store review" },
-  { text: "Would love single sign-on so onboarding is one click.", tag: "Enterprise security", tone: "neutral", channel: "Survey" },
+  { text: "I was charged twice for the same invoice this month.", tag: "Billing", tone: "#E05252", channel: "Support ticket" },
+  { text: "The new export is exactly what our finance team asked for.", tag: "Reporting", tone: "#16A37A", channel: "App store review" },
+  { text: "Would love single sign-on so onboarding is one click.", tag: "Enterprise security", tone: "#E9A23B", channel: "Survey" },
 ] as const;
-const TONE = { negative: "#E05252", positive: "#16A37A", neutral: "#E9A23B" } as const;
 const FEATURES = [
   { icon: Sparkles, label: "AI sentiment on every comment" },
   { icon: Tags, label: "Themes found automatically" },
   { icon: BarChart3, label: "Trends you can act on" },
+  { icon: ShieldCheck, label: "Private to your workspace" },
 ];
 
-/** Decorative brand panel. It is aria-hidden: the quotes are illustrative, not real customer data. */
-export function AuthShowcase() {
+/** Full-page animated background: drifting colour fields, a dot grid, a closing ring and a cursor spotlight. Decorative only. */
+export function AuthBackdrop() {
+  const reduce = useReducedMotion();
+  const mx = useSpring(useMotionValue(50), { stiffness: 60, damping: 20 });
+  const my = useSpring(useMotionValue(30), { stiffness: 60, damping: 20 });
+  const spotlight = useMotionTemplate`radial-gradient(520px circle at ${mx}% ${my}%, rgba(75,115,240,0.22), transparent 70%)`;
+
+  useEffect(() => {
+    if (reduce) return;
+    const move = (e: PointerEvent) => {
+      mx.set((e.clientX / window.innerWidth) * 100);
+      my.set((e.clientY / window.innerHeight) * 100);
+    };
+    window.addEventListener("pointermove", move);
+    return () => window.removeEventListener("pointermove", move);
+  }, [reduce, mx, my]);
+
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden bg-navy-900" aria-hidden="true">
+      <motion.div
+        className="absolute -left-40 -top-40 h-[34rem] w-[34rem] rounded-full bg-brand-600/40 blur-3xl"
+        animate={reduce ? undefined : { x: [0, 80, 0], y: [0, 50, 0] }}
+        transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
+      />
+      <motion.div
+        className="absolute -bottom-48 -right-32 h-[32rem] w-[32rem] rounded-full bg-ai-500/30 blur-3xl"
+        animate={reduce ? undefined : { x: [0, -70, 0], y: [0, -50, 0] }}
+        transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
+      />
+      <motion.div className="absolute inset-0" style={reduce ? undefined : { background: spotlight }} />
+      <div className="absolute inset-0 opacity-[0.07] [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:24px_24px]" />
+      <svg
+        className="absolute left-1/2 top-1/2 h-[900px] w-[900px] -translate-x-1/2 -translate-y-1/2 opacity-[0.18]"
+        viewBox="0 0 100 100"
+        fill="none"
+      >
+        <defs>
+          <linearGradient id="authring" x1="0" y1="0" x2="1" y2="1">
+            <stop stopColor="#4B73F0" />
+            <stop offset="1" stopColor="#8B5CF6" />
+          </linearGradient>
+        </defs>
+        <motion.circle
+          cx="50"
+          cy="50"
+          r="42"
+          stroke="url(#authring)"
+          strokeWidth="0.35"
+          strokeLinecap="round"
+          initial={{ pathLength: 0.2 }}
+          animate={reduce ? { pathLength: 0.85 } : { pathLength: [0.15, 0.9, 0.15], rotate: 360 }}
+          transition={{ duration: 16, repeat: Infinity, ease: "linear" }}
+          style={{ originX: "50%", originY: "50%" }}
+        />
+        <circle cx="50" cy="50" r="31" stroke="#fff" strokeOpacity="0.25" strokeWidth="0.2" />
+        <circle cx="50" cy="50" r="20" stroke="#fff" strokeOpacity="0.15" strokeWidth="0.2" />
+      </svg>
+    </div>
+  );
+}
+
+/** Rotating example quote and feature chips shown under the card. The quotes are illustrative, not real data. */
+export function AuthTicker() {
   const reduce = useReducedMotion();
   const [i, setI] = useState(0);
   useEffect(() => {
@@ -29,96 +89,36 @@ export function AuthShowcase() {
   const q = QUOTES[i]!;
 
   return (
-    <div className="relative flex h-full flex-col justify-between overflow-hidden bg-navy-900 p-12 text-white" aria-hidden="true">
-      {/* drifting colour fields */}
-      <motion.div
-        className="absolute -left-32 -top-32 h-[28rem] w-[28rem] rounded-full bg-brand-600/40 blur-3xl"
-        animate={reduce ? undefined : { x: [0, 60, 0], y: [0, 40, 0] }}
-        transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
-      />
-      <motion.div
-        className="absolute -bottom-40 -right-24 h-[26rem] w-[26rem] rounded-full bg-ai-500/30 blur-3xl"
-        animate={reduce ? undefined : { x: [0, -50, 0], y: [0, -40, 0] }}
-        transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
-      />
-      <div className="absolute inset-0 opacity-[0.07] [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:22px_22px]" />
-
-      {/* the loop motif: a ring that keeps closing */}
-      <svg className="absolute right-[-120px] top-[18%] h-[420px] w-[420px] opacity-30" viewBox="0 0 100 100" fill="none">
-        <motion.circle
-          cx="50"
-          cy="50"
-          r="42"
-          stroke="url(#ringg)"
-          strokeWidth="0.8"
-          strokeLinecap="round"
-          strokeDasharray="0.1 1"
-          initial={{ pathLength: 0, rotate: 0 }}
-          animate={reduce ? { pathLength: 0.85 } : { pathLength: [0.15, 0.85, 0.15], rotate: 360 }}
-          transition={{ duration: 14, repeat: Infinity, ease: "linear" }}
-          style={{ originX: "50%", originY: "50%" }}
-        />
-        <circle cx="50" cy="50" r="30" stroke="#fff" strokeOpacity="0.12" strokeWidth="0.4" />
-        <defs>
-          <linearGradient id="ringg" x1="0" y1="0" x2="1" y2="1">
-            <stop stopColor="#4B73F0" />
-            <stop offset="1" stopColor="#8B5CF6" />
-          </linearGradient>
-        </defs>
-      </svg>
-
-      <motion.div
-        initial={{ opacity: 0, y: -8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-        className="relative flex items-center gap-2 text-lg font-semibold"
-      >
-        <LoopMark size={26} /> LOOP
-      </motion.div>
-
-      <div className="relative">
-        <motion.h2
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.5 }}
-          className="max-w-md text-4xl font-semibold leading-[1.1] tracking-tight"
-        >
-          Hear every customer.
-          <span className="block bg-gradient-to-r from-brand-500 to-[#B79BFF] bg-clip-text text-transparent">Act with confidence.</span>
-        </motion.h2>
-
-        <div className="mt-9 h-[9.5rem] max-w-md">
-          <AnimatePresence mode="wait">
-            <motion.figure
-              key={i}
-              initial={{ opacity: 0, y: 18, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -12, transition: { duration: 0.2 } }}
-              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-              className="rounded-2xl border border-white/10 bg-white/[0.07] p-5 shadow-2xl backdrop-blur-md"
-            >
-              <MessageSquareQuote size={18} className="text-white/50" />
-              <blockquote className="mt-2 text-[15px] leading-relaxed text-white/90">“{q.text}”</blockquote>
-              <figcaption className="mt-3 flex items-center gap-2 text-xs text-white/60">
-                <span className="h-2 w-2 rounded-full" style={{ background: TONE[q.tone] }} />
-                {q.tag} · {q.channel}
-              </figcaption>
-            </motion.figure>
-          </AnimatePresence>
-        </div>
-        <p className="mt-3 text-[11px] text-white/40">Illustrative examples</p>
+    <div className="mt-8 w-full max-w-xl text-center" aria-hidden="true">
+      <div className="mx-auto h-[4.5rem] max-w-md">
+        <AnimatePresence mode="wait">
+          <motion.figure
+            key={i}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8, transition: { duration: 0.18 } }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <MessageSquareQuote size={15} className="mx-auto mb-1.5 text-white/40" />
+            <blockquote className="text-sm text-white/85">“{q.text}”</blockquote>
+            <figcaption className="mt-1.5 flex items-center justify-center gap-2 text-xs text-white/50">
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: q.tone }} />
+              {q.tag} · {q.channel}
+            </figcaption>
+          </motion.figure>
+        </AnimatePresence>
       </div>
-
-      <ul className="relative flex flex-wrap gap-2.5">
+      <p className="mt-1 text-[10px] uppercase tracking-widest text-white/30">Illustrative examples</p>
+      <ul className="mt-4 flex flex-wrap justify-center gap-2">
         {FEATURES.map((f, n) => (
           <motion.li
             key={f.label}
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5 + n * 0.1 }}
-            className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3.5 py-1.5 text-xs text-white/80 backdrop-blur"
+            transition={{ delay: 0.5 + n * 0.08 }}
+            className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs text-white/75 backdrop-blur"
           >
-            <f.icon size={13} className="text-[#B79BFF]" /> {f.label}
+            <f.icon size={12} className="text-[#B79BFF]" /> {f.label}
           </motion.li>
         ))}
       </ul>
