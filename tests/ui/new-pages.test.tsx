@@ -68,7 +68,7 @@ describe("public pages", () => {
     expect(login).toContain("Forgot password?");
     expect(login).toContain('aria-label="Show password"');
     const reg = renderToStaticMarkup(<RegisterForm />);
-    for (const label of ["Create your workspace", "Step 1 of 2", "Full name", "Work email", "Confirm password", "Continue"]) expect(reg).toContain(label);
+    for (const label of ["Full name", "Workspace name", "Work email", "Confirm password", "Create account"]) expect(reg).toContain(label);
   });
 });
 

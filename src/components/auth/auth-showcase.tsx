@@ -16,6 +16,15 @@ const FEATURES = [
   { icon: ShieldCheck, label: "Private to your workspace" },
 ];
 
+const BUBBLES = [
+  { label: "Positive", color: "#16A37A", x: "8%", delay: 0, dur: 17 },
+  { label: "Negative", color: "#E05252", x: "22%", delay: 5, dur: 21 },
+  { label: "Neutral", color: "#E9A23B", x: "78%", delay: 2, dur: 19 },
+  { label: "Positive", color: "#16A37A", x: "90%", delay: 9, dur: 23 },
+  { label: "Billing", color: "#4B73F0", x: "66%", delay: 12, dur: 20 },
+  { label: "Onboarding", color: "#8B5CF6", x: "35%", delay: 7, dur: 22 },
+];
+
 /** Full-page animated background: drifting colour fields, a dot grid, a closing ring and a cursor spotlight. Decorative only. */
 export function AuthBackdrop() {
   const reduce = useReducedMotion();
@@ -46,6 +55,20 @@ export function AuthBackdrop() {
         transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
       />
       <motion.div className="absolute inset-0" style={reduce ? undefined : { background: spotlight }} />
+      {!reduce &&
+        BUBBLES.map((b, n) => (
+          <motion.span
+            key={n}
+            className="absolute bottom-[-3rem] flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.07] px-3 py-1 text-[11px] text-white/70 backdrop-blur-sm"
+            style={{ left: b.x }}
+            initial={{ y: 0, opacity: 0 }}
+            animate={{ y: "-110vh", opacity: [0, 0.9, 0.9, 0] }}
+            transition={{ duration: b.dur, delay: b.delay, repeat: Infinity, ease: "linear" }}
+          >
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: b.color }} />
+            {b.label}
+          </motion.span>
+        ))}
       <div className="absolute inset-0 opacity-[0.07] [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:24px_24px]" />
       <svg
         className="absolute left-1/2 top-1/2 h-[900px] w-[900px] -translate-x-1/2 -translate-y-1/2 opacity-[0.18]"
