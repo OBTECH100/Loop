@@ -35,8 +35,8 @@ type Msg = { role: "user"; text: string } | { role: "assistant"; result: Answer 
 export const SUGGESTED = [
   "What are customers complaining about most?",
   "What do users think about onboarding?",
-  "Which features receive the most negative feedback?",
-  "What improved recently?",
+  "What problems do customers report with exports?",
+  "What do customers say about pricing?",
   "What are customers requesting most frequently?",
   "What is causing negative feedback?",
 ];

@@ -111,7 +111,7 @@ describe("clustering job", () => {
     const mkUnthemed = async (content: string) => {
       const f = await makeFeedback(A.ws.id, content);
       await testPrisma.feedback.update({ where: { id: f.id }, data: { classificationStatus: "CLASSIFIED", sentiment: "NEGATIVE" } });
-      await upsertEmbedding(testPrisma, { workspaceId: A.ws.id, feedbackId: f.id, vector: hashEmbed(content), model: "mock-hash-1536-v1" });
+      await upsertEmbedding(testPrisma, { workspaceId: A.ws.id, feedbackId: f.id, vector: hashEmbed(content), model: "mock-hash-1536-v2" });
       return f;
     };
     const similar = await mkUnthemed("Exporting a PDF crashes the app again");
@@ -241,7 +241,7 @@ describe("theme statistics (hand-calculated)", () => {
 });
 
 describe("vector search isolation", () => {
-  const MODEL = "mock-hash-1536-v1";
+  const MODEL = "mock-hash-1536-v2";
   const embed = async (ws: string, content: string, model = MODEL) => {
     const f = await makeFeedback(ws, content);
     await upsertEmbedding(testPrisma, { workspaceId: ws, feedbackId: f.id, vector: hashEmbed(content), model });

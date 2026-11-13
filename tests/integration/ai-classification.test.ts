@@ -53,7 +53,7 @@ describe("classification pipeline", () => {
     const emb = await testPrisma.$queryRaw<
       { model: string; workspaceId: string }[]
     >`SELECT model, "workspaceId" FROM "Embedding" WHERE "feedbackId" = ${f.id}`;
-    expect(emb).toEqual([{ model: "mock-hash-1536-v1", workspaceId: A.ws.id }]);
+    expect(emb).toEqual([{ model: "mock-hash-1536-v2", workspaceId: A.ws.id }]);
     const themes = await testPrisma.feedbackTheme.findMany({ where: { feedbackId: f.id }, include: { theme: true } });
     expect(themes.map((t) => t.theme.name)).toEqual(expect.arrayContaining(["Billing issues"]));
     expect(themes.every((t) => t.workspaceId === A.ws.id && t.theme.workspaceId === A.ws.id)).toBe(true);

@@ -36,22 +36,59 @@ function fnv1a(s: string): number {
   return h >>> 0;
 }
 
+/** Tiny seeded PRNG (mulberry32) so every token always maps to the same vector. */
+function prng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const tokenCache = new Map<string, Float64Array>();
+/**
+ * Each word gets its own deterministic random unit vector. Two different words are almost orthogonal (similarity
+ * about 0 plus or minus 0.03) while the same word is identical, so similarity is driven by shared words and an
+ * unrelated question cannot match by accident. (An earlier version hashed words into shared buckets; collisions made
+ * unrelated short texts look similar once the dataset grew, hence the v2 model tag.)
+ */
+function tokenVector(token: string): Float64Array {
+  const cached = tokenCache.get(token);
+  if (cached) return cached;
+  const rand = prng(fnv1a(token));
+  const v = new Float64Array(EMBEDDING_DIMS);
+  let norm = 0;
+  for (let i = 0; i < EMBEDDING_DIMS; i++) {
+    const x = rand() * 2 - 1;
+    v[i] = x;
+    norm += x * x;
+  }
+  norm = Math.sqrt(norm);
+  for (let i = 0; i < EMBEDDING_DIMS; i++) v[i] /= norm;
+  if (tokenCache.size > 5000) tokenCache.clear(); // bound memory for arbitrary user vocabulary
+  tokenCache.set(token, v);
+  return v;
+}
+
 export function hashEmbed(text: string): number[] {
-  const v = new Array<number>(EMBEDDING_DIMS).fill(0);
+  const sum = new Float64Array(EMBEDDING_DIMS);
   for (const t of tokenize(text)) {
-    const h = fnv1a(t);
-    v[h % EMBEDDING_DIMS] += (h >>> 16) & 1 ? 1 : -1;
+    const v = tokenVector(t);
+    for (let i = 0; i < EMBEDDING_DIMS; i++) sum[i] += v[i];
   }
-  const norm = Math.sqrt(v.reduce((s, x) => s + x * x, 0));
+  const norm = Math.sqrt(sum.reduce((acc, x) => acc + x * x, 0));
   if (norm === 0) {
-    v[0] = 1;
-    return v;
+    sum[0] = 1; // never return a zero vector
+    return Array.from(sum);
   }
-  return v.map((x) => x / norm);
+  return Array.from(sum, (x) => x / norm);
 }
 
 export class MockEmbedder implements Embedder {
-  readonly model: string = "mock-hash-1536-v1";
+  readonly model: string = "mock-hash-1536-v2";
   readonly isLive = false;
   readonly minSimilarity = 0.15;
   readonly themeSimilarity: number;

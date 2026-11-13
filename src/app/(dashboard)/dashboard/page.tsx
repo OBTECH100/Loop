@@ -55,9 +55,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
         method="get"
         role="search"
         aria-label="Dashboard filters"
-        className="mb-5 grid gap-3 sm:grid-cols-[9rem_11rem_9rem_9rem_auto] sm:items-end"
+        className="mb-5 flex flex-wrap items-end gap-3"
       >
-        <label className="text-xs font-medium text-ink-soft">
+        <label className="min-w-[8.5rem] flex-1 text-xs font-medium text-ink-soft sm:max-w-[11rem]">
           Period
           <select name="range" defaultValue={query.range} className={`${inputClass} mt-1`}>
             <option value="7d">Last 7 days</option>
@@ -65,7 +65,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
             <option value="90d">Last 90 days</option>
           </select>
         </label>
-        <label className="text-xs font-medium text-ink-soft">
+        <label className="min-w-[8.5rem] flex-1 text-xs font-medium text-ink-soft sm:max-w-[11rem]">
           Channel
           <select name="channel" defaultValue={query.channel ?? ""} className={`${inputClass} mt-1`}>
             <option value="">All channels</option>
@@ -76,11 +76,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
             ))}
           </select>
         </label>
-        <label className="text-xs font-medium text-ink-soft">
+        <label className="min-w-[8.5rem] flex-1 text-xs font-medium text-ink-soft sm:max-w-[11rem]">
           From (optional)
           <input type="date" name="from" defaultValue={flat.from as string | undefined} className={`${inputClass} mt-1`} />
         </label>
-        <label className="text-xs font-medium text-ink-soft">
+        <label className="min-w-[8.5rem] flex-1 text-xs font-medium text-ink-soft sm:max-w-[11rem]">
           To
           <input type="date" name="to" defaultValue={flat.to as string | undefined} className={`${inputClass} mt-1`} />
         </label>

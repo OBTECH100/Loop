@@ -51,7 +51,7 @@ describe("demo seed", () => {
       { n: number; models: string[] }[]
     >`SELECT count(*)::int AS n, array_agg(DISTINCT model) AS models FROM "Embedding" WHERE "workspaceId" = ${r.workspaceId}`;
     expect(rows[0].n).toBe(r.feedbackCount);
-    expect(rows[0].models).toEqual(["mock-hash-1536-v1"]);
+    expect(rows[0].models).toEqual(["mock-hash-1536-v2"]);
   });
 
   it("stores bcrypt hashes that verify against the documented demo passwords", async () => {
