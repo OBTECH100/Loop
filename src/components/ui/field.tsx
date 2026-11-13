@@ -43,6 +43,7 @@ export function PasswordInput({
   name,
   autoComplete,
   invalid,
+  className: extra,
   ...rest
 }: React.InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
   const [show, setShow] = useState(false);
@@ -54,7 +55,7 @@ export function PasswordInput({
         type={show ? "text" : "password"}
         autoComplete={autoComplete}
         aria-invalid={invalid || undefined}
-        className={cn(inputClass, "pr-10", invalid && "border-negative-500")}
+        className={cn(inputClass, "pr-10", invalid && "border-negative-500", extra)}
         {...rest}
       />
       <button

@@ -38,6 +38,11 @@ The whole UI was redesigned (navy `#101828`, blue `#315BEA`, Geist, purple only 
 - **Dark mode:** toggle in the header, the command palette and the public pages. It follows your system setting until you choose. Colours are CSS variables defined in `src/app/globals.css`, so one edit re-themes the whole app.
 - **Dashboard focus:** one rule-based "what to look at first" card, plus a getting-started checklist for new workspaces (dismissible).
 - **Motion:** staggered card entrances, counting numbers, a route progress line, animated sidebar and tab indicators, and a self-drawing hero. All of it is switched off by the operating system's reduced-motion setting.
+- **Theme map:** `/themes` shows every theme as a bubble. Area is mentions, colour runs green to red with the share of negative feedback, and spiking themes pulse. Select a bubble to open the theme. The layout is computed in `src/lib/bubble-pack.ts` (unit-tested: no overlaps, always inside the canvas).
+- **Activity calendar:** `/analytics` shows one square per day in calendar weeks (`src/lib/heatmap.ts`). Select a day to open its feedback.
+- **Pointer glow and tilt:** KPI and theme cards glow under the cursor, and the landing preview tilts toward it. Both are off on touch devices and with reduced motion.
+- **Ask LOOP orb:** the assistant has an animated orb that spins faster while it is searching.
+- **Inbox power use:** selecting rows raises a floating action bar. In the detail panel, step through the rows with the arrow keys or J and K.
 - **Phones:** a bottom tab bar for Dashboard, Inbox, Ask LOOP and Themes, with everything else behind "More".
 
 ### What is real and what is a preview

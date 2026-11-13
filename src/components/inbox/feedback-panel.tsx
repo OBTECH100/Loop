@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
-import { ExternalLink, RefreshCw, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronUp, ExternalLink, RefreshCw, Sparkles } from "lucide-react";
 import { Sheet } from "@/components/ui/dialog";
 import { Badge, SentimentBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,11 +39,14 @@ interface Related {
 /** Slide-over detail view. It loads the record from the real API, so what you see is what is stored. */
 export function FeedbackPanel({
   id,
+  ids = [],
   canWrite,
   onClose,
   onOpen,
 }: {
   id: string | null;
+  /** Visible rows in order, so you can step through them with the arrow keys or J and K. */
+  ids?: string[];
   canWrite: boolean;
   onClose: () => void;
   onOpen: (id: string) => void;
@@ -54,6 +57,30 @@ export function FeedbackPanel({
   const [related, setRelated] = useState<Related[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const idx = id ? ids.indexOf(id) : -1;
+  const step = (d: 1 | -1) => {
+    const next = ids[idx + d];
+    if (next) onOpen(next);
+  };
+
+  useEffect(() => {
+    if (!id || idx < 0) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (/input|textarea|select/i.test(t.tagName) || t.isContentEditable || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "ArrowDown" || e.key === "j") {
+        e.preventDefault();
+        const n = ids[idx + 1];
+        if (n) onOpen(n);
+      } else if (e.key === "ArrowUp" || e.key === "k") {
+        e.preventDefault();
+        const n = ids[idx - 1];
+        if (n) onOpen(n);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [id, idx, ids, onOpen]);
 
   useEffect(() => {
     if (!id) return;
@@ -111,6 +138,31 @@ export function FeedbackPanel({
         )
       }
     >
+      {idx >= 0 && ids.length > 1 && (
+        <div className="mb-4 flex items-center justify-between rounded-lg bg-surface-sunken px-3 py-1.5 text-xs text-ink-soft">
+          <span>
+            {idx + 1} of {ids.length} on this page <span className="hidden sm:inline">· use ↑ ↓ or J K</span>
+          </span>
+          <span className="flex gap-1">
+            <button
+              onClick={() => step(-1)}
+              disabled={idx === 0}
+              aria-label="Previous feedback"
+              className="rounded p-1 hover:bg-surface-card disabled:opacity-40"
+            >
+              <ChevronUp size={15} />
+            </button>
+            <button
+              onClick={() => step(1)}
+              disabled={idx === ids.length - 1}
+              aria-label="Next feedback"
+              className="rounded p-1 hover:bg-surface-card disabled:opacity-40"
+            >
+              <ChevronDown size={15} />
+            </button>
+          </span>
+        </div>
+      )}
       {error && (
         <p role="alert" className="rounded-lg bg-negative-50 px-3 py-2 text-sm text-negative-700">
           {error}

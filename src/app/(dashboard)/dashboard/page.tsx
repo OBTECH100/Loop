@@ -189,7 +189,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
         </StaggerItem>
 
         <StaggerItem className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Kpi label="Total feedback" value={overview.total.toLocaleString()} delta={overview.totalChangePct} icon={Inbox} href="/inbox" />
+          <Kpi
+            label="Total feedback"
+            value={overview.total.toLocaleString()}
+            delta={overview.totalChangePct}
+            icon={Inbox}
+            href="/inbox"
+            spark={volume.points.map((p) => p.count)}
+          />
           <Kpi
             label="Negative feedback"
             value={overview.negativePct === null ? "—" : `${overview.negativePct}%`}

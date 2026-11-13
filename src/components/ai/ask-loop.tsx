@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { format } from "date-fns";
-import { Check, Copy, History, Info, MessageSquarePlus, Send, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
+import { Check, Copy, History, Info, MessageSquarePlus, Send, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import { Badge, SentimentBadge } from "@/components/ui/badge";
+import { AiOrb } from "@/components/ui/ai-orb";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { askLoop, type AskEvidence } from "@/services/ask-client";
@@ -217,9 +218,7 @@ export function AskLoop({ canAsk }: { canAsk: boolean }) {
         aria-label="Ask LOOP conversation"
       >
         <div className="flex items-center gap-3 border-b border-surface-line px-4 py-3">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-ai-500 to-brand-600 text-white">
-            <Sparkles size={16} aria-hidden="true" />
-          </span>
+          <AiOrb size={32} thinking={busy} />
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-semibold text-ink">Ask LOOP</h2>
             <p className="text-xs text-ink-soft">Evidence-based answers from your customer feedback</p>
@@ -245,9 +244,7 @@ export function AskLoop({ canAsk }: { canAsk: boolean }) {
         <div ref={scroller} className="scroll-thin flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite">
           {!active || active.messages.length === 0 ? (
             <div className="mx-auto flex h-full max-w-xl flex-col items-center justify-center text-center">
-              <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-ai-500 to-brand-600 text-white shadow-pop">
-                <Sparkles size={22} aria-hidden="true" />
-              </span>
+              <AiOrb size={64} className="mb-5" />
               <h3 className="text-lg font-semibold text-ink">What would you like to know?</h3>
               <p className="mt-1 text-sm text-ink-soft">
                 Ask about your customers. LOOP looks at the feedback in your workspace and shows the records behind every answer.

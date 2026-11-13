@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { ArrowUpRight, MessageSquareQuote, Smile } from "lucide-react";
 import { ProductPreview } from "@/components/marketing/product-preview";
+import { Tilt } from "@/components/ui/tilt";
 
 /**
  * The hero artwork: an open loop that draws itself around the product preview, with three
@@ -45,7 +46,9 @@ export function HeroVisual() {
         />
       </svg>
 
-      <ProductPreview />
+      <Tilt>
+        <ProductPreview />
+      </Tilt>
 
       <motion.div
         initial={{ opacity: 0, y: 16, scale: 0.95 }}

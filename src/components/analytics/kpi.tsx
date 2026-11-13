@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Minus, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { AnimatedValue } from "@/components/ui/motion";
+import { AnimatedValue, Sparkline } from "@/components/ui/motion";
+import { SpotlightGlow } from "@/components/ui/spotlight";
 
 /** `goodWhen` says which direction is good news, so a rise in negative feedback is shown in red. */
 export function Kpi({
@@ -14,6 +15,7 @@ export function Kpi({
   icon: Icon,
   href,
   tone = "brand",
+  spark,
 }: {
   label: string;
   value: string;
@@ -24,6 +26,8 @@ export function Kpi({
   icon?: LucideIcon;
   href?: string;
   tone?: "brand" | "negative" | "ai" | "neutral";
+  /** Optional daily values drawn as a small trend line. */
+  spark?: number[];
 }) {
   const hasDelta = delta !== null && delta !== undefined;
   const dir = !hasDelta || delta === 0 ? "flat" : delta > 0 ? "up" : "down";
@@ -38,6 +42,7 @@ export function Kpi({
 
   const body = (
     <>
+      <SpotlightGlow />
       <div className="flex items-start justify-between">
         <p className="text-sm text-ink-soft">{label}</p>
         {Icon && (
@@ -61,9 +66,16 @@ export function Kpi({
           <span className="text-ink-faint">{hint ?? "No previous period to compare"}</span>
         )}
       </p>
+      {spark && (
+        <Sparkline
+          values={spark}
+          color={tone === "negative" ? "#E05252" : tone === "ai" ? "#8B5CF6" : "#315BEA"}
+          className="mt-3 h-7 w-full"
+        />
+      )}
     </>
   );
-  const cls = "block rounded-xl border border-surface-line bg-surface-card p-5 shadow-card";
+  const cls = "group/spot relative block overflow-hidden rounded-xl border border-surface-line bg-surface-card p-5 shadow-card";
   return href ? (
     <Link href={href} className={cn(cls, "transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-500/40 hover:shadow-pop")}>
       {body}

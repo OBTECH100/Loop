@@ -68,7 +68,16 @@ describe("public pages", () => {
     expect(login).toContain("Forgot password?");
     expect(login).toContain('aria-label="Show password"');
     const reg = renderToStaticMarkup(<RegisterForm />);
-    for (const label of ["Full name", "Workspace name", "Work email", "Confirm password", "Create account"]) expect(reg).toContain(label);
+    for (const label of [
+      "Create your workspace",
+      "Step 1 of 2",
+      "Full name",
+      "Work email",
+      "Confirm password",
+      "Suggest a strong password",
+      "Continue",
+    ])
+      expect(reg).toContain(label);
   });
 });
 
@@ -79,6 +88,9 @@ describe("themes", () => {
     for (const k of ["Total themes", "Emerging themes", "Growing themes", "Declining themes"]) expect(html).toContain(k);
     expect(html).toContain("Feature requests");
     expect(html).toContain("Enterprise security");
+    expect(html).toContain("Theme map");
+    expect(html).toContain("Bubble area");
+    expect(html).toContain("Feature requests: 3 mentions"); // bubble is keyboard and screen-reader accessible
   });
   it("theme detail shows the theme and its related feedback, and 404s for an unknown or foreign id", async () => {
     await as("VIEWER");
@@ -95,6 +107,7 @@ describe("analytics", () => {
     const html = await render(AnalyticsPage({ searchParams: {} }));
     for (const k of [
       "Feedback volume trends",
+      "Activity calendar",
       "Sentiment over time",
       "Channel performance",
       "Theme performance",
