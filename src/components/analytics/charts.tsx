@@ -29,7 +29,7 @@ export function VolumeChart({ points }: { points: { date: string; count: number 
             formatter={(v) => [String(v), "Feedback"]}
             contentStyle={{ borderRadius: 8, border: `1px solid ${GRID}`, fontSize: 13 }}
           />
-          <Area type="monotone" dataKey="count" stroke="#2456E5" strokeWidth={2} fill="url(#vol)" />
+          <Area isAnimationActive={false} type="monotone" dataKey="count" stroke="#2456E5" strokeWidth={2} fill="url(#vol)" />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -57,7 +57,7 @@ export function SentimentChart({
       >
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
-            <Pie data={visible} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={2} stroke="none">
+            <Pie isAnimationActive={false} data={visible} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={2} stroke="none">
               {visible.map((s) => (
                 <Cell key={s.key} fill={SENTIMENT_COLORS[s.key]} />
               ))}
@@ -94,8 +94,8 @@ export function ThemesChart({ themes }: { themes: { name: string; count: number;
           <XAxis type="number" allowDecimals={false} tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} />
           <YAxis type="category" dataKey="name" width={130} tick={{ fontSize: 12, fill: "#4A5873" }} tickLine={false} axisLine={false} />
           <Tooltip cursor={{ fill: "#F6F7F9" }} contentStyle={{ borderRadius: 8, border: `1px solid ${GRID}`, fontSize: 13 }} />
-          <Bar dataKey="negative" name="Negative" stackId="a" fill={SENTIMENT_COLORS.negative} />
-          <Bar dataKey="other" name="Other" stackId="a" fill="#2456E5" radius={[0, 4, 4, 0]} />
+          <Bar isAnimationActive={false} dataKey="negative" name="Negative" stackId="a" fill={SENTIMENT_COLORS.negative} />
+          <Bar isAnimationActive={false} dataKey="other" name="Other" stackId="a" fill="#2456E5" radius={[0, 4, 4, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>

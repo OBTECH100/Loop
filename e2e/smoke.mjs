@@ -1,0 +1,359 @@
+import { chromium } from "playwright-core";
+import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+/**
+ * End-to-end smoke test for LOOP, driven by a real Chromium browser.
+ *
+ * Run it against a SEEDED demo instance that is already running (it creates feedback, a report and a team member):
+ *   npm run db:seed && npm run build && npm start        # in one terminal
+ *   npx playwright-core install chromium                  # once
+ *   BASE_URL=http://localhost:3000 npm run e2e            # in another
+ * Options: BASE_URL, SHOTS (screenshot folder), CHROME_PATH (use an existing Chrome/Chromium binary).
+ * Needs the demo users from the README. Not for production data.
+ */
+const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+const WORK = join(tmpdir(), "loop-e2e");
+mkdirSync(WORK, { recursive: true });
+const SHOTS = process.env.SHOTS ?? join(WORK, "shots");
+mkdirSync(SHOTS, { recursive: true });
+const results = [];
+const problems = []; // console errors, page errors, failed requests
+const step = async (name, fn) => {
+  const t0 = Date.now();
+  try { await fn(); results.push({ name, ok: true, ms: Date.now() - t0 }); console.log("PASS", name); }
+  catch (e) { results.push({ name, ok: false, ms: Date.now() - t0, error: String(e.message).split("\n")[0].slice(0, 240) }); console.log("FAIL", name, "::", String(e.message).split("\n")[0].slice(0, 240)); }
+};
+const assert = (c, m) => { if (!c) throw new Error(m); };
+
+const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), headless: true, args: process.env.CI ? ["--no-sandbox"] : [] });
+const watch = (page, label) => {
+  page.on("console", (m) => { if (m.type() === "error" && !/status of 400/.test(m.text())) problems.push(`[${label}] console.error: ${m.text().slice(0, 200)} @ ${m.location().url.replace(BASE, "")}`); });
+  page.on("pageerror", (e) => problems.push(`[${label}] pageerror: ${String(e.message).slice(0, 200)}`));
+  page.on("response", (r) => { if (r.status() >= 400 && !(r.status() === 400 && (r.url().endsWith("/api/feedback") || /\/api\/workspaces\/members\//.test(r.url())))  /* expected: validation error and the last-admin rule */) problems.push(`[${label}] HTTP ${r.status()} ${r.url().replace(BASE, "")}`); });
+};
+const login = async (page, email, password) => {
+  await page.goto(`${BASE}/login`);
+  await page.fill("#email", email);
+  await page.fill("#password", password);
+  await Promise.all([page.waitForURL("**/dashboard", { timeout: 20000 }), page.click('button[type="submit"]')]);
+};
+const shot = (page, name, full = false) => page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full });
+
+const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 }, acceptDownloads: true });
+const page = await ctx.newPage();
+watch(page, "admin");
+
+await step("landing page renders and sends security headers", async () => {
+  const res = await page.goto(BASE);
+  assert(res.status() === 200, `status ${res.status()}`);
+  assert((await page.textContent("h1")).includes("Close the loop on customer feedback."), "h1 missing");
+  const h = res.headers();
+  assert(h["x-frame-options"] === "DENY" && h["x-content-type-options"] === "nosniff" && !h["x-powered-by"], `headers: ${JSON.stringify(h)}`);
+  await shot(page, "01-landing", true);
+});
+
+await step("signed-out visit to /dashboard, /inbox, /reports redirects to /login", async () => {
+  for (const p of ["/dashboard", "/inbox", "/reports", "/settings", "/ask-loop", "/themes"]) {
+    await page.goto(`${BASE}${p}`);
+    assert(page.url().includes("/login"), `${p} -> ${page.url()}`);
+  }
+});
+
+await step("API is closed to signed-out callers (401 JSON, no data)", async () => {
+  const r = await page.request.get(`${BASE}/api/feedback`);
+  assert(r.status() === 401, `status ${r.status()}`);
+  assert((await r.json()).error.code === "UNAUTHORIZED", "wrong body");
+  assert((await page.request.get(`${BASE}/api/reports/anything/export`)).status() === 401, "export not 401");
+});
+
+await step("wrong password shows an error and stays signed out", async () => {
+  await page.goto(`${BASE}/login`);
+  await page.fill("#email", "admin@demo.loop.test");
+  await page.fill("#password", "not-the-password");
+  await page.click('button[type="submit"]');
+  await page.waitForSelector("text=Email or password is incorrect.", { timeout: 10000 });
+  assert(page.url().includes("/login"), "left login page");
+});
+
+await step("admin logs in and sees the dashboard with real KPIs and rendered charts", async () => {
+  await login(page, "admin@demo.loop.test", "Demo-Admin-2026");
+  await page.waitForSelector("text=Total feedback");
+  await page.waitForSelector(".recharts-surface", { timeout: 15000 });
+  const charts = await page.locator(".recharts-surface").count();
+  assert(charts >= 3, `only ${charts} charts rendered`);
+  const body = await page.textContent("main");
+  assert(/Trending issues/.test(body) && /Top themes/.test(body), "sections missing");
+  await page.waitForTimeout(800);
+  await shot(page, "02-dashboard", true);
+});
+
+await step("dashboard filters work (channel + custom period) without errors", async () => {
+  await page.selectOption('select[name="channel"]', "NPS_SURVEY");
+  await Promise.all([page.waitForURL(/channel=NPS_SURVEY/), page.click('button:has-text("Apply")')]);
+  await page.waitForSelector("text=Total feedback");
+  await page.goto(`${BASE}/dashboard?from=2026-03-01`);
+  await page.waitForSelector("text=Provide both from and to");
+  await page.goto(`${BASE}/dashboard`);
+});
+
+await step("inbox: full-text search, filters, detail page", async () => {
+  await page.goto(`${BASE}/inbox`);
+  await page.fill('input[name="q"]', "saml");
+  await Promise.all([page.waitForURL(/q=saml/), page.keyboard.press("Enter")]);
+  await page.waitForSelector("text=SAML");
+  const n = await page.locator("main li a[href^='/inbox/']").count();
+  assert(n >= 2, `only ${n} search hits`);
+  await shot(page, "03-inbox-search");
+  await page.locator("main li a[href^='/inbox/']").first().click();
+  await page.waitForURL(/\/inbox\/.+/);
+  await page.waitForSelector("text=Classification");
+});
+
+await step("inbox: add feedback manually, it is classified immediately", async () => {
+  await page.goto(`${BASE}/inbox`);
+  await page.click('button:has-text("Add feedback")');
+  await page.fill("#content", "The invoice PDF export crashes every time on my iPad, very frustrating and slow");
+  await page.click('button:has-text("Save feedback")');
+  await page.waitForSelector("text=Feedback added.");
+  await page.waitForSelector("text=The invoice PDF export crashes every time on my iPad");
+  const item = page.locator("li", { hasText: "The invoice PDF export crashes every time on my iPad" }).first();
+  assert(/Negative/.test(await item.textContent()), "not classified negative");
+  assert(!/Awaiting AI/.test(await item.textContent()), "still awaiting AI");
+});
+
+await step("inbox: invalid manual feedback shows field errors", async () => {
+  await page.fill("#content", "hi");
+  await page.click('button:has-text("Save feedback")');
+  await page.waitForSelector("text=at least 5 characters");
+});
+
+await step("inbox: CSV import reports imported / duplicate / invalid rows", async () => {
+  const csv = ["content,channel,customer_label,created_at", '"Checkout fails, again and again",support ticket,E2E Co,2026-03-01', "Love the new reports page,app store review,iOS user,2026-03-02", "Tiny,NPS_SURVEY,x,2026-03-03", "Something about fax,FAX,y,2026-03-04", "Love the new reports page,app store review,iOS user,2026-03-02"].join("\n");
+  writeFileSync(join(WORK, "import.csv"), csv);
+  await page.click('button:has-text("Import CSV")');
+  await page.setInputFiles("#csv-file", join(WORK, "import.csv"));
+  await page.click('form button[type="submit"]:has-text("Import")');
+  await page.waitForSelector("text=Rows read", { timeout: 15000 });
+  const txt = await page.textContent("[role=status]");
+  assert(/Imported\s*2/.test(txt.replace(/\s+/g, " ")), `summary: ${txt.replace(/\s+/g, " ").slice(0, 200)}`);
+  assert(/unknown channel/.test(await page.textContent("main")), "row error missing");
+  await shot(page, "04-import-summary");
+});
+
+await step("inbox: queue banner appears and 'Classify now' drains it", async () => {
+  await page.reload();
+  await page.waitForSelector("text=waiting for AI classification");
+  await page.click('button:has-text("Classify now")');
+  await page.waitForSelector("text=Classified 2", { timeout: 30000 });
+  await page.reload();
+  assert((await page.locator("text=waiting for AI classification").count()) === 0, "banner still shown");
+});
+
+await step("inbox: status change and bulk selection work", async () => {
+  const sel = page.locator("main li select").first();
+  await sel.selectOption("REVIEWED");
+  await page.waitForTimeout(1200);
+  await page.locator('input[aria-label="Select feedback"]').nth(0).check();
+  await page.locator('input[aria-label="Select feedback"]').nth(1).check();
+  await page.waitForSelector("text=2 selected");
+  await page.click('button:has-text("Set status")');
+  await page.waitForSelector("text=2 items updated.");
+});
+
+await step("themes list and theme detail render with charts", async () => {
+  await page.click('nav a:has-text("Themes")');
+  await page.waitForSelector("h1:has-text('Themes')");
+  const cards = await page.locator("main ul li").count();
+  assert(cards >= 8, `only ${cards} theme cards`);
+  await shot(page, "05-themes");
+  await page.locator("main ul li a[href^='/themes/']").first().click();
+  await page.waitForSelector("text=Mentions over time");
+  await page.waitForSelector(".recharts-surface");
+  await shot(page, "06-theme-detail");
+});
+
+await step("Ask LOOP: grounded answer with citations, sources link to real records", async () => {
+  await page.click('nav a:has-text("Ask LOOP")');
+  await page.fill("#ask-input", "Why does the PDF export crash?");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("text=Answer from", { timeout: 30000 });
+  await page.waitForSelector("text=Sources cited");
+  const cites = await page.locator("a[href^='#src-']").count();
+  assert(cites >= 1, "no citation links");
+  assert((await page.locator("main a:has-text('Open in inbox')").count()) >= 1, "no source links");
+  await shot(page, "07-ask-loop", true);
+});
+
+await step("Ask LOOP: clicking a suggested question gives a grounded answer", async () => {
+  await page.reload();
+  await page.click('button:has-text("What problems do customers report with exports?")');
+  await page.waitForSelector("text=Answer from", { timeout: 30000 });
+  assert((await page.locator("main li[id^='src-']").count()) >= 1, "no source cards");
+});
+
+await step("Ask LOOP: an unrelated question gets an honest 'not enough evidence' (no invented answer)", async () => {
+  await page.fill("#ask-input", "quantum entanglement of tulips");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("text=I don't have enough relevant feedback", { timeout: 30000 });
+});
+
+await step("reports: generate, view all ten sections, download a real PDF", async () => {
+  await page.click('nav a:has-text("Reports")');
+  await page.click('button:has-text("Generate report")');
+  await page.fill("#rp-title", "E2E Voice of Customer");
+  await Promise.all([page.waitForURL(/\/reports\/.+/, { timeout: 60000 }), page.click('form button[type="submit"]:has-text("Generate")')]);
+  await page.waitForSelector("h1:has-text('E2E Voice of Customer')");
+  for (const t of ["1. Executive summary", "2. Feedback volume", "3. Major themes", "4. Sentiment distribution", "5. Sentiment changes", "6. Important complaints", "7. Positive feedback", "8. Representative customer quotations", "9. Emerging trends", "10. Recommended actions"]) {
+    assert((await page.locator(`h2:has-text("${t}")`).count()) === 1, `missing section ${t}`);
+  }
+  assert((await page.locator("blockquote").count()) >= 3, "no quotations");
+  await shot(page, "08-report", true);
+  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), page.click('a:has-text("Download PDF")')]);
+  const path = await dl.path();
+  const bytes = readFileSync(path);
+  assert(bytes.subarray(0, 5).toString() === "%PDF-", "not a PDF");
+  assert(/^loop-e2e-voice-of-customer-\d{4}-\d{2}-\d{2}\.pdf$/.test(dl.suggestedFilename()), `filename ${dl.suggestedFilename()}`);
+  writeFileSync(join(WORK, "report.pdf"), bytes);
+});
+
+await step("report print view hides the app chrome (sidebar/buttons) and keeps the content", async () => {
+  await page.emulateMedia({ media: "print" });
+  const sidebarVisible = await page.locator("aside").first().isVisible();
+  const printBtn = await page.locator('button:has-text("Print")').isVisible();
+  assert(!sidebarVisible && !printBtn, `sidebar visible=${sidebarVisible} print button visible=${printBtn}`);
+  assert(await page.locator('h2:has-text("1. Executive summary")').isVisible(), "content hidden in print");
+  await page.pdf({ path: join(WORK, "print-view.pdf"), format: "A4", printBackground: true });
+  await page.emulateMedia({ media: "screen" });
+});
+
+await step("reports list shows the new report", async () => {
+  await page.goto(`${BASE}/reports`);
+  await page.waitForSelector("text=E2E Voice of Customer");
+  await shot(page, "09-reports-list");
+});
+
+await step("settings: AI panel shows the demo provider; admin adds a team member", async () => {
+  await page.click('nav a:has-text("Settings")');
+  await page.waitForURL("**/settings");
+  await page.waitForSelector("text=Provider:");
+  assert(/Provider:\s*mock/.test((await page.textContent("main")).replace(/\s+/g, " ")), "provider line missing");
+  await page.fill("#m-name", "Eve Newhire");
+  await page.fill("#m-email", "eve@e2e.test");
+  await page.selectOption("#m-role", "VIEWER");
+  await page.fill("#m-password", "Newhire-pass-2026");
+  await page.click('button:has-text("Add member")');
+  await page.waitForSelector("text=eve@e2e.test");
+  await shot(page, "10-settings", true);
+});
+
+await step("last admin cannot be removed or demoted (server rule shown in the UI)", async () => {
+  const meRow = page.locator("tr", { hasText: "Dana Admin" });
+  await meRow.locator("select").selectOption("VIEWER").catch(() => {});
+  await page.waitForTimeout(1200);
+  await page.reload();
+  assert(await page.locator("tr", { hasText: "Dana Admin" }).locator("select").inputValue() === "ADMIN", "last admin was demoted!");
+});
+
+// ----- a second, read-only user in a separate browser context
+const vctx = await browser.newContext({ viewport: { width: 1360, height: 860 } });
+const vpage = await vctx.newPage();
+watch(vpage, "viewer");
+await step("viewer: read-only UI and server-enforced 403 on writes", async () => {
+  await login(vpage, "viewer@demo.loop.test", "Demo-Viewer-2026");
+  await vpage.goto(`${BASE}/inbox`);
+  await vpage.waitForSelector("text=Read-only access");
+  assert((await vpage.locator('button:has-text("Import CSV")').count()) === 0, "viewer sees import");
+  assert((await vpage.locator('input[aria-label="Select feedback"]').count()) === 0, "viewer sees bulk select");
+  const post = await vpage.request.post(`${BASE}/api/feedback`, { data: { content: "Viewer should not be able to write this", channel: "NPS_SURVEY" } });
+  assert(post.status() === 403, `POST status ${post.status()}`);
+  assert((await vpage.request.post(`${BASE}/api/reports`, { data: {} })).status() === 403, "viewer could create report");
+  assert((await vpage.request.get(`${BASE}/api/workspaces/members`)).status() === 403, "viewer could list members");
+  await vpage.goto(`${BASE}/reports`);
+  assert((await vpage.locator('button:has-text("Generate report")').count()) === 0, "viewer sees generate");
+  await vpage.waitForSelector("text=E2E Voice of Customer");
+});
+
+await step("viewer can read reports and download the PDF, and Ask LOOP works", async () => {
+  const link = await vpage.locator("main a[href^='/reports/']").first().getAttribute("href");
+  const id = link.split("/").pop();
+  const pdf = await vpage.request.get(`${BASE}/api/reports/${id}/export`);
+  assert(pdf.status() === 200 && pdf.headers()["content-type"] === "application/pdf", `pdf status ${pdf.status()}`);
+  await vpage.goto(`${BASE}/ask-loop`);
+  await vpage.fill("#ask-input", "What do users think about onboarding?");
+  await vpage.keyboard.press("Enter");
+  await vpage.waitForSelector("text=Answer from", { timeout: 30000 });
+});
+
+await step("a new workspace is isolated: registering shows an empty product and cannot read demo data", async () => {
+  const rctx = await browser.newContext({ viewport: { width: 1360, height: 860 } });
+  const rp = await rctx.newPage();
+  watch(rp, "register");
+  await rp.goto(`${BASE}/register`);
+  await rp.fill("#name", "Rae Founder");
+  await rp.fill("#email", "rae@newco.test");
+  await rp.fill("#workspaceName", "NewCo");
+  await rp.fill("#password", "founder-pass-2026");
+  await Promise.all([rp.waitForURL("**/dashboard", { timeout: 30000 }), rp.click('button[type="submit"]')]);
+  await rp.waitForSelector("text=No feedback in this period");
+  const list = await (await rp.request.get(`${BASE}/api/feedback`)).json();
+  assert(list.data.total === 0, `new workspace sees ${list.data.total} items`);
+  const demoId = (await (await page.request.get(`${BASE}/api/feedback?pageSize=1`)).json()).data.items[0].id;
+  assert((await rp.request.get(`${BASE}/api/feedback/${demoId}`)).status() === 404, "guessed id from another workspace not 404");
+  const rep = await (await page.request.get(`${BASE}/api/reports`)).json();
+  assert((await rp.request.get(`${BASE}/api/reports/${rep.data.items[0].id}`)).status() === 404, "other workspace's report readable");
+  await shot(rp, "11-new-workspace");
+  await rctx.close();
+});
+
+// ----- responsive checks
+const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const mpage = await mctx.newPage();
+watch(mpage, "mobile");
+await step("mobile (390px): no horizontal overflow on every main page; menu drawer works", async () => {
+  await login(mpage, "analyst@demo.loop.test", "Demo-Analyst-2026");
+  for (const p of ["/dashboard", "/inbox", "/themes", "/ask-loop", "/reports", "/settings"]) {
+    await mpage.goto(`${BASE}${p}`);
+    await mpage.waitForLoadState("networkidle");
+    const over = await mpage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert(over <= 1, `${p} overflows by ${over}px`);
+  }
+  await mpage.goto(`${BASE}/dashboard`);
+  await mpage.waitForLoadState("networkidle");
+  await mpage.click('button[aria-label="Open menu"]');
+  await mpage.waitForSelector('[role=dialog] a:has-text("Reports")');
+  await shot(mpage, "12-mobile-menu");
+  await mpage.click('[role=dialog] a:has-text("Inbox")');
+  await mpage.waitForURL("**/inbox");
+  await mpage.waitForSelector('h1:has-text("Feedback inbox")');
+  await shot(mpage, "13-mobile-inbox");
+});
+
+await step("tablet (820px): dashboard and report fit the screen", async () => {
+  const tctx = await browser.newContext({ viewport: { width: 820, height: 1100 } });
+  const tp = await tctx.newPage();
+  watch(tp, "tablet");
+  await login(tp, "analyst@demo.loop.test", "Demo-Analyst-2026");
+  await tp.waitForSelector(".recharts-surface");
+  assert((await tp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 1, "tablet dashboard overflows");
+  await shot(tp, "14-tablet-dashboard");
+  await tctx.close();
+});
+
+await step("logout ends the session: protected pages redirect and the API returns 401", async () => {
+  await page.goto(`${BASE}/dashboard`);
+  await page.click('button:has-text("Log out")');
+  await page.waitForURL(BASE + "/", { timeout: 15000 });
+  await page.goto(`${BASE}/dashboard`);
+  assert(page.url().includes("/login"), `still signed in: ${page.url()}`);
+  assert((await page.request.get(`${BASE}/api/feedback`)).status() === 401, "API still open after logout");
+});
+
+await browser.close();
+const failed = results.filter((r) => !r.ok);
+console.log(`\nRESULT ${results.length - failed.length}/${results.length} passed`);
+console.log("PROBLEMS", JSON.stringify([...new Set(problems)], null, 1));
+console.log(`Screenshots and files: ${WORK}`);
+process.exitCode = failed.length ? 1 : 0;
+writeFileSync(join(WORK, "results.json"), JSON.stringify({ results, problems: [...new Set(problems)] }, null, 2));
