@@ -59,6 +59,26 @@ const LABELS: Array<[Sentiment, number, string, string[]]> = [
   ["NEUTRAL", 0.05, "General", []],
 ];
 
+
+/** Seed-provided one-line theme descriptions (stand-ins for the AI-written ones; the clustering job fills any that are missing). */
+const THEME_DESCRIPTIONS: Record<string, string> = {
+  "Billing issues": "Duplicate charges, unexplained invoice lines and refunds that have not arrived.",
+  "Slow support response": "Customers waiting days for a first reply, or having tickets closed unresolved.",
+  "Helpful support": "Praise for fast, friendly and knowledgeable support and customer success.",
+  "Export problems": "PDF and CSV exports that crash, time out or silently drop data.",
+  Performance: "Slow search and dashboard loads as data volumes grow.",
+  "Onboarding experience": "How quickly new teams get set up, from the checklist to sample data.",
+  "Feature requests": "Customers asking for bulk edits, dark mode, digests and a public API.",
+  "Enterprise security": "Single sign-on, audit logs and data-residency needs from larger customers.",
+  "Notification overload": "Too many emails and push notifications, with calls for a digest.",
+  "Pricing clarity": "Confusion about plans, cost for small teams and unannounced price changes.",
+  "Data import issues": "CSV imports that skip rows or fail on larger files.",
+  "Mobile app stability": "Crashes, logouts and the login experience in the mobile apps.",
+  "Dashboard usability": "Reactions to the dashboard's charts, filters and layout.",
+  Integrations: "Requests and praise for Salesforce, Slack and Zendesk connections.",
+  "Reporting flexibility": "Wishes for custom report views and side-by-side comparisons.",
+};
+
 export async function seedDemoWorkspace(prisma: PrismaClient, now = new Date()) {
   // Re-running resets the demo workspace to a known state (cascade removes its users and feedback).
   await prisma.workspace.deleteMany({ where: { slug: DEMO_SLUG } });
@@ -91,7 +111,7 @@ export async function seedDemoWorkspace(prisma: PrismaClient, now = new Date()) 
   await prisma.feedback.createMany({ data: unique });
 
   const themeNames = [...new Set(seedRows.flatMap((r) => r.themes))];
-  await prisma.theme.createMany({ data: themeNames.map((name) => ({ workspaceId: ws.id, name })) });
+  await prisma.theme.createMany({ data: themeNames.map((name) => ({ workspaceId: ws.id, name, description: THEME_DESCRIPTIONS[name] ?? null })) });
   const [themes, stored] = await Promise.all([
     prisma.theme.findMany({ where: { workspaceId: ws.id }, select: { id: true, name: true } }),
     prisma.feedback.findMany({ where: { workspaceId: ws.id }, select: { id: true, contentHash: true } }),

@@ -27,6 +27,12 @@ describe("demo seed", () => {
     expect(await testPrisma.feedback.count({ where: { ...w, classificationStatus: "CLASSIFIED" } })).toBe(r.feedbackCount);
   });
 
+  it("gives every seeded theme a description, so the Themes page looks complete on a fresh demo", async () => {
+    const r = await seedDemoWorkspace(testPrisma);
+    const bare = await testPrisma.theme.findMany({ where: { workspaceId: r.workspaceId, description: null }, select: { name: true } });
+    expect(bare).toEqual([]);
+  });
+
   it("is deterministic: the same moment produces the same dataset", async () => {
     const now = new Date("2026-06-01T09:00:00Z");
     await seedDemoWorkspace(testPrisma, now);

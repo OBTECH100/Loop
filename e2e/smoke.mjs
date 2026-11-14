@@ -23,7 +23,16 @@ const problems = []; // console errors, page errors, failed requests
 const step = async (name, fn) => {
   const t0 = Date.now();
   try { await fn(); results.push({ name, ok: true, ms: Date.now() - t0 }); console.log("PASS", name); }
-  catch (e) { results.push({ name, ok: false, ms: Date.now() - t0, error: String(e.message).split("\n")[0].slice(0, 240) }); console.log("FAIL", name, "::", String(e.message).split("\n")[0].slice(0, 240)); }
+  catch (e) {
+    results.push({ name, ok: false, ms: Date.now() - t0, error: String(e.message).split("\n")[0].slice(0, 240) });
+    console.log("FAIL", name, "::", String(e.message).split("\n")[0].slice(0, 240));
+    // keep evidence of what the page looked like when the step failed
+    try {
+      const file = join(SHOTS, `FAILED-${name.replace(/[^a-z0-9]+/gi, "-").slice(0, 50)}.png`);
+      await page.screenshot({ path: file, fullPage: true });
+      console.log("EVIDENCE", file, "| text:", (await page.textContent("main").catch(() => "")).replace(/\s+/g, " ").slice(0, 300));
+    } catch { /* page may be closed */ }
+  }
 };
 const assert = (c, m) => { if (!c) throw new Error(m); };
 
@@ -39,7 +48,11 @@ const login = async (page, email, password) => {
   await page.fill("#password", password);
   await Promise.all([page.waitForURL("**/dashboard", { timeout: 20000 }), page.click('button[type="submit"]')]);
 };
-const shot = (page, name, full = false) => page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full });
+const shot = async (page, name, full = false) => {
+  await page.mouse.move(0, 0); // keep stray hover tooltips out of the picture
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full });
+};
 
 const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 }, acceptDownloads: true });
 const page = await ctx.newPage();
@@ -144,6 +157,7 @@ await step("inbox: CSV import reports imported / duplicate / invalid rows", asyn
 
 await step("inbox: queue banner appears and 'Classify now' drains it", async () => {
   await page.reload();
+  await page.waitForLoadState("networkidle");
   await page.waitForSelector("text=waiting for AI classification");
   await page.click('button:has-text("Classify now")');
   await page.waitForSelector("text=Classified 2", { timeout: 30000 });
