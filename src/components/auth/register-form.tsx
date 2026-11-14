@@ -125,9 +125,7 @@ export function RegisterForm() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-3xl font-semibold tracking-tight text-ink">Create your workspace</h1>
-        <p className="mt-1.5 text-sm text-ink-soft">Two quick steps. You will be the admin and can add your team later.</p>
-        <div className="mt-5 flex items-center gap-2" role="group" aria-label={`Step ${step} of 2`}>
+        <div className="flex items-center gap-2" role="group" aria-label={`Step ${step} of 2`}>
           {[1, 2].map((n) => (
             <span key={n} className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-sunken">
               <motion.span
@@ -165,7 +163,7 @@ export function RegisterForm() {
                 required
                 value={v.name}
                 onChange={set("name")}
-                className={cn(inputClass, "h-11")}
+                className={cn(inputClass, "h-12 rounded-xl")}
               />
             </Field>
             <Field label="Work email" htmlFor="email" error={fe("email")}>
@@ -177,7 +175,7 @@ export function RegisterForm() {
                 required
                 value={v.email}
                 onChange={set("email")}
-                className={cn(inputClass, "h-11")}
+                className={cn(inputClass, "h-12 rounded-xl")}
               />
               <AnimatePresence>
                 {emailFix(v.email) && (
@@ -209,7 +207,7 @@ export function RegisterForm() {
                 invalid={!!fe("password")}
                 value={v.password}
                 onChange={set("password")}
-                className="h-11"
+                className="h-12 rounded-xl"
               />
               <PasswordStrength value={v.password} />
               <button
@@ -264,7 +262,7 @@ export function RegisterForm() {
                 invalid={!!fe("confirm")}
                 value={v.confirm}
                 onChange={set("confirm")}
-                className="h-11"
+                className="h-12 rounded-xl"
               />
             </Field>
             <Button type="submit" size="lg" className="group w-full">
@@ -300,7 +298,7 @@ export function RegisterForm() {
                 required
                 value={v.workspaceName}
                 onChange={set("workspaceName")}
-                className={cn(inputClass, "h-11")}
+                className={cn(inputClass, "h-12 rounded-xl")}
               />
             </Field>
             {!v.workspaceName && workspaceIdeas(v.name, v.email).length > 0 && (

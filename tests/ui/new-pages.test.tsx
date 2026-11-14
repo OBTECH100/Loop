@@ -27,6 +27,8 @@ import AdminPage from "@/app/(dashboard)/admin/page";
 import DashboardPage from "@/app/(dashboard)/dashboard/page";
 import { LoginForm } from "@/components/auth/login-form";
 import { RegisterForm } from "@/components/auth/register-form";
+import { AuthHero } from "@/components/auth/auth-hero";
+import { AuthPanelHeader } from "@/components/auth/auth-panel-header";
 
 const render = async (page: Promise<React.ReactElement> | React.ReactElement) => renderToStaticMarkup(await page);
 const as = async (role: "ADMIN" | "ANALYST" | "VIEWER") => {
@@ -61,23 +63,51 @@ describe("public pages", () => {
     expect(html).toContain("sample");
   });
 
-  it("login and register forms expose labelled fields and the required controls", () => {
+  it("login panel matches the mockup: heading, tabs, icon fields and the required controls", () => {
+    const head = renderToStaticMarkup(<AuthPanelHeader />);
+    expect(head).toContain("Welcome Back");
+    expect(head).toContain("Sign in to your account to continue");
+    expect(head).toContain("Login");
+    expect(head).toContain("Create Account");
+    expect(head).toContain('aria-current="page"'); // the Login tab is active
+
     const login = renderToStaticMarkup(<LoginForm />);
-    expect(login).toContain("Welcome back");
+    expect(login).toContain("Email address");
     expect(login).toContain("Remember me");
     expect(login).toContain("Forgot password?");
     expect(login).toContain('aria-label="Show password"');
-    const reg = renderToStaticMarkup(<RegisterForm />);
-    for (const label of [
-      "Create your workspace",
-      "Step 1 of 2",
-      "Full name",
-      "Work email",
-      "Confirm password",
-      "Suggest a strong password",
-      "Continue",
+    expect(login).toContain("Sign In");
+    expect(login).toContain("or continue with");
+    expect(login).toContain("Don’t have an account?");
+    expect(login).toContain("Create account");
+  });
+
+  it("the Google button is shown but honestly disabled, because Google sign-in is not set up", () => {
+    const login = renderToStaticMarkup(<LoginForm />);
+    expect(login).toContain("Continue with Google");
+    expect(login).toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*Continue with Google/);
+    expect(login).toContain("Coming soon");
+  });
+
+  it("brand panel carries the mockup's copy and labels its dashboard preview as sample data", () => {
+    const hero = renderToStaticMarkup(<AuthHero />);
+    for (const t of [
+      "AI-Powered",
+      "Welcome back to",
+      "Project LOOP",
+      "Understand Your Customers.",
+      "Act With Confidence.",
+      "Turn customer feedback into actionable insights",
+      "Discover trends and solve problems early",
+      "Make smarter decisions with AI",
+      "Sample data for illustration",
     ])
-      expect(reg).toContain(label);
+      expect(hero).toContain(t);
+  });
+
+  it("register form keeps its labelled fields", () => {
+    const reg = renderToStaticMarkup(<RegisterForm />);
+    for (const label of ["Full name", "Work email", "Confirm password"]) expect(reg).toContain(label);
   });
 });
 

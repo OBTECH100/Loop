@@ -5,12 +5,12 @@ import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, TriangleAlert, Wand2 } from "lucide-react";
+import { ArrowRight, Mail, TriangleAlert, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, FormAlert, PasswordInput, inputClass } from "@/components/ui/field";
+import { FormAlert } from "@/components/ui/field";
+import { AuthPasswordInput, AuthTextInput } from "@/components/auth/auth-fields";
 import { FormStagger, Rise, Shake, SuccessBurst } from "@/components/auth/auth-bits";
-import { cn } from "@/lib/utils";
 
 const REMEMBER_KEY = "loop.remember-email";
 // Development shortcuts for the accounts created by `npm run db:seed`. Only rendered outside production.
@@ -19,6 +19,29 @@ const DEMO = [
   { label: "Analyst", email: "analyst@demo.loop.test", password: "Demo-Analyst-2026" },
   { label: "Viewer", email: "viewer@demo.loop.test", password: "Demo-Viewer-2026" },
 ];
+
+function GoogleG() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09C6.22 6.86 8.87 4.75 12 4.75z"
+      />
+    </svg>
+  );
+}
 
 export function LoginForm({ showDemo = false }: { showDemo?: boolean }) {
   const router = useRouter();
@@ -82,12 +105,7 @@ export function LoginForm({ showDemo = false }: { showDemo?: boolean }) {
         }}
         noValidate
       >
-        <FormStagger className="space-y-5">
-          <Rise>
-            <h1 className="text-3xl font-semibold tracking-tight text-ink">Welcome back</h1>
-            <p className="mt-1.5 text-sm text-ink-soft">Log in to see what your customers are saying.</p>
-          </Rise>
-
+        <FormStagger className="space-y-4">
           {showDemo && (
             <Rise>
               <div className="rounded-xl border border-dashed border-ai-500/40 bg-ai-50/60 p-3">
@@ -122,78 +140,102 @@ export function LoginForm({ showDemo = false }: { showDemo?: boolean }) {
             </Shake>
           </Rise>
           <Rise>
-            <Field label="Email" htmlFor="email" error={fieldErrors.email}>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                aria-invalid={!!fieldErrors.email || undefined}
-                className={cn(inputClass, "h-11", fieldErrors.email && "border-negative-500")}
-              />
-            </Field>
+            <AuthTextInput
+              id="email"
+              name="email"
+              type="email"
+              label="Email address"
+              placeholder="Email address"
+              icon={Mail}
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              error={fieldErrors.email}
+            />
           </Rise>
           <Rise>
-            <Field label="Password" htmlFor="password" error={fieldErrors.password}>
-              <div onKeyUp={(e) => setCaps(e.getModifierState?.("CapsLock") ?? false)}>
-                <PasswordInput
-                  id="password"
-                  name="password"
-                  autoComplete="current-password"
-                  required
-                  invalid={!!fieldErrors.password}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="h-11"
-                />
-              </div>
-              <AnimatePresence>
-                {caps && (
-                  <motion.p
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="flex items-center gap-1.5 overflow-hidden pt-1 text-xs font-medium text-neutral-700"
-                  >
-                    <TriangleAlert size={13} aria-hidden="true" /> Caps Lock is on
-                  </motion.p>
-                )}
-              </AnimatePresence>
-            </Field>
+            <div onKeyUp={(e) => setCaps(e.getModifierState?.("CapsLock") ?? false)}>
+              <AuthPasswordInput
+                id="password"
+                name="password"
+                label="Password"
+                placeholder="Password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                error={fieldErrors.password}
+              />
+            </div>
+            <AnimatePresence>
+              {caps && (
+                <motion.p
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="flex items-center gap-1.5 overflow-hidden pt-1.5 text-xs font-medium text-neutral-700"
+                >
+                  <TriangleAlert size={13} aria-hidden="true" /> Caps Lock is on
+                </motion.p>
+              )}
+            </AnimatePresence>
           </Rise>
           <Rise className="flex items-center justify-between text-sm">
-            <label className="flex items-center gap-2 text-ink-soft">
+            <label className="flex cursor-pointer items-center gap-2.5 text-[15px] text-ink">
               <input
                 type="checkbox"
                 checked={remember}
                 onChange={(e) => setRemember(e.target.checked)}
-                className="h-4 w-4 rounded border-surface-line accent-brand-600"
+                className="h-5 w-5 rounded-md border-surface-line accent-brand-600"
               />
               Remember me
             </label>
-            <button type="button" onClick={() => setForgot(true)} className="font-medium text-brand-600 hover:underline">
+            <button type="button" onClick={() => setForgot(true)} className="text-[15px] font-medium text-brand-600 hover:underline">
               Forgot password?
             </button>
           </Rise>
           <Rise>
-            <Button type="submit" size="lg" className="group w-full" loading={busy}>
+            <Button
+              type="submit"
+              size="lg"
+              className="group h-14 w-full rounded-xl bg-gradient-to-b from-[#3B6BFF] to-[#2751E0] text-lg shadow-[0_10px_24px_-8px_rgba(49,91,234,0.7)] hover:from-[#4A78FF] hover:to-[#2F58E8]"
+              loading={busy}
+            >
               {busy ? (
-                "Logging in…"
+                "Signing in…"
               ) : (
                 <>
-                  Log in <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  Sign In <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" aria-hidden="true" />
                 </>
               )}
             </Button>
           </Rise>
           <Rise>
-            <p className="text-center text-sm text-ink-soft">
-              New to LOOP?{" "}
-              <Link href="/register" className="font-medium text-brand-600 hover:underline">
-                Create a workspace
+            <div className="flex items-center gap-4 text-sm text-ink-soft" role="separator">
+              <span className="h-px flex-1 bg-surface-line" />
+              or continue with
+              <span className="h-px flex-1 bg-surface-line" />
+            </div>
+          </Rise>
+          <Rise>
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              title="Google sign-in is not set up yet"
+              className="flex h-14 w-full cursor-not-allowed items-center justify-center gap-3 rounded-xl border border-surface-line bg-surface-card text-[17px] font-medium text-ink opacity-75"
+            >
+              <GoogleG />
+              Continue with Google
+              <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-[11px] font-medium text-ink-soft">Coming soon</span>
+            </button>
+          </Rise>
+          <Rise>
+            <p className="text-center text-base text-ink">
+              Don’t have an account?{" "}
+              <Link href="/register" className="font-semibold text-brand-600 hover:underline">
+                Create account
               </Link>
             </p>
           </Rise>
