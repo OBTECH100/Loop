@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import { format } from "date-fns";
-import { ArrowDown, ArrowUp, ChevronsUpDown, Eye, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronsUpDown, Eye, Trash2, X } from "lucide-react";
 import { Badge, SentimentBadge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -113,34 +114,6 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
             />
             Select all on this page
           </label>
-          {selected.size > 0 && (
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Bulk actions">
-              <span className="font-medium text-ink">{selected.size} selected</span>
-              <select
-                aria-label="New status"
-                value={bulkStatus}
-                onChange={(e) => setBulkStatus(e.target.value as FeedbackStatus)}
-                className={`${selectClass} h-8 w-auto py-0 text-[13px]`}
-              >
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {STATUS_LABEL[s]}
-                  </option>
-                ))}
-              </select>
-              <Button
-                size="sm"
-                variant="secondary"
-                loading={busy}
-                onClick={() => bulk({ action: "status", ids: [...selected], status: bulkStatus }, "updated")}
-              >
-                Set status
-              </Button>
-              <Button size="sm" variant="danger" disabled={busy} onClick={() => setConfirm({ ids: [...selected] })}>
-                Delete
-              </Button>
-            </div>
-          )}
           {sort.key !== "submittedAt" || sort.dir !== "desc" ? (
             <span className="ml-auto text-xs text-ink-faint">Sorted within this page</span>
           ) : null}
@@ -172,9 +145,13 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
             </tr>
           </thead>
           <tbody className="divide-y divide-surface-line">
-            {rows.map((f) => (
-              <tr
+            {rows.map((f, idx) => (
+              <motion.tr
                 key={f.id}
+                layout="position"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, delay: Math.min(idx, 10) * 0.02 }}
                 onClick={() => setOpenId(f.id)}
                 className={cn("group cursor-pointer align-top transition-colors hover:bg-surface", selected.has(f.id) && "bg-brand-50/50")}
               >
@@ -246,7 +223,7 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
                     )}
                   </div>
                 </td>
-              </tr>
+              </motion.tr>
             ))}
           </tbody>
         </table>
@@ -281,7 +258,52 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
         ))}
       </ul>
 
-      <FeedbackPanel id={openId} canWrite={canWrite} onClose={() => setOpenId(null)} onOpen={setOpenId} />
+      <AnimatePresence>
+        {canWrite && selected.size > 0 && (
+          <motion.div
+            role="group"
+            aria-label="Bulk actions"
+            initial={{ y: 48, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 48, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 380, damping: 32 }}
+            className="fixed inset-x-0 bottom-24 z-40 mx-auto flex w-fit max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-2 rounded-2xl border border-surface-line bg-surface-card px-4 py-2.5 shadow-pop lg:bottom-6"
+          >
+            <span className="text-sm font-semibold text-ink">{selected.size} selected</span>
+            <select
+              aria-label="New status"
+              value={bulkStatus}
+              onChange={(e) => setBulkStatus(e.target.value as FeedbackStatus)}
+              className={`${selectClass} h-8 w-auto py-0 text-[13px]`}
+            >
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_LABEL[s]}
+                </option>
+              ))}
+            </select>
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={busy}
+              onClick={() => bulk({ action: "status", ids: [...selected], status: bulkStatus }, "updated")}
+            >
+              Set status
+            </Button>
+            <Button size="sm" variant="danger" disabled={busy} onClick={() => setConfirm({ ids: [...selected] })}>
+              Delete
+            </Button>
+            <button
+              onClick={() => setSelected(new Set())}
+              aria-label="Clear selection"
+              className="rounded-lg p-1.5 text-ink-faint hover:bg-surface-sunken hover:text-ink"
+            >
+              <X size={16} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <FeedbackPanel ids={rows.map((r) => r.id)} id={openId} canWrite={canWrite} onClose={() => setOpenId(null)} onOpen={setOpenId} />
       <ConfirmDialog
         open={!!confirm}
         onClose={() => setConfirm(null)}

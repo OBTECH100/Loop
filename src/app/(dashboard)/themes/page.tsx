@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Kpi } from "@/components/analytics/kpi";
 import { SentimentChart, ThemesChart } from "@/components/analytics/charts";
 import { ThemeCard } from "@/components/themes/theme-card";
+import { ThemeMap } from "@/components/themes/theme-map";
+import { Stagger, StaggerItem } from "@/components/ui/motion";
 import { DateRangePicker } from "@/components/ui/date-range";
 import { requirePageContext } from "@/lib/guards";
 import { analyticsQuerySchema } from "@/lib/validations/analytics";
@@ -76,15 +78,36 @@ export default async function ThemesPage({ searchParams }: { searchParams: Recor
         </Card>
       ) : (
         <>
+          {active.length > 0 && (
+            <SectionCard
+              title="Theme map"
+              description="Every theme at a glance. Bigger means more mentions; redder means more negative feedback."
+            >
+              <ThemeMap
+                themes={active.map((t) => ({
+                  id: t.id,
+                  name: t.name,
+                  count: t.count,
+                  positive: t.positive,
+                  neutral: t.neutral,
+                  negative: t.negative,
+                  spike: t.spike,
+                }))}
+              />
+            </SectionCard>
+          )}
+
           <section aria-labelledby="cards-h">
             <h2 id="cards-h" className="sr-only">
               Theme cards
             </h2>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {themes.map((t) => (
-                <ThemeCard key={t.id} t={t} />
+                <StaggerItem key={t.id}>
+                  <ThemeCard t={t} />
+                </StaggerItem>
               ))}
-            </div>
+            </Stagger>
           </section>
 
           {active.length > 0 && (

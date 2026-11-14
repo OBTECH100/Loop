@@ -46,7 +46,7 @@ export function Popover({
             exit={{ opacity: 0, y: -4, transition: { duration: 0.1 } }}
             transition={{ duration: 0.14 }}
             className={cn(
-              "absolute z-50 mt-2 w-72 rounded-xl border border-surface-line bg-white p-1.5 shadow-pop",
+              "absolute z-50 mt-2 w-72 rounded-xl border border-surface-line bg-surface-card p-1.5 shadow-pop",
               align === "right" ? "right-0" : "left-0",
               className,
             )}

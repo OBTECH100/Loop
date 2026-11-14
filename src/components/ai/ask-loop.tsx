@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { format } from "date-fns";
-import { Check, Copy, History, Info, MessageSquarePlus, Send, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
+import { Check, Copy, History, Info, MessageSquarePlus, Send, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import { Badge, SentimentBadge } from "@/components/ui/badge";
+import { AiOrb } from "@/components/ui/ai-orb";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { askLoop, type AskEvidence } from "@/services/ask-client";
@@ -206,20 +207,18 @@ export function AskLoop({ canAsk }: { canAsk: boolean }) {
   return (
     <div className="flex h-[calc(100dvh-8.5rem)] min-h-[34rem] gap-4">
       <aside
-        className="hidden w-64 shrink-0 overflow-hidden rounded-xl border border-surface-line bg-white shadow-card lg:block"
+        className="hidden w-64 shrink-0 overflow-hidden rounded-xl border border-surface-line bg-surface-card shadow-card lg:block"
         aria-label="Conversation history"
       >
         {history}
       </aside>
 
       <section
-        className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-surface-line bg-white shadow-card"
+        className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-surface-line bg-surface-card shadow-card"
         aria-label="Ask LOOP conversation"
       >
         <div className="flex items-center gap-3 border-b border-surface-line px-4 py-3">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-ai-500 to-brand-600 text-white">
-            <Sparkles size={16} aria-hidden="true" />
-          </span>
+          <AiOrb size={32} thinking={busy} />
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-semibold text-ink">Ask LOOP</h2>
             <p className="text-xs text-ink-soft">Evidence-based answers from your customer feedback</p>
@@ -245,9 +244,7 @@ export function AskLoop({ canAsk }: { canAsk: boolean }) {
         <div ref={scroller} className="scroll-thin flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite">
           {!active || active.messages.length === 0 ? (
             <div className="mx-auto flex h-full max-w-xl flex-col items-center justify-center text-center">
-              <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-ai-500 to-brand-600 text-white shadow-pop">
-                <Sparkles size={22} aria-hidden="true" />
-              </span>
+              <AiOrb size={64} className="mb-5" />
               <h3 className="text-lg font-semibold text-ink">What would you like to know?</h3>
               <p className="mt-1 text-sm text-ink-soft">
                 Ask about your customers. LOOP looks at the feedback in your workspace and shows the records behind every answer.
@@ -258,7 +255,7 @@ export function AskLoop({ canAsk }: { canAsk: boolean }) {
                     key={s}
                     onClick={() => send(s)}
                     disabled={!canAsk || busy}
-                    className="rounded-xl border border-surface-line bg-white px-4 py-2.5 text-left text-sm text-ink transition-colors hover:border-ai-500/40 hover:bg-ai-50/50 disabled:opacity-50"
+                    className="rounded-xl border border-surface-line bg-surface-card px-4 py-2.5 text-left text-sm text-ink transition-colors hover:border-ai-500/40 hover:bg-ai-50/50 disabled:opacity-50"
                   >
                     {s}
                   </button>
@@ -280,7 +277,7 @@ export function AskLoop({ canAsk }: { canAsk: boolean }) {
                     className={cn("flex", m.role === "user" && "justify-end")}
                   >
                     {m.role === "user" ? (
-                      <p className="max-w-[85%] rounded-2xl rounded-br-md bg-navy-900 px-4 py-2.5 text-sm text-white">{m.text}</p>
+                      <p className="max-w-[85%] rounded-2xl rounded-br-md bg-ink px-4 py-2.5 text-sm text-surface-card">{m.text}</p>
                     ) : (
                       <div className="max-w-full space-y-3 sm:max-w-[90%]">
                         <div
@@ -307,7 +304,7 @@ export function AskLoop({ canAsk }: { canAsk: boolean }) {
                             ) : (
                               <ul className="grid gap-2 sm:grid-cols-2">
                                 {m.evidence.map((e) => (
-                                  <li key={e.id} className="rounded-xl border border-surface-line bg-white p-3 shadow-card">
+                                  <li key={e.id} className="rounded-xl border border-surface-line bg-surface-card p-3 shadow-card">
                                     <p className="line-clamp-4 text-[13px] leading-snug text-ink">“{e.excerpt}”</p>
                                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                       <SentimentBadge sentiment={e.sentiment} />
@@ -412,9 +409,9 @@ export function AskLoop({ canAsk }: { canAsk: boolean }) {
             e.preventDefault();
             send(input);
           }}
-          className="border-t border-surface-line bg-white p-3 sm:p-4"
+          className="border-t border-surface-line bg-surface-card p-3 sm:p-4"
         >
-          <div className="flex items-end gap-2 rounded-xl border border-surface-line bg-white p-1.5 shadow-sm focus-within:border-ai-500 focus-within:ring-2 focus-within:ring-ai-500/20">
+          <div className="flex items-end gap-2 rounded-xl border border-surface-line bg-surface-card p-1.5 shadow-sm focus-within:border-ai-500 focus-within:ring-2 focus-within:ring-ai-500/20">
             <label htmlFor="ask-input" className="sr-only">
               Ask a question about your customer feedback
             </label>
@@ -466,7 +463,7 @@ export function AskLoop({ canAsk }: { canAsk: boolean }) {
               animate={{ x: 0 }}
               exit={{ x: -300 }}
               transition={{ duration: 0.2 }}
-              className="relative h-full w-72 max-w-[85vw] bg-white shadow-pop"
+              className="relative h-full w-72 max-w-[85vw] bg-surface-card shadow-pop"
             >
               <button
                 onClick={() => setHistoryOpen(false)}

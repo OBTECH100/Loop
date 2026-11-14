@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 
 export default function DashboardError({ reset }: { error: Error; reset: () => void }) {
   return (
-    <div role="alert" className="mx-auto mt-16 max-w-md rounded-xl border border-surface-line bg-white p-8 text-center shadow-card">
+    <div role="alert" className="mx-auto mt-16 max-w-md rounded-xl border border-surface-line bg-surface-card p-8 text-center shadow-card">
       <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-negative-50 text-negative-700">
         <AlertCircle size={20} aria-hidden="true" />
       </span>

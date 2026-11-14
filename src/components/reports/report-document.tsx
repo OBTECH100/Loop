@@ -9,7 +9,7 @@ const day = (iso: string) => format(new Date(`${iso}T00:00:00Z`), "d MMM yyyy");
 function Section({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
     <section className="break-inside-avoid border-t border-surface-line pt-6">
-      <h2 className="mb-3 flex items-baseline gap-3 text-lg font-semibold text-navy-900">
+      <h2 className="mb-3 flex items-baseline gap-3 text-lg font-semibold text-ink">
         <span className="text-sm font-medium text-brand-600">{String(n).padStart(2, "0")}</span>
         {title}
       </h2>
@@ -54,10 +54,13 @@ export function ReportDocument({
   const bar = (n: number) => (classified ? (n / classified) * 100 : 0);
   const maxTheme = Math.max(1, ...content.themes.map((t) => t.count));
   return (
-    <article className="report-sheet space-y-8 rounded-xl border border-surface-line bg-white p-6 shadow-card sm:p-10" aria-label={title}>
+    <article
+      className="report-sheet space-y-8 rounded-xl border border-surface-line bg-surface-card p-6 shadow-card sm:p-10"
+      aria-label={title}
+    >
       <header>
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">Voice of Customer report</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-navy-900 sm:text-3xl">{title}</h1>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{title}</h1>
         <p className="mt-2 text-sm text-ink-soft">
           {day(content.period.from)} – {day(content.period.to)} · {content.period.days} {content.period.days === 1 ? "day" : "days"}
           {createdAt && ` · Created ${format(new Date(createdAt), "d MMM yyyy")}`}

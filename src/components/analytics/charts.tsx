@@ -23,10 +23,17 @@ import { CHANNEL_LABEL } from "@/lib/labels";
 import { SENTIMENT_COLORS } from "@/lib/chart-colors";
 import type { Channel } from "@prisma/client";
 
-const GRID = "#E5E7EB";
-const AXIS = { fontSize: 12, fill: "#94A3B8" };
-const BRAND = "#315BEA";
-const TIP = { borderRadius: 10, border: `1px solid ${GRID}`, fontSize: 13, boxShadow: "0 8px 24px -8px rgba(16,24,40,0.18)" };
+const GRID = "rgb(var(--c-line))";
+const AXIS = { fontSize: 12, fill: "rgb(var(--c-ink-faint))" };
+const BRAND = "rgb(var(--c-brand-600))";
+const TIP = {
+  borderRadius: 10,
+  border: `1px solid ${GRID}`,
+  fontSize: 13,
+  background: "rgb(var(--c-card))",
+  color: "rgb(var(--c-ink))",
+  boxShadow: "0 8px 24px -8px rgba(16,24,40,0.25)",
+};
 
 const shortDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -58,8 +65,8 @@ export function VolumeChart({
         >
           <defs>
             <linearGradient id="vol" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={BRAND} stopOpacity={0.22} />
-              <stop offset="100%" stopColor={BRAND} stopOpacity={0.01} />
+              <stop offset="0%" stopColor="#4B73F0" stopOpacity={0.22} />
+              <stop offset="100%" stopColor="#4B73F0" stopOpacity={0.01} />
             </linearGradient>
           </defs>
           <CartesianGrid stroke={GRID} vertical={false} strokeDasharray="3 3" />
@@ -171,8 +178,15 @@ export function ThemesChart({ themes }: { themes: { id: string; name: string; co
         <BarChart data={data} layout="vertical" margin={{ top: 0, right: 12, bottom: 0, left: 0 }} barCategoryGap={10}>
           <CartesianGrid stroke={GRID} horizontal={false} strokeDasharray="3 3" />
           <XAxis type="number" allowDecimals={false} tick={AXIS} tickLine={false} axisLine={false} />
-          <YAxis type="category" dataKey="name" width={140} tick={{ fontSize: 12, fill: "#64748B" }} tickLine={false} axisLine={false} />
-          <Tooltip cursor={{ fill: "#F1F5F9" }} contentStyle={TIP} />
+          <YAxis
+            type="category"
+            dataKey="name"
+            width={140}
+            tick={{ fontSize: 12, fill: "rgb(var(--c-ink-soft))" }}
+            tickLine={false}
+            axisLine={false}
+          />
+          <Tooltip cursor={{ fill: "rgb(var(--c-sunken))" }} contentStyle={TIP} />
           <Bar
             dataKey="negative"
             name="Negative"
@@ -238,8 +252,15 @@ export function ChannelChart({ channels }: { channels: { channel: Channel; count
         <BarChart data={data} layout="vertical" margin={{ top: 0, right: 12, bottom: 0, left: 0 }} barCategoryGap={12}>
           <CartesianGrid stroke={GRID} horizontal={false} strokeDasharray="3 3" />
           <XAxis type="number" allowDecimals={false} tick={AXIS} tickLine={false} axisLine={false} />
-          <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 12, fill: "#64748B" }} tickLine={false} axisLine={false} />
-          <Tooltip cursor={{ fill: "#F1F5F9" }} contentStyle={TIP} />
+          <YAxis
+            type="category"
+            dataKey="name"
+            width={120}
+            tick={{ fontSize: 12, fill: "rgb(var(--c-ink-soft))" }}
+            tickLine={false}
+            axisLine={false}
+          />
+          <Tooltip cursor={{ fill: "rgb(var(--c-sunken))" }} contentStyle={TIP} />
           <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
           <Bar dataKey="negative" name="Negative" stackId="a" fill={SENTIMENT_COLORS.negative} isAnimationActive={animate} />
           <Bar dataKey="other" name="Other" stackId="a" fill={BRAND} radius={[0, 4, 4, 0]} isAnimationActive={animate} />

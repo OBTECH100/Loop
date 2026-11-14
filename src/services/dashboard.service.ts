@@ -7,20 +7,17 @@ import { resolvePeriod } from "@/lib/analytics-period";
 export async function getDashboardExtras(ctx: AuthContext, q: AnalyticsQuery, now = new Date()) {
   const p = resolvePeriod(q, now);
   const base = { workspaceId: ctx.workspaceId, ...(q.channel && { channel: q.channel }) };
-  const [needsReview, previousNeedsReview, recent] = await Promise.all([
+  const [needsReview, previousNeedsReview, feedbackEver, members, reports] = await Promise.all([
     prisma.feedback.count({ where: { ...base, status: "NEW", submittedAt: { gte: p.start, lt: p.end } } }),
     prisma.feedback.count({ where: { ...base, status: "NEW", submittedAt: { gte: p.prevStart, lt: p.prevEnd } } }),
-    prisma.feedback.findMany({
-      where: { workspaceId: ctx.workspaceId },
-      select: { id: true, content: true, channel: true, createdAt: true, status: true },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: 6,
-    }),
+    prisma.feedback.count({ where: { workspaceId: ctx.workspaceId } }),
+    prisma.user.count({ where: { workspaceId: ctx.workspaceId } }),
+    prisma.report.count({ where: { workspaceId: ctx.workspaceId } }),
   ]);
   return {
     needsReview,
     needsReviewChange:
       previousNeedsReview === 0 ? null : Math.round(((needsReview - previousNeedsReview) / previousNeedsReview) * 1000) / 10,
-    recentActivity: recent.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
+    setup: { hasFeedback: feedbackEver > 0, hasTeammate: members > 1, hasReport: reports > 0 },
   };
 }

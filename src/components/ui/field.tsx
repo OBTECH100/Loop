@@ -5,7 +5,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const inputClass =
-  "w-full rounded-lg border border-surface-line bg-white px-3 py-2 text-sm text-ink shadow-sm placeholder:text-ink-faint transition-colors hover:border-ink-faint/60 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:bg-surface-sunken disabled:text-ink-faint";
+  "w-full rounded-lg border border-surface-line bg-surface-card px-3 py-2 text-sm text-ink shadow-sm placeholder:text-ink-faint transition-colors hover:border-ink-faint/60 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:bg-surface-sunken disabled:text-ink-faint";
 export const selectClass = cn(inputClass, "h-10 pr-8");
 
 export function Field({
@@ -43,6 +43,7 @@ export function PasswordInput({
   name,
   autoComplete,
   invalid,
+  className: extra,
   ...rest
 }: React.InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
   const [show, setShow] = useState(false);
@@ -54,7 +55,7 @@ export function PasswordInput({
         type={show ? "text" : "password"}
         autoComplete={autoComplete}
         aria-invalid={invalid || undefined}
-        className={cn(inputClass, "pr-10", invalid && "border-negative-500")}
+        className={cn(inputClass, "pr-10", invalid && "border-negative-500", extra)}
         {...rest}
       />
       <button

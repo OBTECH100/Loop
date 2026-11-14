@@ -25,7 +25,7 @@ export function Wordmark({
   return (
     <Link
       href={href}
-      className={cn("inline-flex items-center gap-2 font-semibold tracking-tight", light ? "text-white" : "text-navy-900", className)}
+      className={cn("inline-flex items-center gap-2 font-semibold tracking-tight", light ? "text-white" : "text-ink", className)}
       aria-label="LOOP home"
     >
       <LoopMark />

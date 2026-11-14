@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,18 @@ import { CHANNELS, CHANNEL_LABEL } from "@/lib/labels";
 
 export function AddFeedbackForm() {
   const router = useRouter();
+
+  // Opened from the command palette (Ctrl/⌘ K), either by hash on arrival or by event when already here.
+  useEffect(() => {
+    const open = () => {
+      setOpen(true);
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    };
+    if (window.location.hash === "#add") open();
+    const on = (e: Event) => (e as CustomEvent).detail === "add" && open();
+    window.addEventListener("loop:open", on);
+    return () => window.removeEventListener("loop:open", on);
+  }, []);
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
