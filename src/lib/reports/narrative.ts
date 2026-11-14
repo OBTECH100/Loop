@@ -11,6 +11,7 @@ export function buildFacts(period: { start: string; end: string; days: number },
   return { period, previousPeriod, firstDay: period.start.slice(0, 10), lastDay: new Date(new Date(period.end).getTime() - 1).toISOString().slice(0, 10), stats };
 }
 
+const mentions = (n: number) => `${n} ${n === 1 ? "mention" : "mentions"}`;
 const list = (items: string[]) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
 
 /**
@@ -28,7 +29,7 @@ export function buildComputedNarrative(stats: ReportStats, period: { start: stri
       ? "None of it has been classified yet, so there is no sentiment breakdown."
       : `${s.classified} items were classified: ${stats.positivePct}% positive and ${stats.negativePct}% negative.`;
   const executiveSummary = `Between ${fmtDay(period.start)} and ${fmtDay(new Date(new Date(period.end).getTime() - 1).toISOString())}, LOOP recorded ${stats.total} pieces of feedback${change}. ${sentimentLine}${
-    top ? ` The most discussed theme was ${top.name} with ${top.count} mentions.` : ""
+    top ? ` The most discussed theme was ${top.name} with ${mentions(top.count)}.` : ""
   }`;
 
   const sentimentChanges =
@@ -50,7 +51,7 @@ export function buildComputedNarrative(stats: ReportStats, period: { start: stri
 
   const emerging = stats.topThemes.filter((t) => stats.emergingThemes.includes(t.name));
   const emergingTrends = emerging.length
-    ? `Themes that grew against the previous period: ${list(emerging.map((t) => (t.direction === "new" ? `${t.name} (new, ${t.count} mentions)` : `${t.name} (${t.previousCount} to ${t.count} mentions)${t.spike ? ", a spike" : ""}`)))}.`
+    ? `Themes that grew against the previous period: ${list(emerging.map((t) => (t.direction === "new" ? `${t.name} (new, ${mentions(t.count)}${t.spike ? ", spike" : ""})` : `${t.name} (${t.previousCount} to ${mentions(t.count)}${t.spike ? ", spike" : ""})`)))}.`
     : "No themes grew notably against the previous period.";
 
   const actions: Narrative["recommendedActions"] = byNegative.slice(0, 3).map((t) => ({

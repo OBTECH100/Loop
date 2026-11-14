@@ -142,6 +142,7 @@ export async function renderReportPdf(report: { title: string; createdBy: string
   w.heading("2. Feedback volume");
   const change = s.totalChangePct === null ? "no previous period to compare" : `${s.totalChangePct >= 0 ? "+" : ""}${s.totalChangePct}% vs previous ${c.period.days} days (${s.previousTotal})`;
   w.row([{ t: `${s.total}`, x: 0, bold: true }, { t: `feedback items  ·  ${change}`, x: 36 }], 11);
+  w.y -= 4;
   const maxCh = Math.max(1, ...s.channels.map((x) => x.count));
   for (const ch of s.channels) w.bar(CHANNEL_LABEL[ch.channel as Channel] ?? ch.channel, ch.count, maxCh, C.brand, String(ch.count));
 

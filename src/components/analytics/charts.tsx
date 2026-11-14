@@ -49,7 +49,7 @@ export function SentimentChart({
   ] as const;
   const visible = slices.filter((s) => s.value > 0);
   return (
-    <div className="flex flex-col items-center gap-4 sm:flex-row">
+    <div className="flex flex-col items-center gap-4">
       <div
         role="img"
         aria-label={`Sentiment: ${slices.map((s) => `${s.name} ${s.value}`).join(", ")}`}

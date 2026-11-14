@@ -178,7 +178,9 @@ export class MockJsonLlm implements JsonLlm {
   }
 
   private answer({ evidence }: AnswerInput) {
-    const top = evidence.slice(0, 3);
+    // the same comment can appear several times (different customers): summarise each distinct text once
+    const seen = new Set<string>();
+    const top = evidence.filter((e) => !seen.has(e.content.toLowerCase().trim()) && seen.add(e.content.toLowerCase().trim())).slice(0, 3);
     const quotes = top.map((e) => `“${e.content.length > 110 ? `${e.content.slice(0, 107)}…` : e.content}” [${e.n}]`).join(" ");
     return {
       answer: `Offline demo summary: the closest of the ${evidence.length} retrieved feedback items say ${quotes}`,

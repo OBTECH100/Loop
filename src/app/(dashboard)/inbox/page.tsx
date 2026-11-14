@@ -67,13 +67,13 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
         </div>
       )}
 
-      <form method="get" role="search" aria-label="Filter feedback" className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <form method="get" role="search" aria-label="Filter feedback" className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <input
           name="q"
           defaultValue={query.q}
           placeholder="Search words, “phrases”, or customer"
           aria-label="Search feedback"
-          className={`${inputClass} lg:col-span-2`}
+          className={`${inputClass} col-span-2`}
         />
         <select name="channel" defaultValue={query.channel ?? ""} aria-label="Channel" className={inputClass}>
           <option value="">All channels</option>
@@ -115,7 +115,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
           To
           <input type="date" name="to" defaultValue={iso(query.to)} className={inputClass} />
         </label>
-        <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
+        <div className="col-span-2 flex gap-2 lg:col-span-4">
           <Button type="submit" variant="secondary">
             Apply filters
           </Button>

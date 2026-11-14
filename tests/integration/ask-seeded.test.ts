@@ -51,6 +51,13 @@ describe("Ask LOOP on the full demo dataset (offline mock provider)", () => {
     expect(r.sources.filter((s) => s.cited).length).toBeGreaterThan(0);
   });
 
+  it("the offline summary never repeats the same comment, even when many customers said it", async () => {
+    const r = await askLoop(ctx, "Why does the PDF export crash?");
+    const quotes = [...r.answer.matchAll(/“([^”]+)”/g)].map((m) => m[1].toLowerCase().trim());
+    expect(quotes.length).toBeGreaterThan(1);
+    expect(new Set(quotes).size).toBe(quotes.length);
+  });
+
   it("every suggested question on the Ask LOOP page gets a grounded answer on the demo data", async () => {
     for (const q of SUGGESTED) {
       const r = await askLoop(ctx, q);

@@ -61,6 +61,14 @@ describe("computed narrative (no AI)", () => {
     expect(n.sentimentChanges).toContain("rose by 26.7 percentage points to 60%");
     expect(n.recommendedActions[0]).toMatchObject({ title: "Investigate Billing issues", theme: "Billing issues" });
   });
+  it("reads naturally: spike flags sit inside the parentheses and counts are pluralised correctly", () => {
+    const n = buildComputedNarrative(stats, samplePeriod);
+    expect(n.emergingTrends).toBe("Themes that grew against the previous period: Billing issues (1 to 4 mentions, spike) and Onboarding experience (new, 1 mention).");
+    expect(n.emergingTrends).not.toMatch(/, a spike/);
+    const single = buildComputedNarrative(sampleStats({ topThemes: [{ ...stats.topThemes[1], count: 1 }] }), samplePeriod);
+    expect(single.executiveSummary).toContain("The most discussed theme was Onboarding experience with 1 mention.");
+  });
+
   it("handles empty or partial data honestly instead of inventing", () => {
     const empty = sampleStats({ total: 4, previousTotal: 0, totalChangePct: null, sentiment: { positive: 0, neutral: 0, negative: 0, unclassified: 4, classified: 0 }, positivePct: null, negativePct: null, negativeChangePoints: null, topThemes: [], emergingThemes: [], channels: [], featureAreas: [] });
     const n = buildComputedNarrative(empty, samplePeriod);

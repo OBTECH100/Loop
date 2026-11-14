@@ -104,7 +104,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
         <Kpi
           label="Positive"
           value={overview.positivePct === null ? "—" : `${overview.positivePct}%`}
-          hint="Appears once feedback is classified"
+          hint={overview.positivePct === null ? "Appears once feedback is classified" : "Share of classified feedback"}
         />
         <Kpi
           label="Negative"
@@ -149,7 +149,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
           </Card>
 
           <Card className="p-5 lg:col-span-2">
-            <h2 className="mb-4 font-medium text-ink">Top themes</h2>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-medium text-ink">Top themes</h2>
+              <p className="flex items-center gap-3 text-xs text-ink-soft">
+                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: "#C94040" }} aria-hidden="true" />Negative mentions</span>
+                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: "#2456E5" }} aria-hidden="true" />Other mentions</span>
+              </p>
+            </div>
             {themes.themes.length === 0 ? (
               <p className="py-8 text-center text-sm text-ink-soft">No themes yet. Themes are created as feedback is classified.</p>
             ) : (
@@ -202,8 +208,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
             </div>
             <ul className="divide-y divide-surface-line">
               {recent.items.map((f) => (
-                <li key={f.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3.5">
-                  <div className="min-w-0 max-w-xl">
+                <li key={f.id} className="flex items-start justify-between gap-3 px-5 py-3.5">
+                  <div className="min-w-0 flex-1">
                     <Link href={`/inbox/${f.id}`} className="line-clamp-2 text-sm text-ink hover:underline">
                       {f.content}
                     </Link>
@@ -212,7 +218,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
                       {f.customerLabel ? ` · ${f.customerLabel}` : ""}
                     </p>
                   </div>
-                  <SentimentBadge sentiment={f.sentiment} />
+                  <span className="shrink-0"><SentimentBadge sentiment={f.sentiment} /></span>
                 </li>
               ))}
             </ul>
