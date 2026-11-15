@@ -57,7 +57,16 @@ export function SentimentChart({
       >
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
-            <Pie isAnimationActive={false} data={visible} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={2} stroke="none">
+            <Pie
+              isAnimationActive={false}
+              data={visible}
+              dataKey="value"
+              nameKey="name"
+              innerRadius={55}
+              outerRadius={85}
+              paddingAngle={2}
+              stroke="none"
+            >
               {visible.map((s) => (
                 <Cell key={s.key} fill={SENTIMENT_COLORS[s.key]} />
               ))}

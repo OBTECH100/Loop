@@ -10,8 +10,11 @@ import { sampleContent, samplePeriod, sampleStats } from "../helpers/reports";
 
 const stats = sampleStats();
 const ctx = (over: Partial<VerifyContext> = {}): VerifyContext => ({
-  factsJson: JSON.stringify(buildFacts(samplePeriod, { start: "2026-01-15T00:00:00.000Z", end: "2026-02-14T00:00:00.000Z" }, stats)), themeNames: stats.topThemes.map((t) => t.name), featureAreas: ["Billing"],
-  quoteTexts: ["We were charged twice and support never replied."], ...over,
+  factsJson: JSON.stringify(buildFacts(samplePeriod, { start: "2026-01-15T00:00:00.000Z", end: "2026-02-14T00:00:00.000Z" }, stats)),
+  themeNames: stats.topThemes.map((t) => t.name),
+  featureAreas: ["Billing"],
+  quoteTexts: ["We were charged twice and support never replied."],
+  ...over,
 });
 const good = () => ({
   executiveSummary: "LOOP recorded 6 pieces of feedback, up from 3 in the previous period, and 60% of classified feedback was negative.",
@@ -27,24 +30,52 @@ describe("numbersIn", () => {
 });
 
 describe("verifyNarrative: a model cannot slip in anything that is not in the data", () => {
-  it("accepts a narrative whose numbers all come from the facts", () => expect(verifyNarrative(narrativeSchema.parse(good()), ctx())).toEqual({ ok: true }));
+  it("accepts a narrative whose numbers all come from the facts", () =>
+    expect(verifyNarrative(narrativeSchema.parse(good()), ctx())).toEqual({ ok: true }));
   it("accepts a rounded figure (26.7 written as 27) but not an invented one", () => {
-    expect(verifyNarrative(narrativeSchema.parse({ ...good(), sentimentChanges: "The negative share rose by 27 percentage points." }), ctx()).ok).toBe(true);
-    const v = verifyNarrative(narrativeSchema.parse({ ...good(), executiveSummary: "Feedback grew by 83% and 60% was negative overall." }), ctx());
+    expect(
+      verifyNarrative(narrativeSchema.parse({ ...good(), sentimentChanges: "The negative share rose by 27 percentage points." }), ctx()).ok,
+    ).toBe(true);
+    const v = verifyNarrative(
+      narrativeSchema.parse({ ...good(), executiveSummary: "Feedback grew by 83% and 60% was negative overall." }),
+      ctx(),
+    );
     expect(v).toMatchObject({ ok: false, reason: expect.stringContaining("83") });
   });
   it("rejects a quotation that is not real, but allows a real one and theme names", () => {
-    const fake = verifyNarrative(narrativeSchema.parse({ ...good(), complaints: 'One customer said "the checkout destroyed our entire quarterly plan" which hurt.' }), ctx());
+    const fake = verifyNarrative(
+      narrativeSchema.parse({ ...good(), complaints: 'One customer said "the checkout destroyed our entire quarterly plan" which hurt.' }),
+      ctx(),
+    );
     expect(fake).toMatchObject({ ok: false, reason: expect.stringContaining("quotation") });
-    expect(verifyNarrative(narrativeSchema.parse({ ...good(), complaints: 'One customer said "We were charged twice and support never replied" which hurt.' }), ctx()).ok).toBe(true);
-    expect(verifyNarrative(narrativeSchema.parse({ ...good(), complaints: 'The theme "Onboarding experience" was positive.' }), ctx()).ok).toBe(true);
+    expect(
+      verifyNarrative(
+        narrativeSchema.parse({ ...good(), complaints: 'One customer said "We were charged twice and support never replied" which hurt.' }),
+        ctx(),
+      ).ok,
+    ).toBe(true);
+    expect(
+      verifyNarrative(narrativeSchema.parse({ ...good(), complaints: 'The theme "Onboarding experience" was positive.' }), ctx()).ok,
+    ).toBe(true);
   });
   it("rejects a quotation that is a partial, altered copy of a real one", () => {
-    const altered = verifyNarrative(narrativeSchema.parse({ ...good(), complaints: 'A customer wrote "We were charged three times and support never replied" which is bad.' }), ctx());
+    const altered = verifyNarrative(
+      narrativeSchema.parse({
+        ...good(),
+        complaints: 'A customer wrote "We were charged three times and support never replied" which is bad.',
+      }),
+      ctx(),
+    );
     expect(altered.ok).toBe(false);
   });
   it("rejects actions for themes that do not exist", () => {
-    const v = verifyNarrative(narrativeSchema.parse({ ...good(), recommendedActions: [{ title: "Fix the thing now", rationale: "Customers are unhappy about it.", theme: "Shipping delays" }] }), ctx());
+    const v = verifyNarrative(
+      narrativeSchema.parse({
+        ...good(),
+        recommendedActions: [{ title: "Fix the thing now", rationale: "Customers are unhappy about it.", theme: "Shipping delays" }],
+      }),
+      ctx(),
+    );
     expect(v).toMatchObject({ ok: false, reason: expect.stringContaining("Shipping delays") });
   });
 });
@@ -54,7 +85,14 @@ describe("computed narrative (no AI)", () => {
     const n = buildComputedNarrative(stats, samplePeriod);
     expect(narrativeSchema.safeParse(n).success).toBe(true);
     expect(verifyNarrative(n, ctx())).toEqual({ ok: true });
-    const allText = [n.executiveSummary, n.sentimentChanges, n.complaints, n.positives, n.emergingTrends, ...n.recommendedActions.flatMap((a) => [a.title, a.rationale])].join(" ");
+    const allText = [
+      n.executiveSummary,
+      n.sentimentChanges,
+      n.complaints,
+      n.positives,
+      n.emergingTrends,
+      ...n.recommendedActions.flatMap((a) => [a.title, a.rationale]),
+    ].join(" ");
     expect(allText).not.toMatch(/["“”]/);
     expect(n.executiveSummary).toContain("6 pieces of feedback");
     expect(n.executiveSummary).toContain("up 100%");
@@ -63,14 +101,28 @@ describe("computed narrative (no AI)", () => {
   });
   it("reads naturally: spike flags sit inside the parentheses and counts are pluralised correctly", () => {
     const n = buildComputedNarrative(stats, samplePeriod);
-    expect(n.emergingTrends).toBe("Themes that grew against the previous period: Billing issues (1 to 4 mentions, spike) and Onboarding experience (new, 1 mention).");
+    expect(n.emergingTrends).toBe(
+      "Themes that grew against the previous period: Billing issues (1 to 4 mentions, spike) and Onboarding experience (new, 1 mention).",
+    );
     expect(n.emergingTrends).not.toMatch(/, a spike/);
     const single = buildComputedNarrative(sampleStats({ topThemes: [{ ...stats.topThemes[1], count: 1 }] }), samplePeriod);
     expect(single.executiveSummary).toContain("The most discussed theme was Onboarding experience with 1 mention.");
   });
 
   it("handles empty or partial data honestly instead of inventing", () => {
-    const empty = sampleStats({ total: 4, previousTotal: 0, totalChangePct: null, sentiment: { positive: 0, neutral: 0, negative: 0, unclassified: 4, classified: 0 }, positivePct: null, negativePct: null, negativeChangePoints: null, topThemes: [], emergingThemes: [], channels: [], featureAreas: [] });
+    const empty = sampleStats({
+      total: 4,
+      previousTotal: 0,
+      totalChangePct: null,
+      sentiment: { positive: 0, neutral: 0, negative: 0, unclassified: 4, classified: 0 },
+      positivePct: null,
+      negativePct: null,
+      negativeChangePoints: null,
+      topThemes: [],
+      emergingThemes: [],
+      channels: [],
+      featureAreas: [],
+    });
     const n = buildComputedNarrative(empty, samplePeriod);
     expect(n.executiveSummary).toContain("None of it has been classified");
     expect(n.sentimentChanges).toContain("no earlier period");
@@ -110,8 +162,25 @@ describe("PDF export", () => {
     expect(parsed.getPageCount()).toBeGreaterThanOrEqual(1);
     expect(parsed.getTitle()).toBe("Voice of Customer: March");
     const text = extractPdfText(bytes);
-    for (const needle of ["Voice of Customer: March", "1. Executive summary", "2. Feedback volume", "3. Major themes", "4. Sentiment distribution", "5. Sentiment changes", "6. Important complaints", "7. Positive feedback", "8. Representative customer quotations", "9. Emerging trends", "10. Recommended actions",
-      "We were charged twice and support never replied.", "Love the onboarding flow", "Billing issues", "Investigate Billing issues", "Demo AI", "Page 1 of"]) {
+    for (const needle of [
+      "Voice of Customer: March",
+      "1. Executive summary",
+      "2. Feedback volume",
+      "3. Major themes",
+      "4. Sentiment distribution",
+      "5. Sentiment changes",
+      "6. Important complaints",
+      "7. Positive feedback",
+      "8. Representative customer quotations",
+      "9. Emerging trends",
+      "10. Recommended actions",
+      "We were charged twice and support never replied.",
+      "Love the onboarding flow",
+      "Billing issues",
+      "Investigate Billing issues",
+      "Demo AI",
+      "Page 1 of",
+    ]) {
       expect(text, needle).toContain(needle);
     }
     expect(text).toMatch(/6\s+feedback items/);
@@ -121,10 +190,26 @@ describe("PDF export", () => {
     const long = "word ".repeat(300);
     const content = sampleContent({
       quotes: {
-        complaints: Array.from({ length: 5 }, (_, i) => ({ feedbackId: `c${i}`, content: `😀 日本語 ${"x".repeat(150)} ${long}`.slice(0, 400), truncated: true, channel: "NPS_SURVEY", customerLabel: "Zoë 王", submittedAt: "2026-03-01T00:00:00.000Z", sentimentScore: -0.5, themes: [] })),
+        complaints: Array.from({ length: 5 }, (_, i) => ({
+          feedbackId: `c${i}`,
+          content: `😀 日本語 ${"x".repeat(150)} ${long}`.slice(0, 400),
+          truncated: true,
+          channel: "NPS_SURVEY",
+          customerLabel: "Zoë 王",
+          submittedAt: "2026-03-01T00:00:00.000Z",
+          sentimentScore: -0.5,
+          themes: [],
+        })),
         praise: [],
       },
-      narrative: { ...sampleContent().narrative, executiveSummary: long, complaints: `https://example.com/${"a".repeat(400)}`, positives: long, emergingTrends: long, sentimentChanges: long },
+      narrative: {
+        ...sampleContent().narrative,
+        executiveSummary: long,
+        complaints: `https://example.com/${"a".repeat(400)}`,
+        positives: long,
+        emergingTrends: long,
+        sentimentChanges: long,
+      },
     });
     const bytes = await renderReportPdf({ title: "Rapport 😀 日本語 " + "T".repeat(150), createdBy: null, content });
     const parsed = await PDFDocument.load(bytes);

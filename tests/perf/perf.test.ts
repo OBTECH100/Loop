@@ -65,7 +65,9 @@ describe(`with ${ROWS.toLocaleString()} feedback rows in one workspace`, () => {
     expect(first.items).toHaveLength(20);
     const deep = await timed("inbox page 200", () => listFeedback(ctx, q({ page: 200 })));
     expect(deep.items).toHaveLength(20);
-    const filtered = await timed("inbox sentiment+channel+status+dates", () => listFeedback(ctx, q({ sentiment: "NEGATIVE", channel: "SUPPORT_TICKET", status: "ACTIONED", from: "2020-01-01", to: "2100-01-01" })));
+    const filtered = await timed("inbox sentiment+channel+status+dates", () =>
+      listFeedback(ctx, q({ sentiment: "NEGATIVE", channel: "SUPPORT_TICKET", status: "ACTIONED", from: "2020-01-01", to: "2100-01-01" })),
+    );
     expect(filtered.total).toBeGreaterThan(0);
     const themed = await timed("inbox theme filter", () => listFeedback(ctx, q({ theme: "perfth3" })));
     expect(themed.total).toBe(ROWS / 20);

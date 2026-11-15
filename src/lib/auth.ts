@@ -33,5 +33,8 @@ export const { handlers } = NextAuth({
  */
 export async function getSessionUserId(): Promise<string | null> {
   const h = headers();
-  return readSessionUserId({ headers: new Headers({ cookie: h.get("cookie") ?? "" }) }, isSecureRequest(h.get("x-forwarded-proto"), "http:"));
+  return readSessionUserId(
+    { headers: new Headers({ cookie: h.get("cookie") ?? "" }) },
+    isSecureRequest(h.get("x-forwarded-proto"), "http:"),
+  );
 }

@@ -32,14 +32,35 @@ const ago = (now: Date, n: number) => new Date(base(now).getTime() - n * DAY + 1
 
 /** Hand-calculated fixture, relative to `now` so it also works for routes that use the real clock. */
 async function seedFixture(ws: string, now: Date, prefix = "") {
-  const mk = async (days: number, content: string, sentiment: "POSITIVE" | "NEUTRAL" | "NEGATIVE" | null, score: number | null, area: string | null, themes: string[]) => {
+  const mk = async (
+    days: number,
+    content: string,
+    sentiment: "POSITIVE" | "NEUTRAL" | "NEGATIVE" | null,
+    score: number | null,
+    area: string | null,
+    themes: string[],
+  ) => {
     const at = ago(now, days);
     const f = await testPrisma.feedback.create({
-      data: { workspaceId: ws, content: prefix + content, channel: days % 2 ? "SUPPORT_TICKET" : "APP_STORE_REVIEW", customerLabel: `Cust ${days}`, sentiment, sentimentScore: score, featureArea: area,
-        classificationStatus: sentiment ? "CLASSIFIED" : "PENDING", contentHash: feedbackHash(prefix + content, "X", undefined, at), submittedAt: at },
+      data: {
+        workspaceId: ws,
+        content: prefix + content,
+        channel: days % 2 ? "SUPPORT_TICKET" : "APP_STORE_REVIEW",
+        customerLabel: `Cust ${days}`,
+        sentiment,
+        sentimentScore: score,
+        featureArea: area,
+        classificationStatus: sentiment ? "CLASSIFIED" : "PENDING",
+        contentHash: feedbackHash(prefix + content, "X", undefined, at),
+        submittedAt: at,
+      },
     });
     for (const name of themes) {
-      const t = await testPrisma.theme.upsert({ where: { workspaceId_name: { workspaceId: ws, name } }, create: { workspaceId: ws, name }, update: {} });
+      const t = await testPrisma.theme.upsert({
+        where: { workspaceId_name: { workspaceId: ws, name } },
+        create: { workspaceId: ws, name },
+        update: {},
+      });
       await testPrisma.feedbackTheme.create({ data: { workspaceId: ws, feedbackId: f.id, themeId: t.id } });
     }
     return f.id;
@@ -74,7 +95,8 @@ afterEach(() => {
   resetAIRuntimeCache();
 });
 
-const liveRuntime = (llm: ReturnType<typeof scriptedLlm>["llm"]) => mockRuntime({ provider: "openai", isLive: true, llmModel: "test-model", llm });
+const liveRuntime = (llm: ReturnType<typeof scriptedLlm>["llm"]) =>
+  mockRuntime({ provider: "openai", isLive: true, llmModel: "test-model", llm });
 const validNarrative = (over: Record<string, unknown> = {}) => ({
   executiveSummary: "LOOP recorded 6 pieces of feedback, up from 3 in the previous period, with 60% of classified feedback negative.",
   sentimentChanges: "The negative share rose by 26.7 percentage points compared with the previous period.",
@@ -91,16 +113,28 @@ describe("report statistics (calculated in code, checked against direct queries)
     const r = await generateReport(ctxOf(A), input(), NOW);
     const s = r.content.stats;
     expect(s).toMatchObject({
-      total: 6, previousTotal: 3, totalChangePct: 100, positivePct: 20, negativePct: 60, negativeChangePoints: 26.7,
+      total: 6,
+      previousTotal: 3,
+      totalChangePct: 100,
+      positivePct: 20,
+      negativePct: 60,
+      negativeChangePoints: 26.7,
       sentiment: { positive: 1, neutral: 1, negative: 3, unclassified: 1, classified: 5 },
     });
     expect(s.topThemes.map((t) => [t.name, t.count, t.previousCount, t.direction, t.negative])).toEqual([
-      ["Billing issues", 2, 1, "up", 2], ["Export problems", 1, 0, "new", 1], ["Onboarding experience", 1, 0, "new", 0],
+      ["Billing issues", 2, 1, "up", 2],
+      ["Export problems", 1, 0, "new", 1],
+      ["Onboarding experience", 1, 0, "new", 0],
     ]);
     expect(s.emergingThemes).toEqual(["Billing issues", "Export problems", "Onboarding experience"]);
-    expect(s.featureAreas).toEqual([{ area: "Billing", count: 2, negative: 2 }, { area: "Reports", count: 1, negative: 1 }, { area: "Onboarding", count: 1, negative: 0 }]);
+    expect(s.featureAreas).toEqual([
+      { area: "Billing", count: 2, negative: 2 },
+      { area: "Reports", count: 1, negative: 1 },
+      { area: "Onboarding", count: 1, negative: 0 },
+    ]);
     // independent verification straight from the database
-    const start = new Date(r.content.period.start), end = new Date(r.content.period.end);
+    const start = new Date(r.content.period.start),
+      end = new Date(r.content.period.end);
     const [raw] = await testPrisma.$queryRaw<{ total: number; neg: number; pos: number }[]>`
       SELECT count(*)::int AS total, (count(*) FILTER (WHERE sentiment = 'NEGATIVE'))::int AS neg, (count(*) FILTER (WHERE sentiment = 'POSITIVE'))::int AS pos
       FROM "Feedback" WHERE "workspaceId" = ${A.ws.id} AND "submittedAt" >= ${start} AND "submittedAt" < ${end}`;
@@ -111,7 +145,18 @@ describe("report statistics (calculated in code, checked against direct queries)
   it("quotes are real rows from the period: the strongest sentiment, one per theme first, verbatim, never out-of-period or from another workspace", async () => {
     const ids = await seedFixture(A.ws.id, NOW);
     await seedFixture(B.ws.id, NOW, "Globex: ");
-    await testPrisma.feedback.create({ data: { workspaceId: B.ws.id, content: "Globex most negative secret", channel: "NPS_SURVEY", sentiment: "NEGATIVE", sentimentScore: -1, classificationStatus: "CLASSIFIED", contentHash: "gx", submittedAt: ago(NOW, 1) } });
+    await testPrisma.feedback.create({
+      data: {
+        workspaceId: B.ws.id,
+        content: "Globex most negative secret",
+        channel: "NPS_SURVEY",
+        sentiment: "NEGATIVE",
+        sentimentScore: -1,
+        classificationStatus: "CLASSIFIED",
+        contentHash: "gx",
+        submittedAt: ago(NOW, 1),
+      },
+    });
     const r = await generateReport(ctxOf(A), input(), NOW);
     expect(r.content.quotes.complaints.map((q) => q.feedbackId)).toEqual([ids.negCharged, ids.negExport, ids.negBilling]);
     expect(r.content.quotes.praise.map((q) => q.feedbackId)).toEqual([ids.posOnboarding]);
@@ -126,7 +171,18 @@ describe("report statistics (calculated in code, checked against direct queries)
   it("cuts very long quotes at 400 characters and says so", async () => {
     const at = ago(NOW, 1);
     const long = "This is a very long and angry complaint. ".repeat(20);
-    await testPrisma.feedback.create({ data: { workspaceId: A.ws.id, content: long, channel: "NPS_SURVEY", sentiment: "NEGATIVE", sentimentScore: -0.9, classificationStatus: "CLASSIFIED", contentHash: "long", submittedAt: at } });
+    await testPrisma.feedback.create({
+      data: {
+        workspaceId: A.ws.id,
+        content: long,
+        channel: "NPS_SURVEY",
+        sentiment: "NEGATIVE",
+        sentimentScore: -0.9,
+        classificationStatus: "CLASSIFIED",
+        contentHash: "long",
+        submittedAt: at,
+      },
+    });
     const r = await generateReport(ctxOf(A), input(), NOW);
     expect(r.content.quotes.complaints[0]).toMatchObject({ truncated: true });
     expect(r.content.quotes.complaints[0].content).toHaveLength(400);
@@ -144,13 +200,19 @@ describe("report statistics (calculated in code, checked against direct queries)
 });
 
 describe("narrative: AI writes the prose, code guards the facts", () => {
-  beforeEach(async () => { await seedFixture(A.ws.id, NOW); });
+  beforeEach(async () => {
+    await seedFixture(A.ws.id, NOW);
+  });
 
   it("accepts a valid AI narrative from a live provider and records who wrote it", async () => {
     const { llm, calls } = scriptedLlm(() => validNarrative());
     setAIRuntimeForTests(liveRuntime(llm));
     const r = await generateReport(ctxOf(A), input(), NOW);
-    expect(r.content).toMatchObject({ narrativeSource: "ai", narrativeNote: null, provider: { name: "openai", live: true, model: "test-model" } });
+    expect(r.content).toMatchObject({
+      narrativeSource: "ai",
+      narrativeNote: null,
+      provider: { name: "openai", live: true, model: "test-model" },
+    });
     expect(r.content.narrative.executiveSummary).toContain("6 pieces of feedback");
     expect(calls[0].task).toBe("report");
     expect(calls[0].system).toMatch(/do NOT quote customers verbatim/);
@@ -158,8 +220,18 @@ describe("narrative: AI writes the prose, code guards the facts", () => {
 
   it.each([
     ["invents a statistic", validNarrative({ executiveSummary: "Feedback rose by 83% this period, with 60% negative." }), /83/],
-    ["fabricates a customer quotation", validNarrative({ complaints: 'One customer wrote "the checkout destroyed our whole quarterly revenue plan" and left.' }), /quotation/],
-    ["recommends action on a theme that does not exist", validNarrative({ recommendedActions: [{ title: "Fix the shipping problem", rationale: "Customers are upset about it.", theme: "Shipping delays" }] }), /Shipping delays/],
+    [
+      "fabricates a customer quotation",
+      validNarrative({ complaints: 'One customer wrote "the checkout destroyed our whole quarterly revenue plan" and left.' }),
+      /quotation/,
+    ],
+    [
+      "recommends action on a theme that does not exist",
+      validNarrative({
+        recommendedActions: [{ title: "Fix the shipping problem", rationale: "Customers are upset about it.", theme: "Shipping delays" }],
+      }),
+      /Shipping delays/,
+    ],
   ])("rejects a narrative that %s and falls back to the computed one", async (_n, bad, reason) => {
     setAIRuntimeForTests(liveRuntime(scriptedLlm(() => bad).llm));
     const r = await generateReport(ctxOf(A), input(), NOW);
@@ -173,7 +245,13 @@ describe("narrative: AI writes the prose, code guards the facts", () => {
     setAIRuntimeForTests(liveRuntime(scriptedLlm(() => ({ summary: "oops" })).llm));
     const a = await generateReport(ctxOf(A), input(), NOW);
     expect(a.content).toMatchObject({ narrativeSource: "computed", narrativeNote: expect.stringContaining("required format") });
-    setAIRuntimeForTests(liveRuntime(scriptedLlm(() => { throw new AIProviderError("The AI provider returned HTTP 401. Check the API key.", false, 401); }).llm));
+    setAIRuntimeForTests(
+      liveRuntime(
+        scriptedLlm(() => {
+          throw new AIProviderError("The AI provider returned HTTP 401. Check the API key.", false, 401);
+        }).llm,
+      ),
+    );
     const b = await generateReport(ctxOf(A), input(), NOW);
     expect(b.content.narrativeNote).toContain("unavailable");
     expect(await testPrisma.report.count({ where: { workspaceId: A.ws.id } })).toBe(2);
@@ -192,14 +270,20 @@ describe("narrative: AI writes the prose, code guards the facts", () => {
     vi.stubEnv("OPENAI_API_KEY", "");
     resetAIRuntimeCache();
     const r = await generateReport(ctxOf(A), input(), NOW);
-    expect(r.content).toMatchObject({ narrativeSource: "computed", provider: { name: "none", live: false }, narrativeNote: expect.stringContaining("not configured") });
+    expect(r.content).toMatchObject({
+      narrativeSource: "computed",
+      provider: { name: "none", live: false },
+      narrativeNote: expect.stringContaining("not configured"),
+    });
     expect(r.content.stats.total).toBe(6);
     expect(r.content.quotes.complaints.length).toBeGreaterThan(0);
   });
 });
 
 describe("saving, history and the API", () => {
-  beforeEach(async () => { await seedFixture(A.ws.id, new Date()); });
+  beforeEach(async () => {
+    await seedFixture(A.ws.id, new Date());
+  });
 
   it("saves reports, reads them back identically, and lists newest first with headline figures", async () => {
     asUser(A.analyst.id);
@@ -219,7 +303,13 @@ describe("saving, history and the API", () => {
 
   it("validates input and refuses periods with no feedback", async () => {
     asUser(A.analyst.id);
-    for (const bad of [{ range: "1y" }, { from: "2026-03-01" }, { from: "2026-03-09", to: "2026-03-01" }, { title: "x" }, { title: "y".repeat(121) }]) {
+    for (const bad of [
+      { range: "1y" },
+      { from: "2026-03-01" },
+      { from: "2026-03-09", to: "2026-03-01" },
+      { title: "x" },
+      { title: "y".repeat(121) },
+    ]) {
       expect((await reportsRoute.POST(jsonReq("POST", bad))).status, JSON.stringify(bad)).toBe(400);
     }
     const empty = await json(await reportsRoute.POST(jsonReq("POST", { from: "2020-01-01", to: "2020-01-31" })));
@@ -258,7 +348,9 @@ describe("saving, history and the API", () => {
   });
 
   it("returns a clear 500 (not a crash) if stored report data is damaged", async () => {
-    const bad = await testPrisma.report.create({ data: { workspaceId: A.ws.id, title: "Broken", periodStart: new Date(), periodEnd: new Date(), content: { version: 99 } } });
+    const bad = await testPrisma.report.create({
+      data: { workspaceId: A.ws.id, title: "Broken", periodStart: new Date(), periodEnd: new Date(), content: { version: 99 } },
+    });
     asUser(A.viewer.id);
     const res = await json(await reportIdRoute.GET(jsonReq("GET"), params(bad.id)));
     expect(res.status).toBe(500);
@@ -282,7 +374,14 @@ describe("PDF export endpoint", () => {
     expect(Buffer.from(bytes).subarray(0, 5).toString()).toBe("%PDF-");
     expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThanOrEqual(1);
     const text = extractPdfText(bytes);
-    for (const needle of ["Q1 Voice of Customer", "Charged twice and support never replied", "Love the onboarding flow", "Billing issues", "Investigate Billing issues"]) expect(text).toContain(needle);
+    for (const needle of [
+      "Q1 Voice of Customer",
+      "Charged twice and support never replied",
+      "Love the onboarding flow",
+      "Billing issues",
+      "Investigate Billing issues",
+    ])
+      expect(text).toContain(needle);
     expect(text).toContain(`${made.content.stats.total}`);
     expect(text).not.toContain("Ancient most negative");
   });

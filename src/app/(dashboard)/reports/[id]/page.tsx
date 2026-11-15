@@ -21,13 +21,19 @@ export default async function ReportPage({ params }: { params: { id: string } })
   });
   return (
     <>
-      <Link href="/reports" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-ink-soft hover:text-ink print:hidden"><ArrowLeft size={15} aria-hidden="true" />All reports</Link>
+      <Link href="/reports" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-ink-soft hover:text-ink print:hidden">
+        <ArrowLeft size={15} aria-hidden="true" />
+        All reports
+      </Link>
       <PageHeader
         title={report.title}
         description={`Generated ${report.createdAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}${report.createdBy ? ` by ${report.createdBy}` : ""}.`}
         action={
           <div className="flex gap-2 print:hidden">
-            <a href={`/api/reports/${report.id}/export`} download className={buttonClass("primary")}><Download size={16} aria-hidden="true" />Download PDF</a>
+            <a href={`/api/reports/${report.id}/export`} download className={buttonClass("primary")}>
+              <Download size={16} aria-hidden="true" />
+              Download PDF
+            </a>
             <PrintButton />
           </div>
         }

@@ -15,6 +15,11 @@ export const GET = withAuth("reports:read", async (ctx, _req, params) => {
   const name = `loop-${slugify(report.title)}-${report.createdAt.toISOString().slice(0, 10)}.pdf`;
   return new NextResponse(Buffer.from(bytes), {
     status: 200,
-    headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="${name}"`, "cache-control": "private, no-store", "x-content-type-options": "nosniff" },
+    headers: {
+      "content-type": "application/pdf",
+      "content-disposition": `attachment; filename="${name}"`,
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
+    },
   });
 });

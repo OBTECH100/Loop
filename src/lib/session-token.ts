@@ -25,4 +25,5 @@ export async function readSessionUserId(req: { headers: Headers | Record<string,
 }
 
 /** True when the request arrived over HTTPS (directly or through a proxy such as Vercel's edge). */
-export const isSecureRequest = (forwardedProto: string | null, protocol: string) => (forwardedProto ?? protocol.replace(":", "")) === "https";
+export const isSecureRequest = (forwardedProto: string | null, protocol: string) =>
+  (forwardedProto ?? protocol.replace(":", "")) === "https";

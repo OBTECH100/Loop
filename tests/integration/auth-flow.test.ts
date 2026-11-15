@@ -67,7 +67,6 @@ describe("Auth.js credentials flow (real handlers, real DB)", () => {
   });
 });
 
-
 describe("read-only session handling (logout must stick)", () => {
   let user: { id: string; email: string };
   let cookie: string;
@@ -76,7 +75,8 @@ describe("read-only session handling (logout must stick)", () => {
     user = (await makeWorkspace("Initech")).analyst;
     cookie = (await login(user.email, "Password123")).cookies;
   });
-  const req = (path: string, cookieHeader = cookie, extra: Record<string, string> = {}) => new NextRequest(`${BASE}${path}`, { headers: { cookie: cookieHeader, ...extra } });
+  const req = (path: string, cookieHeader = cookie, extra: Record<string, string> = {}) =>
+    new NextRequest(`${BASE}${path}`, { headers: { cookie: cookieHeader, ...extra } });
   const sessionOnly = (c: string) => c.split("; ").find((x) => x.startsWith("authjs.session-token="))!;
 
   it("reads the user from a real session cookie, and rejects missing, tampered and garbage cookies", async () => {
@@ -95,7 +95,13 @@ describe("read-only session handling (logout must stick)", () => {
   });
 
   it("the middleware NEVER sets a cookie, however many requests (page, prefetch, RSC) it sees: this is what broke logout", async () => {
-    for (const [path, extra] of [["/dashboard", {}], ["/inbox?theme=abc&_rsc=1x", { rsc: "1", "next-router-prefetch": "1" }], ["/reports", {}], ["/themes", { purpose: "prefetch" }], ["/", {}]] as const) {
+    for (const [path, extra] of [
+      ["/dashboard", {}],
+      ["/inbox?theme=abc&_rsc=1x", { rsc: "1", "next-router-prefetch": "1" }],
+      ["/reports", {}],
+      ["/themes", { purpose: "prefetch" }],
+      ["/", {}],
+    ] as const) {
       const res = await middleware(req(path, cookie, extra));
       expect(res.headers.get("set-cookie"), `${path} must not set a cookie`).toBeNull();
       expect(res.headers.get("x-middleware-next"), `${path} should pass through`).toBe("1");
@@ -121,7 +127,13 @@ describe("read-only session handling (logout must stick)", () => {
   it("sign-out's deletion header is the only thing that touches the cookie, and the old session is no longer sent by the browser after it", async () => {
     const csrfRes = await handlers.GET(new NextRequest(`${BASE}/api/auth/csrf`));
     const { csrfToken } = await csrfRes.json();
-    const out = await handlers.POST(new NextRequest(`${BASE}/api/auth/signout`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", cookie: `${cookie}; ${cookieHeader(csrfRes)}` }, body: new URLSearchParams({ csrfToken, json: "true" }) }));
+    const out = await handlers.POST(
+      new NextRequest(`${BASE}/api/auth/signout`, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded", cookie: `${cookie}; ${cookieHeader(csrfRes)}` },
+        body: new URLSearchParams({ csrfToken, json: "true" }),
+      }),
+    );
     expect(out.headers.getSetCookie().some((c) => /^authjs\.session-token=;.*Max-Age=0/.test(c))).toBe(true);
   });
 });

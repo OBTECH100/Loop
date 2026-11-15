@@ -20,13 +20,21 @@ const prismaFiles = walk(join(ROOT, "prisma")).filter((f) => /\.(ts|sql|prisma)$
 
 describe("secret hygiene", () => {
   it("no API keys, tokens or private keys are written into source, scripts, prisma or config files", () => {
-    const files = [...src, ...prismaFiles, ...walk(join(ROOT, "scripts")), ...["next.config.mjs", "vercel.json", ".env.example", "docker-compose.yml", "README.md"].map((f) => join(ROOT, f))];
+    const files = [
+      ...src,
+      ...prismaFiles,
+      ...walk(join(ROOT, "scripts")),
+      ...["next.config.mjs", "vercel.json", ".env.example", "docker-compose.yml", "README.md"].map((f) => join(ROOT, f)),
+    ];
     const patterns: [RegExp, string][] = [
       [/\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{24,}/, "OpenAI/Anthropic style key"],
       [/\bAKIA[0-9A-Z]{16}\b/, "AWS access key"],
       [/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/, "private key"],
       [/\bgh[pousr]_[A-Za-z0-9]{30,}/, "GitHub token"],
-      [/postgres(?:ql)?:\/\/[^:\s"']+:(?!USER|PASSWORD|loop_dev_pw)[^@\s"']{6,}@(?!localhost|HOST)/, "database URL with a real-looking password"],
+      [
+        /postgres(?:ql)?:\/\/[^:\s"']+:(?!USER|PASSWORD|loop_dev_pw)[^@\s"']{6,}@(?!localhost|HOST)/,
+        "database URL with a real-looking password",
+      ],
     ];
     const hits = files.flatMap((f) => patterns.filter(([re]) => re.test(read(f))).map(([, name]) => `${rel(f)}: ${name}`));
     expect(hits).toEqual([]);
@@ -34,7 +42,8 @@ describe("secret hygiene", () => {
 
   it(".env.example contains no filled-in secrets and .env files are git-ignored", () => {
     const env = read(join(ROOT, ".env.example"));
-    for (const key of ["AUTH_SECRET", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "CRON_SECRET"]) expect(env, key).toMatch(new RegExp(`^${key}=""\\s*$`, "m"));
+    for (const key of ["AUTH_SECRET", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "CRON_SECRET"])
+      expect(env, key).toMatch(new RegExp(`^${key}=""\\s*$`, "m"));
     expect(env).toMatch(/^AI_PROVIDER="mock"/m); // the safe default
     const ignore = read(join(ROOT, ".gitignore"));
     expect(ignore).toMatch(/^\.env$/m);
@@ -48,7 +57,20 @@ describe("secret hygiene", () => {
   it("server-only secrets and modules never reach client components", () => {
     const client = src.filter((f) => /^\s*["']use client["']/.test(read(f)));
     expect(client.length).toBeGreaterThan(10); // the check is meaningful
-    const forbidden = [/from\s+["']@\/lib\/prisma["']/, /from\s+["']@\/lib\/auth["']/, /from\s+["']@\/services\//, /from\s+["']@\/lib\/vector["']/, /from\s+["']@\/lib\/server-utils["']/, /from\s+["']@\/lib\/ai(?:\/|["'])/, /from\s+["']@\/lib\/session["']/, /from\s+["']@\/lib\/api["']/, /from\s+["']node:/, /from\s+["']bcryptjs["']/, /from\s+["']pdf-lib["']/, /process\.env/];
+    const forbidden = [
+      /from\s+["']@\/lib\/prisma["']/,
+      /from\s+["']@\/lib\/auth["']/,
+      /from\s+["']@\/services\//,
+      /from\s+["']@\/lib\/vector["']/,
+      /from\s+["']@\/lib\/server-utils["']/,
+      /from\s+["']@\/lib\/ai(?:\/|["'])/,
+      /from\s+["']@\/lib\/session["']/,
+      /from\s+["']@\/lib\/api["']/,
+      /from\s+["']node:/,
+      /from\s+["']bcryptjs["']/,
+      /from\s+["']pdf-lib["']/,
+      /process\.env/,
+    ];
     const hits = client.flatMap((f) => forbidden.filter((re) => re.test(read(f))).map((re) => `${rel(f)} matches ${re}`));
     expect(hits).toEqual([]);
   });
@@ -78,7 +100,10 @@ describe("code quality rules from the brief", () => {
 
   it("every database read or write of tenant data names workspaceId (static tenant-scoping check)", () => {
     const tenantModels = "feedback|theme|feedbackTheme|embedding|report|user";
-    const call = new RegExp(`prisma\\.(?:${tenantModels})\\.(findMany|findFirst|findUnique|findUniqueOrThrow|findFirstOrThrow|updateMany|update|deleteMany|delete|count|groupBy|aggregate)\\(`, "g");
+    const call = new RegExp(
+      `prisma\\.(?:${tenantModels})\\.(findMany|findFirst|findUnique|findUniqueOrThrow|findFirstOrThrow|updateMany|update|deleteMany|delete|count|groupBy|aggregate)\\(`,
+      "g",
+    );
     // identity lookups for sign-in and session resolution are intentionally by id/email, not by workspace
     const allowed = new Set(["src/lib/auth.ts", "src/lib/session.ts"]);
     const problems: string[] = [];
@@ -89,7 +114,14 @@ describe("code quality rules from the brief", () => {
         // enclosing function. This cannot prove correctness (the behavioural isolation tests do that); it catches
         // new code that never mentions workspaceId at all.
         const before = text.slice(0, m.index!);
-        const fnStart = Math.max(before.lastIndexOf("\nexport async function"), before.lastIndexOf("\nasync function"), before.lastIndexOf("\nfunction"), before.lastIndexOf("\nexport function"), before.lastIndexOf("\nexport const"), before.lastIndexOf("\nconst "));
+        const fnStart = Math.max(
+          before.lastIndexOf("\nexport async function"),
+          before.lastIndexOf("\nasync function"),
+          before.lastIndexOf("\nfunction"),
+          before.lastIndexOf("\nexport function"),
+          before.lastIndexOf("\nexport const"),
+          before.lastIndexOf("\nconst "),
+        );
         const window = text.slice(Math.max(0, fnStart), m.index! + 700);
         if (!/workspaceId/.test(window)) problems.push(`${rel(f)}: ${m[0]}`);
       }
@@ -101,7 +133,8 @@ describe("code quality rules from the brief", () => {
     const problems: string[] = [];
     for (const f of src) {
       const text = read(f);
-      for (const m of text.matchAll(/\$(?:queryRaw|executeRaw)`([\s\S]*?)`/g)) if (!/workspaceId/.test(m[1])) problems.push(`${rel(f)}: ${m[1].trim().slice(0, 60)}`);
+      for (const m of text.matchAll(/\$(?:queryRaw|executeRaw)`([\s\S]*?)`/g))
+        if (!/workspaceId/.test(m[1])) problems.push(`${rel(f)}: ${m[1].trim().slice(0, 60)}`);
     }
     expect(problems).toEqual([]);
   });

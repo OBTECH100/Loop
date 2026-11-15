@@ -6,7 +6,10 @@ import { generateReport, listReports } from "@/services/report.service";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const listQuery = z.object({ page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(50).default(20) });
+const listQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(20),
+});
 
 export const GET = withAuth("reports:read", async (ctx, req) => {
   const { page, pageSize } = parseQuery(req, listQuery);
@@ -14,4 +17,6 @@ export const GET = withAuth("reports:read", async (ctx, req) => {
 });
 
 /** Body: { range?: "7d"|"30d"|"90d", from?, to?, title? }. Statistics are calculated in code; the AI writes the narrative. */
-export const POST = withAuth("reports:create", async (ctx, req) => created(await generateReport(ctx, await parseJson(req, reportInputSchema))));
+export const POST = withAuth("reports:create", async (ctx, req) =>
+  created(await generateReport(ctx, await parseJson(req, reportInputSchema))),
+);

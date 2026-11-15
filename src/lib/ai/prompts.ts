@@ -47,7 +47,12 @@ export function describeThemeRequest(input: { name: string; samples: string[] })
   return { task: "describe_theme", system, user: JSON.stringify(input), input };
 }
 
-export function reportRequest(input: { facts: unknown; quotes: { n: number; sentiment: string | null; text: string }[]; stats: unknown; period: unknown }): JsonLlmRequest {
+export function reportRequest(input: {
+  facts: unknown;
+  quotes: { n: number; sentiment: string | null; text: string }[];
+  stats: unknown;
+  period: unknown;
+}): JsonLlmRequest {
   const system = [
     "You write the narrative of a Voice-of-Customer report for a product team.",
     "You are given CALCULATED FACTS and example customer comments. The facts are the only source of numbers.",

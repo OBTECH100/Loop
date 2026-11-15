@@ -1,14 +1,25 @@
 import type { Narrative, ReportStats } from "@/lib/reports/schema";
 
-const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const fmtDay = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 export { fmtDay };
 
 /**
  * The single definition of "the facts" for a report. The model is shown exactly this, and verification allows only
  * numbers found in it. `firstDay`/`lastDay` are the human-readable inclusive dates (the stored `end` is exclusive).
  */
-export function buildFacts(period: { start: string; end: string; days: number }, previousPeriod: { start: string; end: string }, stats: ReportStats) {
-  return { period, previousPeriod, firstDay: period.start.slice(0, 10), lastDay: new Date(new Date(period.end).getTime() - 1).toISOString().slice(0, 10), stats };
+export function buildFacts(
+  period: { start: string; end: string; days: number },
+  previousPeriod: { start: string; end: string },
+  stats: ReportStats,
+) {
+  return {
+    period,
+    previousPeriod,
+    firstDay: period.start.slice(0, 10),
+    lastDay: new Date(new Date(period.end).getTime() - 1).toISOString().slice(0, 10),
+    stats,
+  };
 }
 
 const mentions = (n: number) => `${n} ${n === 1 ? "mention" : "mentions"}`;
@@ -23,7 +34,9 @@ export function buildComputedNarrative(stats: ReportStats, period: { start: stri
   const s = stats.sentiment;
   const top = stats.topThemes[0];
   const change =
-    stats.totalChangePct === null ? "" : `, ${stats.totalChangePct >= 0 ? "up" : "down"} ${Math.abs(stats.totalChangePct)}% on the previous ${period.days} days`;
+    stats.totalChangePct === null
+      ? ""
+      : `, ${stats.totalChangePct >= 0 ? "up" : "down"} ${Math.abs(stats.totalChangePct)}% on the previous ${period.days} days`;
   const sentimentLine =
     stats.sentiment.classified === 0
       ? "None of it has been classified yet, so there is no sentiment breakdown."
@@ -60,9 +73,13 @@ export function buildComputedNarrative(stats: ReportStats, period: { start: stri
     theme: t.name,
   }));
   if (stats.sentiment.classified < stats.total) {
-    actions.push({ title: "Classify the remaining feedback", rationale: `${stats.sentiment.unclassified} of ${stats.total} items are not classified yet, so sentiment figures cover only part of the feedback.` });
+    actions.push({
+      title: "Classify the remaining feedback",
+      rationale: `${stats.sentiment.unclassified} of ${stats.total} items are not classified yet, so sentiment figures cover only part of the feedback.`,
+    });
   }
-  if (actions.length === 0) actions.push({ title: "Keep monitoring feedback", rationale: "No theme stood out as a concern in this period." });
+  if (actions.length === 0)
+    actions.push({ title: "Keep monitoring feedback", rationale: "No theme stood out as a concern in this period." });
 
   return { executiveSummary, sentimentChanges, complaints, positives, emergingTrends, recommendedActions: actions.slice(0, 6) };
 }

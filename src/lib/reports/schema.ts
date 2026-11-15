@@ -33,7 +33,13 @@ export const statsSchema = z.object({
   total: z.number().int(),
   previousTotal: z.number().int(),
   totalChangePct: z.number().nullable(),
-  sentiment: z.object({ positive: z.number().int(), neutral: z.number().int(), negative: z.number().int(), unclassified: z.number().int(), classified: z.number().int() }),
+  sentiment: z.object({
+    positive: z.number().int(),
+    neutral: z.number().int(),
+    negative: z.number().int(),
+    unclassified: z.number().int(),
+    classified: z.number().int(),
+  }),
   positivePct: z.number().nullable(),
   negativePct: z.number().nullable(),
   negativeChangePoints: z.number().nullable(),
@@ -52,7 +58,13 @@ export const narrativeSchema = z.object({
   positives: z.string().trim().min(10).max(1000),
   emergingTrends: z.string().trim().min(10).max(1000),
   recommendedActions: z
-    .array(z.object({ title: z.string().trim().min(5).max(140), rationale: z.string().trim().min(10).max(500), theme: z.string().trim().max(60).optional() }))
+    .array(
+      z.object({
+        title: z.string().trim().min(5).max(140),
+        rationale: z.string().trim().min(10).max(500),
+        theme: z.string().trim().max(60).optional(),
+      }),
+    )
     .min(1)
     .max(6),
 });

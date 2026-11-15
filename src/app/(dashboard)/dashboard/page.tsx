@@ -51,12 +51,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
         description={`${fmtDay(period.start)} – ${fmtDay(lastDay(period.end))}, compared with ${fmtDay(period.prevStart)} – ${fmtDay(lastDay(period.prevEnd))}.`}
       />
 
-      <form
-        method="get"
-        role="search"
-        aria-label="Dashboard filters"
-        className="mb-5 flex flex-wrap items-end gap-3"
-      >
+      <form method="get" role="search" aria-label="Dashboard filters" className="mb-5 flex flex-wrap items-end gap-3">
         <label className="min-w-[8.5rem] flex-1 text-xs font-medium text-ink-soft sm:max-w-[11rem]">
           Period
           <select name="range" defaultValue={query.range} className={`${inputClass} mt-1`}>
@@ -152,8 +147,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-medium text-ink">Top themes</h2>
               <p className="flex items-center gap-3 text-xs text-ink-soft">
-                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: "#C94040" }} aria-hidden="true" />Negative mentions</span>
-                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: "#2456E5" }} aria-hidden="true" />Other mentions</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm" style={{ background: "#C94040" }} aria-hidden="true" />
+                  Negative mentions
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm" style={{ background: "#2456E5" }} aria-hidden="true" />
+                  Other mentions
+                </span>
               </p>
             </div>
             {themes.themes.length === 0 ? (
@@ -218,7 +219,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
                       {f.customerLabel ? ` · ${f.customerLabel}` : ""}
                     </p>
                   </div>
-                  <span className="shrink-0"><SentimentBadge sentiment={f.sentiment} /></span>
+                  <span className="shrink-0">
+                    <SentimentBadge sentiment={f.sentiment} />
+                  </span>
                 </li>
               ))}
             </ul>

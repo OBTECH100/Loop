@@ -10,7 +10,12 @@ const variants = {
 };
 
 export function buttonClass(variant: keyof typeof variants = "primary", size: "sm" | "md" = "md", className?: string) {
-  return cn("inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors", size === "sm" ? "h-8 px-3 text-sm" : "h-10 px-4 text-sm", variants[variant], className);
+  return cn(
+    "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors",
+    size === "sm" ? "h-8 px-3 text-sm" : "h-10 px-4 text-sm",
+    variants[variant],
+    className,
+  );
 }
 
 export function Button({ variant = "primary", size = "md", className, type = "button", ...props }: Props) {

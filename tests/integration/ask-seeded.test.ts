@@ -47,7 +47,10 @@ describe("Ask LOOP on the full demo dataset (offline mock provider)", () => {
   ])("answers a relevant question from matching feedback: %s", async (q, topic) => {
     const r = await askLoop(ctx, q);
     expect(r.grounded, q).toBe(true);
-    expect(r.sources.some((s) => topic.test(s.content)), `no on-topic source for: ${q}`).toBe(true);
+    expect(
+      r.sources.some((s) => topic.test(s.content)),
+      `no on-topic source for: ${q}`,
+    ).toBe(true);
     expect(r.sources.filter((s) => s.cited).length).toBeGreaterThan(0);
   });
 

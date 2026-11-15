@@ -1,38 +1,291 @@
 # LOOP — AI Customer-Feedback Intelligence Platform
 
-> Close the loop on customer feedback.
+> **Close the loop on customer feedback.**
 
-LOOP is a multi-tenant SaaS that collects customer feedback from many channels and (in later phases) uses AI to classify it, cluster it into themes, answer questions grounded in real feedback, and generate Voice-of-Customer reports.
+LOOP is a multi-tenant SaaS web application. Companies collect customer feedback from support tickets, app-store reviews, NPS surveys, sales-call notes and community posts. LOOP classifies it, groups it into themes, spots trends, answers questions using *only* the real feedback, and writes Voice-of-Customer reports with a PDF export.
 
-## Project status
+![Dashboard](docs/screenshots/dashboard.png)
 
-| Phase | Scope | Status |
+## Contents
+
+[Status and what is verified](#status-and-what-is-verified) · [Features](#features) · [Screenshots](#screenshots) · [Tech stack](#technology-stack) · [Architecture](#architecture) · [Quick start](#quick-start) · [Troubleshooting](#troubleshooting) · [Environment](#environment-variables) · [Database](#database) · [Commands](#commands) · [Testing](#testing) · [API](#api-reference) · [Roles](#authentication-and-roles) · [AI](#ai-implementation) · [Security](#security) · [Demo credentials](#demo-credentials) · [Deployment](#deployment) · [Limitations](#known-limitations)
+
+## Status and what is verified
+
+All four phases are built. This table is deliberately specific about evidence, because "works" can mean very different things.
+
+| Area | Evidence | Not verified |
 |---|---|---|
-| 1 | Foundation, database, auth, workspaces, RBAC, tenant isolation, basic feedback CRUD | **Built and tested locally** |
-| 2 | CSV import, simulated channels, full-text search, filters, bulk actions, analytics dashboard | **Built and tested locally** |
-| 3 | AI classification, theme clustering, embeddings, Ask LOOP (RAG) | **Built and tested locally against an offline mock; live OpenAI/Anthropic code is NOT verified against the real APIs** |
-| 4 | Reports + PDF export, 120+ record seed, deployment, demo video | Not started |
+| Type safety, lint, production build | `tsc --noEmit`, `next lint` and `next build` all pass | |
+| Logic, security, data isolation | **242 automated tests** (74 unit, 109 integration, 32 security, 23 page-render, 4 performance) run against real PostgreSQL 16 + pgvector | Run through Prisma's WASM engine in the authoring sandbox. Please run `npm test` once on a normal machine |
+| The running product | **27 browser scenarios** (login, charts, search, import, classification, Ask LOOP, reports, PDF download, print view, roles, tenant isolation, logout, mobile and tablet layouts) passed in real Chromium, 3 runs in a row. See `e2e/` | One intermittent failure was seen earlier in the same step and fixed (a click before the page had loaded). Only Chromium, only Linux |
+| Visual quality | Screenshots and the PDF were reviewed by eye and several defects fixed | Safari, Firefox, real phones |
+| Security | Tests assert 401/403/404 behaviour, cross-workspace isolation (in the API, the database and raw SQL), secret hygiene and security headers. Each guard was also **broken on purpose to prove its test fails** | No external penetration test |
+| AI features | Run end to end on an **offline mock provider**. OpenAI and Anthropic code is tested against a faked HTTP layer | **Live OpenAI/Anthropic calls have never been made.** Prompts, default models and similarity thresholds are untuned |
+| Database migration | Applied to PostgreSQL 16 + pgvector 0.6 and exercised by every test | Hand-written (Prisma's schema engine was unavailable). Run the drift check in [Database](#database) once |
+| Deployment (Vercel, Neon) | Documented in [DEPLOYMENT.md](DEPLOYMENT.md) | **Never deployed.** The demo video has not been recorded |
 
-Nothing in this repo has been deployed to Vercel, and no live AI provider has been called yet. Out of the box LOOP runs on an **offline mock AI** (keyword rules, not a real model) and says so in the UI.
+Bugs that real-browser testing found and that are now fixed (each has a regression test): logout did not stick because Auth.js re-issued the session cookie on link prefetches; a hash collision made the offline mock answer an unrelated question; a dashboard control overflowed at tablet width; concurrent classification crashed on a duplicate-theme race.
 
-## Stack
+## Features
 
-Next.js 14 (App Router) · TypeScript · Tailwind CSS · PostgreSQL + pgvector · Prisma 5 · Auth.js v5 (beta, pinned) · Zod · bcryptjs · Recharts / Papaparse / date-fns (installed for later phases) · Vitest.
+- **Feedback ingestion**: manual form, CSV import (validation, row-numbered error report, duplicate detection) and *clearly labelled simulated* channels. There are **no live integrations** with Zendesk, app stores or CRMs.
+- **Inbox**: server-side pagination, full-text search (stemming, `"phrases"`, `-exclude`), filters by channel, sentiment, status, theme and date, bulk actions, detail view, status flow NEW → REVIEWED → ACTIONED.
+- **AI classification**: sentiment, score, feature area, themes and an explanation as validated JSON, with retries, a manual-review state and manual reclassification.
+- **Themes and trends**: similar feedback is grouped into named themes; per-theme counts, sentiment split, volume over time, spike detection against the previous period.
+- **Analytics dashboard**: totals, positive/negative share, 7-day count, volume, sentiment, top themes, channels and trending issues, all computed from PostgreSQL, with period and channel filters and previous-period comparison.
+- **Ask LOOP**: retrieval-augmented answers that cite real feedback records and refuse when the evidence is thin.
+- **Voice-of-Customer reports**: figures and quotations are calculated or copied by code; the AI writes only the prose, which is verified against the figures. Saved history, on-screen view, print view and **PDF export**.
+- **Workspaces, roles, security**: strict per-workspace isolation; ADMIN, ANALYST and VIEWER roles enforced on the server.
+- **Responsive UI** for desktop, tablet and mobile, with loading, empty, error and success states.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Inbox search](docs/screenshots/inbox-search.png) **Inbox**: full-text search and filters | ![CSV import](docs/screenshots/csv-import.png) **CSV import**: per-row problems, nothing silently dropped |
+| ![Themes](docs/screenshots/themes.png) **Themes** with spike detection | ![Theme detail](docs/screenshots/theme-detail.png) **Theme detail**: volume over time |
+| ![Ask LOOP](docs/screenshots/ask-loop.png) **Ask LOOP**: cited, checkable answers | ![Report](docs/screenshots/report.png) **Voice-of-Customer report** |
+| ![PDF page 1](docs/screenshots/report-pdf-1.png) **PDF export**, page 1 | ![PDF page 2](docs/screenshots/report-pdf-2.png) **PDF export**, page 2 |
+| ![Mobile](docs/screenshots/mobile-inbox.png) **Mobile** | ![Tablet](docs/screenshots/tablet-dashboard.png) **Tablet** |
+
+More: [landing](docs/screenshots/landing.png), [reports list](docs/screenshots/reports-list.png), [settings](docs/screenshots/settings.png), [mobile menu](docs/screenshots/mobile-menu.png). The seed data is demo content, and the AI notice on screen says when the offline mock is active.
+
+## Technology stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS, Recharts, lucide-react |
+| Backend | Next.js Route Handlers (REST), Zod validation, services layer |
+| Database | PostgreSQL (Neon or Supabase) + **pgvector**, Prisma 5 |
+| Auth | Auth.js v5 (beta, pinned), JWT sessions, bcrypt (cost 12) |
+| AI | Provider interface with OpenAI, Anthropic and an offline mock; embeddings; retrieval-augmented generation |
+| Files | Papaparse (CSV in), pdf-lib (PDF out), date-fns |
+| Quality | Vitest, ESLint, Prettier, Playwright (browser smoke test) |
+
+## Architecture
+
+```
+Browser ── Next.js App Router (React Server + Client Components, Recharts)
+   │
+   ├─ middleware.ts          redirects signed-out users. READ-ONLY: never sets a cookie
+   ├─ app/api/**/route.ts    withAuth(permission) → Zod → service → JSON envelope
+   ├─ services/              business logic. Every function takes the caller's AuthContext
+   ├─ lib/permissions.ts     the one role → permission matrix
+   ├─ lib/ai/                provider interface · prompts · Zod output schemas · mock / OpenAI / Anthropic
+   ├─ lib/reports/           narrative verification · PDF renderer
+   ├─ lib/vector.ts          the ONLY file that touches the pgvector column (raw SQL, always workspace-scoped)
+   └─ Prisma ── PostgreSQL + pgvector
+```
+
+Standard response envelope: `{ "data": … }` or `{ "error": { "code", "message", "details?" } }`.
+
+```
+src/
+  app/(marketing)  app/(auth)  app/(dashboard)/{dashboard,inbox,themes,ask-loop,reports,settings}
+  app/api/{auth,workspaces,feedback,analytics,ai,reports,cron}
+  components/{ui,layout,analytics,inbox,ai,reports,settings,auth}
+  lib/{ai,reports,validations,...}    services/    middleware.ts
+prisma/   schema.prisma · migrations/ · seed.ts · seed-demo.ts · seed-data.ts
+tests/    unit · integration · security · ui · perf · helpers
+e2e/      smoke.mjs          docs/  screenshots · demo
+```
 
 ## Quick start
 
-Requires Node 20+ and Docker (or any PostgreSQL 15+ with the `vector` extension).
+Needs Node 20+ and a PostgreSQL 15+ database **with the `vector` extension**. Docker is optional. Neon works without it.
 
 ```bash
 npm install
-cp .env.example .env            # then set AUTH_SECRET:  openssl rand -base64 32
-docker compose up -d            # PostgreSQL + pgvector on :5432
-npm run db:deploy               # applies prisma/migrations (creates tables, pgvector, indexes)
-npm run db:seed                 # demo workspace + 3 users + sample feedback
-npm run dev                     # http://localhost:3000
+cp .env.example .env              # Windows PowerShell: copy .env.example .env
 ```
 
-### Demo credentials (seeded, demo-only)
+Edit `.env`: set `DATABASE_URL` and `AUTH_SECRET` (generate with `openssl rand -base64 32`; on PowerShell: `[Convert]::ToBase64String((1..32 | % { Get-Random -Max 256 }))`). Leave `AI_PROVIDER="mock"` to run with no AI keys.
+
+**Database, choose one:**
+- **Docker:** `docker compose up -d`, then use the `DATABASE_URL` from `.env.example`'s comment (`postgresql://loop:loop_dev_pw@localhost:5432/loop_dev`).
+- **Neon (no Docker, free):** create a project, copy the **direct (non-pooled)** connection string into `DATABASE_URL`. If `db:deploy` complains about the extension, run `CREATE EXTENSION vector;` once in Neon's SQL editor.
+
+```bash
+npm run db:deploy                 # apply migrations (tables, pgvector, search and vector indexes)
+npm run db:seed                   # demo workspace: 3 users, 144 feedback items, 15 themes, embeddings
+npm run dev                       # http://localhost:3000
+```
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `docker compose up` says it cannot reach the Docker API | Docker Desktop is not running. Start it and wait for "Engine running" |
+| Docker Hub pull times out (`context deadline exceeded`) | Your network blocks Docker Hub (VPN, office or campus network). Retry on another network, or skip Docker and use Neon |
+| `npm install` fails in `prisma generate` / cannot download engines | Prisma downloads its engine from `binaries.prisma.sh` during install. Allow that host, set `HTTPS_PROXY`, or try another network |
+| `extension "vector" is not available` | The database lacks pgvector. Use the Docker image in `docker-compose.yml`, Neon or Supabase, or run `CREATE EXTENSION vector;` |
+| `P1001 Can't reach database` | Check `DATABASE_URL`, that the database is running, and `?sslmode=require` for hosted databases |
+| Port 3000 or 5432 already in use | Stop the other process, or change the port (`npm run dev -- -p 3001`; remember `AUTH_URL`) |
+| Login bounces back or errors | `AUTH_SECRET` is empty, or `.env` was not saved. Restart `npm run dev` after editing it |
+| "Ask LOOP" says feedback is not indexed | The embeddings come from a different model than the active provider. Settings → **Generate missing embeddings** |
+| Tests refuse to run | They only run against a database whose name contains `_test` (they wipe it). See [Testing](#testing) |
+| PowerShell: `cp` or `VAR=value command` does not work | Use `copy` and `$env:VAR="value"; command` |
+
+## Environment variables
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | yes | PostgreSQL connection string (direct, non-pooled recommended) |
+| `AUTH_SECRET` | yes | Signs session cookies. 32+ random bytes |
+| `AUTH_URL` | prod | Public URL, e.g. `https://loop.example.com` (not needed on Vercel) |
+| `AI_PROVIDER` | no | `mock` (default), `openai` or `anthropic`. A live provider is used only if named **and** its key is set |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | if `openai` | Default model `gpt-4o-mini` |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | if `anthropic` | Default `claude-haiku-5-5` |
+| `EMBEDDING_MODEL` | no | Default `text-embedding-3-small`. **Must output 1536 dimensions** |
+| `EMBEDDING_PROVIDER` | if `anthropic` | `openai` or `mock`. Anthropic has no embeddings API |
+| `THEME_SIM_THRESHOLD` | no | 0.1–0.99. How similar new feedback must be to join a theme |
+| `CRON_SECRET` | for the worker | 16+ chars. Without it `/api/cron/classify` answers 503 |
+
+`.env` is git-ignored; `.env.example` contains no secrets.
+
+## Database
+
+Models: `Workspace`, `User`, `Feedback`, `Theme`, `FeedbackTheme`, `Embedding`, `Report` (see `prisma/schema.prisma`).
+
+- Every tenant-owned table carries `workspaceId`. `FeedbackTheme` and `Embedding` use **composite foreign keys** such as `(feedbackId, workspaceId)`, so PostgreSQL itself rejects a link across two workspaces.
+- Unique: user email, workspace slug, `(workspaceId, name)` for themes, `(workspaceId, contentHash)` for duplicate detection.
+- Indexes for the common filters, a GIN full-text index on feedback content, and an HNSW index on the vector column (see [limitations](#known-limitations)).
+- **Migrations were written by hand** (Prisma's schema engine could not be downloaded where this was authored). Verify there is no drift:
+
+```bash
+npx prisma migrate diff --from-migrations prisma/migrations \
+  --to-schema-datamodel prisma/schema.prisma \
+  --shadow-database-url "$SHADOW_DATABASE_URL" --exit-code     # 0 = in sync
+```
+
+The seed is deterministic (seeded random generator): 12 hand-written plus 132 generated items over 90 days. The hand-written and generated labels (sentiment, themes) are **seed data, not AI output**. It reuses about 55 distinct comments across different customers and dates, and includes a billing spike, rising export and performance complaints and falling notification noise so the charts have stories to tell. Re-running it resets only the demo workspace.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` / `build` / `start` | Develop, build, serve |
+| `npm run typecheck` · `lint` · `format` | Quality gates |
+| `npm test` | All automated tests (needs a `*_test` database, see below) |
+| `npm run e2e` | Browser smoke test against a running, seeded instance |
+| `npm run db:deploy` · `db:migrate` · `db:seed` · `db:reset` | Migrations and seed |
+
+## Testing
+
+```bash
+# a separate database whose name contains "_test" (tests refuse any other, and wipe it)
+createdb loop_test        # or in Docker:  docker compose exec db psql -U loop -d postgres -c "CREATE DATABASE loop_test;"
+DATABASE_URL="postgresql://loop:loop_dev_pw@localhost:5432/loop_test?schema=public" npx prisma migrate deploy
+TEST_DATABASE_URL="postgresql://loop:loop_dev_pw@localhost:5432/loop_test?schema=public" npm test
+```
+
+PowerShell: `$env:DATABASE_URL="..."; npx prisma migrate deploy; $env:TEST_DATABASE_URL=$env:DATABASE_URL; npm test`.
+
+| Suite | Covers |
+|---|---|
+| `tests/unit` | Validation, permission matrix, CSV parsing, period and trend maths, AI layer (retry, schemas, providers with faked HTTP, config), report verification and PDF rendering |
+| `tests/integration` | Auth flow with real cookies, RBAC, CSV import, search and filters, bulk actions, analytics against hand-calculated fixtures, classification failure handling, theme assignment, vector search, Ask LOOP grounding, reports, seed |
+| `tests/security` | Role and workspace isolation through the API, secret hygiene, client/server boundary, every API route authenticated, static tenant-scoping check, security headers |
+| `tests/ui` | Server-rendered pages with real data and role differences |
+| `tests/perf` | 5,000 rows in one workspace: inbox, search, dashboard queries and a full report. All run in well under a second |
+
+**Browser smoke test** (`e2e/smoke.mjs`): `npm run db:seed && npm run build && npm start`, then in another terminal `npx playwright-core install chromium` (once) and `BASE_URL=http://localhost:3000 npm run e2e`. It creates data (feedback, a report, a team member), so use it on the demo database only.
+
+## API reference
+
+All endpoints return the standard envelope. Writes need a role with the permission; wrong role → **403**; signed out → **401**; a record in another workspace → **404** (indistinguishable from "does not exist", so IDs cannot be probed). Validation errors → **400** with field details.
+
+| Endpoint | Permission |
+|---|---|
+| `POST /api/ai/ask` | ai:ask |
+| `POST /api/ai/classify` | feedback:classify |
+| `POST /api/ai/cluster` | ai:run |
+| `POST /api/ai/embeddings` | ai:run |
+| `GET /api/ai/status` | workspace:read |
+| `GET /api/ai/themes` | themes:read |
+| `GET /api/ai/themes/[id]` | themes:read |
+| `GET /api/analytics/overview` | analytics:read |
+| `GET /api/analytics/sentiment` | analytics:read |
+| `GET /api/analytics/themes` | analytics:read |
+| `GET /api/analytics/trends` | analytics:read |
+| `GET /api/analytics/volume` | analytics:read |
+| `GET, POST /api/auth/*` (includes `GET /api/auth/session`) | Auth.js |
+| `POST /api/auth/register` | public |
+| `GET /api/cron/classify` | Bearer CRON_SECRET |
+| `GET /api/feedback` | feedback:read |
+| `POST /api/feedback` | feedback:write |
+| `DELETE /api/feedback/[id]` | feedback:write |
+| `GET /api/feedback/[id]` | feedback:read |
+| `PATCH /api/feedback/[id]` | feedback:write |
+| `POST /api/feedback/[id]/classify` | feedback:classify |
+| `POST /api/feedback/bulk` | feedback:write |
+| `POST /api/feedback/import` | feedback:write |
+| `POST /api/feedback/simulate` | feedback:write |
+| `GET /api/reports` | reports:read |
+| `POST /api/reports` | reports:create |
+| `GET /api/reports/[id]` | reports:read |
+| `GET /api/reports/[id]/export` | reports:read |
+| `GET /api/workspaces/current` | workspace:read |
+| `PATCH /api/workspaces/current` | workspace:update |
+| `GET /api/workspaces/members` | members:read |
+| `POST /api/workspaces/members` | members:manage |
+| `DELETE /api/workspaces/members/[id]` | members:manage |
+| `PATCH /api/workspaces/members/[id]` | members:manage |
+
+Request/response details worth knowing:
+- `GET /api/feedback`: `page`, `pageSize` (≤100), `q`, `channel`, `status`, `sentiment`, `theme`, `from`, `to` (YYYY-MM-DD, UTC, `to` inclusive).
+- `POST /api/feedback/import`: multipart `file` (.csv, ≤2 MB, ≤5,000 rows) → `{ totalRows, imported, duplicates, invalid, errors[] }` with spreadsheet row numbers.
+- `POST /api/feedback/bulk`: `{ action: "status" | "delete", ids[≤100], status? }` → `{ requested, affected }`.
+- `GET /api/analytics/*`: `range=7d|30d|90d` or `from`+`to`, optional `channel`.
+- `POST /api/ai/ask`: `{ question }` → `{ answer, grounded, reason, sources[], retrievedCount, provider, live }`.
+- `POST /api/reports`: `{ range? | from?+to?, title? }`.
+
+## Authentication and roles
+
+Registration creates a workspace and makes you its ADMIN, atomically. Sessions are signed JWT cookies (7 days). **The cookie identifies who you are; what you may do is re-read from the database on every request**, so a demoted or removed member loses access immediately.
+
+| Permission | Admin | Analyst | Viewer |
+|---|:-:|:-:|:-:|
+| Read feedback, analytics, themes, reports, use Ask LOOP | ✓ | ✓ | ✓ |
+| Create, edit, delete, import feedback; classify; run AI maintenance; create reports | ✓ | ✓ | |
+| Workspace settings, members and roles | ✓ | | |
+
+A workspace always keeps at least one admin, and you cannot remove yourself.
+
+## AI implementation
+
+**Providers.** The default `mock` is an offline stand-in (keyword rules and word-vector embeddings), not an AI model. It lets the whole product run and be tested with no keys, and the UI says so wherever it is active. Confirm the real provider with your mentor, then set `AI_PROVIDER`.
+
+**Classification.** New feedback is `PENDING`. A manually added item is classified immediately (best effort; the AI failing never blocks saving). Imported items wait in a queue, drained by the **Classify now** banner or the scheduled worker. The model returns JSON that is validated with Zod; nothing from an invalid response is saved. The item is embedded and linked to themes, and everything is written in **one transaction**. Transient errors retry with backoff; after 3 failed attempts an item becomes `NEEDS_REVIEW` until someone retries it. Two workers can never process the same item twice.
+
+**Themes.** New feedback joins the theme(s) that at least half of its nearest already-themed neighbours share. Model-suggested names are matched to existing themes ignoring case and punctuation; a new theme is created only when there is no cluster to join (max 3 per item). Theme creation is race-safe.
+
+**Ask LOOP.** The question is embedded; the 8 nearest feedback items **in the caller's workspace** are retrieved by exact cosine search; if none is similar enough the model is **not called** and LOOP says so. Evidence is numbered and the model must cite numbers. Citations that do not exist are removed in code, and an answer with no valid citation is discarded.
+
+**Reports.** Statistics are calculated in SQL/TypeScript and quotations are copied verbatim from real rows. The model receives those facts and writes only the narrative, which is then verified: **every number must appear in the facts, every quotation must be real, and every recommended theme must exist**. If verification fails, or the model is down or unconfigured, LOOP produces a narrative from the statistics by plain code and says so in the report.
+
+**Prompt injection.** Customer text is untrusted: it is passed as delimited data, the system prompt says to ignore instructions inside it, and all outputs are validated and verified in code, so injected text can at worst skew a label.
+
+**Embedding models.** Each vector is stored with its model name; retrieval only compares vectors from the current model. After switching providers, run **Settings → Generate missing embeddings**.
+
+What the guards do **not** guarantee: that a cited record truly supports the sentence it is attached to (the UI always shows sources so you can check), or that a model's summary is wise. Ask LOOP answers about the *retrieved sample*, not whole-dataset statistics, has no chat memory, and a question phrased with no words in common with the feedback may be refused by the mock provider.
+
+## Security
+
+- **Authorization on the server.** `withAuth(permission)` wraps every route; UI visibility is never the control.
+- **Tenant isolation in layers:** the workspace comes from the session, never the request; services query with `{ id, workspaceId }`; raw SQL is confined and always scoped; composite foreign keys make PostgreSQL reject cross-workspace links. A static test fails the build if tenant data is queried without `workspaceId`.
+- **Sessions.** Reads are read-only: only sign-in and sign-out ever set the cookie, so a background request cannot resurrect a signed-out session. On HTTPS only the `__Secure-` cookie name is accepted.
+- **Passwords** are bcrypt-hashed; login does constant-work comparisons so response time does not reveal which emails exist.
+- **Headers:** `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS. No `X-Powered-By`.
+- **Secrets** never reach the browser (a test checks client components cannot import server modules or read `process.env`). `.env` is git-ignored.
+- **Input:** every body, query and path parameter is Zod-validated; CSV size and row limits; PDF text is sanitised.
+
+Not done (see limitations): login and AI rate limiting, a Content-Security-Policy, email verification and password reset.
+
+## Demo credentials
+
+Seeded by `npm run db:seed`. **Demo only. Never reuse these anywhere real.**
 
 | Role | Email | Password |
 |---|---|---|
@@ -40,154 +293,20 @@ npm run dev                     # http://localhost:3000
 | Analyst | analyst@demo.loop.test | Demo-Analyst-2026 |
 | Viewer | viewer@demo.loop.test | Demo-Viewer-2026 |
 
-## Commands
+## Deployment
 
-| Command | Purpose |
-|---|---|
-| `npm run dev` / `build` / `start` | Run, build, serve |
-| `npm run typecheck` / `lint` / `format` | Quality gates |
-| `npm test` | Unit + security + integration tests (needs a `loop_test` database, see below) |
-| `npm run db:migrate` | Create a new migration during development |
-| `npm run db:deploy` | Apply migrations (production) |
-| `npm run db:seed` | Reset and seed the demo workspace |
-
-### Running the tests
-
-Tests refuse to run unless the database name contains `_test`. Create one and point the tests at it:
-
-```bash
-docker compose exec db psql -U loop -d postgres -c "CREATE DATABASE loop_test;"
-DATABASE_URL="postgresql://loop:loop_dev_pw@localhost:5432/loop_test" npx prisma migrate deploy
-TEST_DATABASE_URL="postgresql://loop:loop_dev_pw@localhost:5432/loop_test" npm test
-```
-
-## Architecture
-
-```
-Browser ─► Next.js App Router
-            ├─ middleware.ts        redirects signed-out users (UX only, not security)
-            ├─ app/api/**/route.ts  withAuth(permission, handler) → Zod → service
-            ├─ services/            business logic; every query takes AuthContext
-            ├─ lib/permissions.ts   the one role → permission matrix
-            └─ Prisma ─► PostgreSQL (+ pgvector)
-```
-
-### Security model
-
-1. **Identity vs. authority.** The session JWT holds only `userId`. On every request `withAuth` re-reads the user's `workspaceId` and `role` from the database, so a demoted or removed member loses access on their next request.
-2. **Workspace comes from the server, never the client.** `workspaceId` in a request body or query string is ignored.
-3. **Scoped queries.** Services look records up with `{ id, workspaceId }`. A record in another workspace behaves exactly like a missing one and returns **404** (not 403) so IDs can't be probed. A role that lacks a permission gets **403**; signed-out requests get **401**.
-4. **Database backstop.** `FeedbackTheme` and `Embedding` use composite foreign keys `(feedbackId, workspaceId)` / `(themeId, workspaceId)`, so Postgres itself rejects a cross-workspace link even if application code were wrong.
-5. Passwords are bcrypt (cost 12). Login runs a dummy hash comparison for unknown emails to avoid timing-based account enumeration.
-
-### Roles
-
-| Permission | Admin | Analyst | Viewer |
-|---|:-:|:-:|:-:|
-| Read feedback, analytics, themes, reports, Ask LOOP | ✓ | ✓ | ✓ |
-| Create / edit / delete feedback, import, classify, create reports | ✓ | ✓ | |
-| Workspace settings, members and roles | ✓ | | |
-
-## API (Phase 1)
-
-All responses are `{ "data": … }` or `{ "error": { "code", "message", "details?" } }`.
-
-| Method & path | Permission | Notes |
-|---|---|---|
-| `POST /api/auth/register` | public | Creates workspace + ADMIN atomically |
-| `GET /api/auth/session` | public | Provided by Auth.js |
-| `GET, PATCH /api/workspaces/current` | read / admin | |
-| `GET, POST /api/workspaces/members` | admin | POST sets a temporary password |
-| `PATCH, DELETE /api/workspaces/members/[id]` | admin | Cannot demote/remove the last admin or remove yourself |
-| `GET, POST /api/feedback` | read / write | `GET` supports `page, pageSize≤100, q, channel, status, sentiment` |
-| `GET, PATCH, DELETE /api/feedback/[id]` | read / write | `PATCH` changes `status` |
-| `GET /api/feedback` filters | read | also `theme`, `from`, `to` (YYYY-MM-DD, UTC, `to` inclusive); `q` is full-text search |
-| `POST /api/feedback/import` | write | multipart `file` (.csv, ≤2 MB, ≤5,000 rows). Returns `{ totalRows, imported, duplicates, invalid, errors[] }` with spreadsheet row numbers |
-| `POST /api/feedback/simulate` | write | `{ count?: 1-50, channel? }`. **Simulation only**; items are labelled “(simulated)” |
-| `POST /api/feedback/bulk` | write | `{ action: "status"\|"delete", ids[≤100], status? }` → `{ requested, affected }` |
-| `GET /api/analytics/{overview,volume,sentiment,themes,trends}` | read | query: `range=7d\|30d\|90d` or `from`+`to`, optional `channel` |
-| `POST /api/feedback/[id]/classify` | write | Manual reclassify; resets retries |
-| `POST /api/ai/classify` | write | Work the queue. `{ limit?: 1-25 }` → `{ processed, classified, failed, needsReview, remaining }` |
-| `POST /api/ai/cluster` | write | Attach unthemed items, describe themes, prune empty ones |
-| `POST /api/ai/embeddings` | write | Backfill missing embeddings. `{ limit?: 1-100 }` |
-| `GET /api/ai/themes`, `GET /api/ai/themes/[id]` | read | Themes with counts, sentiment, trend, spike; detail adds daily volume and recent feedback |
-| `POST /api/ai/ask` | read | `{ question }` → `{ answer, grounded, reason, sources[], retrievedCount, provider, live }` |
-| `GET /api/ai/status` | any role | Active provider, queue and index backlog |
-| `GET /api/cron/classify` | secret | Scheduler; Bearer `CRON_SECRET` |
-
-## AI
-
-### Providers
-
-| `AI_PROVIDER` | Chat model | Embeddings | Notes |
-|---|---|---|---|
-| `mock` (default) | keyword rules | hashed bag-of-words, 1536-dim | Offline, free, deterministic. Every output says it is not a real model. |
-| `openai` | `OPENAI_MODEL` | `EMBEDDING_MODEL` | Needs `OPENAI_API_KEY`. |
-| `anthropic` | `ANTHROPIC_MODEL` | **none** | Anthropic has no embeddings API: set `EMBEDDING_PROVIDER=openai` (+ key) or `mock` (development only). |
-
-A live provider is used only when named in `AI_PROVIDER` **and** its key is present; otherwise LOOP refuses to start AI work (HTTP 503) instead of silently falling back. Confirm the provider with your mentor before enabling one. The OpenAI/Anthropic transports are covered by tests that fake the HTTP layer (request shape, auth header, error mapping, JSON extraction); they have **not** been run against the real services.
-
-### How classification works
-
-1. New feedback is stored as `PENDING`. A manually created item is classified immediately (best effort: a failing AI never blocks saving). Imported and simulated items wait in the queue; the inbox shows a **Classify now** banner, and `/api/cron/classify` drains it on a schedule.
-2. For each item the model returns JSON, which is validated with Zod (sentiment, score −1..1, ≤5 themes, feature area, short explanation). Nothing from an invalid response is saved.
-3. The item is embedded, matched to existing themes by similarity (or given new ones), and everything is written in **one transaction**: classification, embedding and theme links are stored together or not at all.
-4. Failures are retried: transient errors (timeouts, 429, 5xx) are retried with backoff inside a run; other failures are retried on later runs. After **3** failed attempts the item becomes `NEEDS_REVIEW` and stops retrying until someone clicks **Retry/Reclassify**, which resets the counter.
-5. Two workers can never process the same item twice (compare-and-swap on the attempt counter).
-
-### Themes
-
-New feedback joins the theme(s) that at least half of its nearest already-themed neighbours share (above a similarity threshold). Model-suggested theme names are matched to existing themes ignoring case and punctuation; a new theme is created only when there is no cluster to join, and an item has at most 3 themes. **Update themes** (Settings) attaches unthemed feedback to clearly similar clusters, writes one-sentence descriptions and removes empty themes. It never invents themes and never merges themes automatically.
-
-### Ask LOOP (retrieval-grounded answers)
-
-1. The question is embedded and the 8 nearest feedback items **in the caller's workspace** (and from the current embedding model) are retrieved by exact cosine search. If none are similar enough, LOOP says so **without calling the model**.
-2. The evidence is numbered and sent to the model, which must cite numbers. Citations that do not exist are removed in code; an answer with no valid citation is discarded.
-3. The UI shows the answer with links to the actual feedback records, and says the answer covers only the retrieved items.
-
-What this does **not** guarantee: code verifies that cited records exist and belong to the workspace, not that a record truly supports the sentence it is attached to. That is why sources are always shown. Because only the top matches are read, broad “how many / what percentage” questions are answered about the retrieved sample, not all feedback. Each question is answered independently (no chat memory).
-
-### Embedding models
-
-Every vector is stored with the model that made it, and retrieval only compares vectors from the **current** model. The demo seed uses the mock embedder; after switching to a live provider, run **Settings → Generate missing embeddings** and Ask LOOP will use the new vectors.
-
-### Scheduled worker
-
-`vercel.json` calls `GET /api/cron/classify` daily with `Authorization: Bearer $CRON_SECRET` (Vercel's Hobby plan allows daily crons only). It is disabled (503) until `CRON_SECRET` is set. Each run handles up to 10 workspaces.
-
-## How the numbers are defined
-
-- **Period:** the last 7/30/90 days in UTC, including today, or a custom `from`–`to` (inclusive, max 366 days). "Previous period" is the same length immediately before it.
-- **Positive % / Negative %:** share of *classified* feedback in the period. If nothing is classified the value is `null` (shown as “—”), never 0.
-- **New in the last 7 days:** feedback received in the rolling 7 days up to now; ignores the date range, respects the channel filter.
-- **Volume:** one point per UTC day, with real zeros for empty days.
-- **Spike:** a theme with at least 3 mentions that is brand new or at least double the previous period.
-- **Duplicates:** same text + channel + customer on the same calendar day, within one workspace.
-- **Search:** Postgres full-text (English stemming; `"quoted phrases"` and `-exclude` work) plus a substring match on customer label. It matches whole words, not word fragments.
-- **Seed labels:** the demo records ship with sentiment and themes so the dashboard is populated. These are seed data, not AI output.
+See **[DEPLOYMENT.md](DEPLOYMENT.md)** for Neon/Supabase and Vercel steps, environment variables, migrations, the scheduled worker and a post-deploy checklist. A 3 to 5 minute demo script is in **[DEMO_SCRIPT.md](DEMO_SCRIPT.md)**, and team workflow in **[CONTRIBUTING.md](CONTRIBUTING.md)**. **Nothing has been deployed and no video has been recorded.**
 
 ## Known limitations
 
-- No login rate limiting yet.
-- Registration reveals whether an email is already registered (409).
-- CSV import progress is an indeterminate bar for one request, not a per-row counter.
-- Bulk actions apply to the selected rows on the current page (max 100 per request).
-- Team members are added with an admin-chosen temporary password; there are no email invitations or password reset.
-- The initial migration was hand-written to match `schema.prisma` (see below).
-
-- **Live AI providers are unverified** against the real APIs. Default models, prompts and the similarity thresholds (theme 0.6, Ask minimum 0.25 for OpenAI) are starting points, not tuned on real data.
-- No per-user rate limiting on AI endpoints, so a signed-in user can run up provider costs. Add limits before a public launch.
-- Vector search is **exact** per workspace. pgvector's HNSW index (migrated) is deliberately bypassed because it filters by workspace after its approximate search and can starve small tenants; revisit with pgvector 0.8 iterative scans if a single workspace grows past ~50k items.
-- Two workers that invent the *same* theme with different capitalisation at the same instant can create two themes; there is no automatic theme merge.
-- Ask LOOP has no conversation memory and cannot reliably answer whole-dataset statistics questions.
-
-## Migration note
-
-`prisma/migrations/*_init` was written by hand and applied to a local Postgres 16 + pgvector 0.6 where it created all tables, constraints and indexes. Confirm it matches the Prisma schema on a machine with normal network access:
-
-```bash
-npx prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma \
-  --shadow-database-url "$SHADOW_DATABASE_URL" --exit-code
-```
-
-Exit code 0 means no drift. The GIN full-text and HNSW vector indexes live in a second raw-SQL migration because Prisma cannot model them.
+- **Live AI is unverified** (see [status](#status-and-what-is-verified)). Models, prompts and thresholds are starting points.
+- **No rate limiting** on login or AI endpoints, so a signed-in user can run up provider costs and passwords can be guessed. Add limits (for example Upstash Ratelimit) before a public launch.
+- No Content-Security-Policy, email invitations, email verification or password reset. Admins create members with a temporary password.
+- Registration reveals whether an email is already registered.
+- **Search** is full-text on whole words (stemmed), plus customer label; it considers at most 5,000 matches.
+- **Vector search is exact** per workspace. The HNSW index is migrated but deliberately bypassed, because it filters by workspace *after* its approximate search and could starve small workspaces. Revisit if one workspace passes about 50,000 items.
+- Ask LOOP is stateless and answers about the retrieved sample only.
+- Two workers inventing the same theme with different capitalisation at the same instant can create two themes; there is no automatic merge.
+- PDF text is Latin-only (other scripts print as `?`); the on-screen report is unaffected.
+- Report quotations are cut at 400 characters.
+- Simulated channels are generated sample data, not integrations. The Vercel daily cron is the finest schedule on the Hobby plan.

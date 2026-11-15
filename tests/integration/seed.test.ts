@@ -19,7 +19,11 @@ describe("demo seed", () => {
     expect(r.feedbackCount).toBeGreaterThanOrEqual(120);
     const w = { workspaceId: r.workspaceId };
     expect((await testPrisma.feedback.groupBy({ by: ["channel"], where: w })).length).toBe(5);
-    expect((await testPrisma.feedback.groupBy({ by: ["sentiment"], where: w })).map((g) => g.sentiment).sort()).toEqual(["NEGATIVE", "NEUTRAL", "POSITIVE"]);
+    expect((await testPrisma.feedback.groupBy({ by: ["sentiment"], where: w })).map((g) => g.sentiment).sort()).toEqual([
+      "NEGATIVE",
+      "NEUTRAL",
+      "POSITIVE",
+    ]);
     expect((await testPrisma.feedback.groupBy({ by: ["status"], where: w })).length).toBe(3);
     expect(r.themeCount).toBeGreaterThanOrEqual(10);
     const span = await testPrisma.feedback.aggregate({ where: w, _min: { submittedAt: true }, _max: { submittedAt: true } });
@@ -36,9 +40,15 @@ describe("demo seed", () => {
   it("is deterministic: the same moment produces the same dataset", async () => {
     const now = new Date("2026-06-01T09:00:00Z");
     await seedDemoWorkspace(testPrisma, now);
-    const a = (await testPrisma.feedback.findMany({ select: { content: true, customerLabel: true, submittedAt: true, sentiment: true, status: true }, orderBy: [{ submittedAt: "asc" }, { content: "asc" }] }));
+    const a = await testPrisma.feedback.findMany({
+      select: { content: true, customerLabel: true, submittedAt: true, sentiment: true, status: true },
+      orderBy: [{ submittedAt: "asc" }, { content: "asc" }],
+    });
     await seedDemoWorkspace(testPrisma, now);
-    const b = (await testPrisma.feedback.findMany({ select: { content: true, customerLabel: true, submittedAt: true, sentiment: true, status: true }, orderBy: [{ submittedAt: "asc" }, { content: "asc" }] }));
+    const b = await testPrisma.feedback.findMany({
+      select: { content: true, customerLabel: true, submittedAt: true, sentiment: true, status: true },
+      orderBy: [{ submittedAt: "asc" }, { content: "asc" }],
+    });
     expect(b).toEqual(a);
   });
 

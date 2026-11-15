@@ -27,23 +27,33 @@ export type Verdict = { ok: true } | { ok: false; reason: string };
 export function verifyNarrative(n: Narrative, ctx: VerifyContext): Verdict {
   const facts = numbersIn(ctx.factsJson);
   const allowedNumber = (x: number) => facts.some((f) => f === x || (Number.isInteger(x) && Math.round(f) === x));
-  const texts = [n.executiveSummary, n.sentimentChanges, n.complaints, n.positives, n.emergingTrends, ...n.recommendedActions.flatMap((a) => [a.title, a.rationale])];
+  const texts = [
+    n.executiveSummary,
+    n.sentimentChanges,
+    n.complaints,
+    n.positives,
+    n.emergingTrends,
+    ...n.recommendedActions.flatMap((a) => [a.title, a.rationale]),
+  ];
 
   for (const t of texts) {
-    for (const x of numbersIn(t)) if (!allowedNumber(x)) return { ok: false, reason: `it contained the figure ${x}, which is not in the calculated statistics` };
+    for (const x of numbersIn(t))
+      if (!allowedNumber(x)) return { ok: false, reason: `it contained the figure ${x}, which is not in the calculated statistics` };
   }
 
   const allowedSpans = [...ctx.quoteTexts, ...ctx.themeNames, ...ctx.featureAreas].map(norm);
   for (const t of texts) {
     for (const m of t.matchAll(/["“]([^"“”]{20,})["”]/g)) {
       const span = norm(m[1]);
-      if (!allowedSpans.some((a) => a.includes(span))) return { ok: false, reason: "it contained a quotation that is not in your feedback" };
+      if (!allowedSpans.some((a) => a.includes(span)))
+        return { ok: false, reason: "it contained a quotation that is not in your feedback" };
     }
   }
 
   const themeKeys = new Set(ctx.themeNames.map(norm));
   for (const a of n.recommendedActions) {
-    if (a.theme && !themeKeys.has(norm(a.theme))) return { ok: false, reason: `it recommended action on a theme that does not exist (${a.theme})` };
+    if (a.theme && !themeKeys.has(norm(a.theme)))
+      return { ok: false, reason: `it recommended action on a theme that does not exist (${a.theme})` };
   }
   return { ok: true };
 }
