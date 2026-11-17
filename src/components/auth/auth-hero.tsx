@@ -22,7 +22,7 @@ export function AuthHero() {
   const register = usePathname().startsWith("/register");
   return (
     <aside
-      className="relative isolate hidden min-h-[780px] flex-col overflow-hidden bg-[linear-gradient(155deg,#0A1745_0%,#0F2A7A_48%,#1D44C7_100%)] p-10 text-white lg:flex xl:p-12"
+      className="relative isolate hidden flex-col overflow-hidden bg-[linear-gradient(155deg,#0A1745_0%,#0F2A7A_48%,#1D44C7_100%)] p-8 text-white lg:flex"
       aria-label="About LOOP"
     >
       <Decor />
@@ -35,7 +35,7 @@ export function AuthHero() {
       >
         <motion.div variants={rise} className="flex items-center justify-between">
           <Wordmark light href="/" />
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-sm font-medium backdrop-blur">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium backdrop-blur">
             <span className="relative flex h-2.5 w-2.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#34D399] opacity-60" />
               <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#22C55E]" />
@@ -44,7 +44,7 @@ export function AuthHero() {
           </span>
         </motion.div>
 
-        <motion.div variants={rise} className="mt-10">
+        <motion.div variants={rise} className="mt-8">
           <AnimatePresence mode="wait" initial={false}>
             <motion.h2
               key={register ? "r" : "l"}
@@ -52,34 +52,34 @@ export function AuthHero() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.22 }}
-              className="text-5xl font-bold leading-[1.08] tracking-tight xl:text-[3.4rem]"
+              className="text-4xl font-bold leading-[1.1] tracking-tight"
             >
               {register ? "Get started with" : "Welcome back to"}
               <span className="block bg-gradient-to-r from-[#5C8DFF] to-[#8FB0FF] bg-clip-text text-transparent">Project LOOP</span>
             </motion.h2>
           </AnimatePresence>
-          <p className="mt-5 text-xl font-medium leading-snug text-white/85">
+          <p className="mt-3 text-base font-medium leading-snug text-white/85">
             Understand Your Customers.
             <br />
             Act With Confidence.
           </p>
         </motion.div>
 
-        <ul className="mt-8 space-y-4">
+        <ul className="mt-6 space-y-3">
           {FEATURES.map(({ icon: Icon, text }) => (
             <motion.li key={text} variants={rise} className="flex items-center gap-4">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15 backdrop-blur">
-                <Icon size={22} className="text-[#9DB8FF]" aria-hidden="true" />
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15 backdrop-blur">
+                <Icon size={18} className="text-[#9DB8FF]" aria-hidden="true" />
               </span>
-              <span className="max-w-[15rem] text-[15px] leading-snug text-white/80">{text}</span>
+              <span className="max-w-[15rem] text-sm leading-snug text-white/80">{text}</span>
             </motion.li>
           ))}
         </ul>
 
-        <motion.div variants={rise} className="relative mt-auto h-[260px] pt-6">
+        <motion.div variants={rise} className="relative mt-auto h-[235px] pt-4 [@media(max-height:760px)]:hidden">
           <div className="absolute right-0 top-0 z-20 animate-float" aria-hidden="true">
-            <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20 backdrop-blur-md">
-              <TrendingUp size={28} className="text-white" />
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20 backdrop-blur-md">
+              <TrendingUp size={22} className="text-white" />
             </span>
           </div>
           <MiniDashboard />

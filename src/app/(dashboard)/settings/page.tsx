@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Card, PageHeader } from "@/components/ui/card";
 import { RoleBadge } from "@/components/ui/badge";
 import { WorkspaceForm } from "@/components/settings/workspace-form";
+import { ChangePasswordForm } from "@/components/settings/change-password-form";
 import { requirePageContext } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { getCurrentWorkspace } from "@/services/workspace.service";
@@ -39,6 +40,14 @@ export default async function SettingsPage() {
             <RoleBadge role={ctx.role} />
           </dd>
         </dl>
+      </Card>
+
+      <Card className="p-6">
+        <h2 className="mb-1 text-[15px] font-semibold text-ink">Password</h2>
+        <p className="mb-4 text-sm text-ink-soft">
+          Change the password you use to log in. If an admin gave you a temporary one, replace it here.
+        </p>
+        <ChangePasswordForm />
       </Card>
 
       {isAdmin && (

@@ -25,10 +25,10 @@ export function AuthPanelHeader() {
   return (
     <header className="text-center">
       <Link href="/" aria-label="LOOP home" className="inline-flex items-center gap-3 text-ink">
-        <LoopMark size={46} />
-        <span className="text-4xl font-bold tracking-tight">LOOP</span>
+        <LoopMark size={34} />
+        <span className="text-2xl font-bold tracking-tight">LOOP</span>
       </Link>
-      <div className="mt-8 min-h-[5.5rem]">
+      <div className="mt-3 min-h-[3.6rem]">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={mode}
@@ -37,12 +37,12 @@ export function AuthPanelHeader() {
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2 }}
           >
-            <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">{COPY[mode].title}</h1>
-            <p className="mx-auto mt-2 max-w-sm text-base text-ink-soft">{COPY[mode].sub}</p>
+            <h1 className="text-2xl font-bold tracking-tight text-ink">{COPY[mode].title}</h1>
+            <p className="mx-auto mt-1 max-w-xs text-sm text-ink-soft">{COPY[mode].sub}</p>
           </motion.div>
         </AnimatePresence>
       </div>
-      <nav aria-label="Account" className="mt-6 grid grid-cols-2 border-b border-surface-line">
+      <nav aria-label="Account" className="mt-3 grid grid-cols-2 border-b border-surface-line">
         {TABS.map((t) => {
           const active = pathname === t.href || (t.href === "/login" && mode === "login");
           return (
@@ -50,7 +50,7 @@ export function AuthPanelHeader() {
               key={t.href}
               href={t.href}
               aria-current={active ? "page" : undefined}
-              className={`relative py-3.5 text-base font-semibold transition-colors sm:text-lg ${active ? "text-brand-600" : "text-ink-soft hover:text-ink"}`}
+              className={`relative py-2 text-[15px] font-semibold transition-colors ${active ? "text-brand-600" : "text-ink-soft hover:text-ink"}`}
             >
               {t.label}
               {active && (

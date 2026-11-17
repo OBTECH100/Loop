@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 /** The mark is an open loop that closes: a bold ring with a gap, and a lighter dot sitting in the gap. */
-export function LoopMark({ size = 24, className }: { size?: number; className?: string }) {
+export function LoopMark({ size = 24, className, tone = "brand" }: { size?: number; className?: string; tone?: "brand" | "white" }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
       <defs>
@@ -11,8 +11,13 @@ export function LoopMark({ size = 24, className }: { size?: number; className?: 
           <stop offset="1" stopColor="#2347D4" />
         </linearGradient>
       </defs>
-      <path d="M19.88 10.61A8 8 0 1 1 12 4" stroke="url(#loop-mark-g)" strokeWidth="4.4" strokeLinecap="round" />
-      <circle cx="17.14" cy="5.87" r="2.1" fill="#8FB0FF" />
+      <path
+        d="M19.88 10.61A8 8 0 1 1 12 4"
+        stroke={tone === "white" ? "#fff" : "url(#loop-mark-g)"}
+        strokeWidth="4.4"
+        strokeLinecap="round"
+      />
+      <circle cx="17.14" cy="5.87" r="2.1" fill={tone === "white" ? "#fff" : "#8FB0FF"} fillOpacity={tone === "white" ? 0.75 : 1} />
     </svg>
   );
 }

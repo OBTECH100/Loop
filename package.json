@@ -15,6 +15,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:reset": "prisma migrate reset",
+    "reset-password": "tsx scripts/reset-password.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

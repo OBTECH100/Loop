@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Card, PageHeader } from "@/components/ui/card";
 import { MembersPanel } from "@/components/settings/members-panel";
+import { ResetRequestsPanel } from "@/components/settings/reset-requests-panel";
 import { RoleBadge } from "@/components/ui/badge";
 import { requirePageContext } from "@/lib/guards";
 import { listMembers } from "@/services/workspace.service";
+import { listResetRequests } from "@/services/password.service";
 import type { Role } from "@prisma/client";
 
 export const metadata: Metadata = { title: "Administration" };
@@ -17,10 +19,11 @@ const ROLE_INFO: { role: Role; text: string }[] = [
 
 export default async function AdminPage() {
   const ctx = await requirePageContext("members:manage");
-  const members = await listMembers(ctx);
+  const [members, resets] = await Promise.all([listMembers(ctx), listResetRequests(ctx)]);
   return (
     <div className="space-y-6">
       <PageHeader title="Administration" description="Manage who can access this workspace and what they can do." />
+      {resets.length > 0 && <ResetRequestsPanel requests={resets} />}
       <MembersPanel currentUserId={ctx.userId} members={members.map((m) => ({ ...m, createdAt: m.createdAt.toISOString() }))} />
       <Card className="p-5">
         <h2 className="text-[15px] font-semibold text-ink">Roles</h2>

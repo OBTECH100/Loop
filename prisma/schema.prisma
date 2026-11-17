@@ -60,6 +60,7 @@ model Workspace {
   feedbackThemes FeedbackTheme[]
   embeddings     Embedding[]
   reports        Report[]
+  passwordResets PasswordResetRequest[]
 }
 
 model User {
@@ -72,8 +73,10 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  reports   Report[]
+  workspace      Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  reports        Report[]
+  resetRequests  PasswordResetRequest[] @relation("ResetRequester")
+  resolvedResets PasswordResetRequest[] @relation("ResetResolver")
 
   @@index([workspaceId])
   @@index([workspaceId, role])
@@ -186,4 +189,23 @@ model Report {
   createdBy User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, createdAt])
+}
+
+// A person who forgot their password asks their workspace admin for a temporary one. There is no email service,
+// so the request waits here until an admin resolves it. At most one OPEN request per user (partial unique index in
+// the migration), so the public request form cannot be used to fill this table.
+model PasswordResetRequest {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  userId       String
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user       User      @relation("ResetRequester", fields: [userId], references: [id], onDelete: Cascade)
+  resolvedBy User?     @relation("ResetResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, resolvedAt])
+  @@index([userId])
 }

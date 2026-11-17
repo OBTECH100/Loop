@@ -363,7 +363,7 @@ function Header({
               : p,
   }));
   const title = crumbs[0]?.label ?? "LOOP";
-  const alerts = signals.spikes.length + (signals.newCount > 0 ? 1 : 0);
+  const alerts = signals.spikes.length + (signals.newCount > 0 ? 1 : 0) + (signals.resetRequests > 0 ? 1 : 0);
 
   return (
     <header
@@ -447,6 +447,16 @@ function Header({
                         <span className="h-2 w-2 shrink-0 rounded-full bg-brand-600" aria-hidden="true" />
                         <span>
                           {signals.newCount.toLocaleString()} new {signals.newCount === 1 ? "item needs" : "items need"} review
+                        </span>
+                      </Link>
+                    </li>
+                  )}
+                  {signals.resetRequests > 0 && (
+                    <li>
+                      <Link href="/admin" onClick={close} className={menuItemClass}>
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-neutral-500" aria-hidden="true" />
+                        <span>
+                          {signals.resetRequests} password reset {signals.resetRequests === 1 ? "request is" : "requests are"} waiting
                         </span>
                       </Link>
                     </li>

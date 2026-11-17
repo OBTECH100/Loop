@@ -25,10 +25,11 @@ import AskLoopPage from "@/app/(dashboard)/ask-loop/page";
 import ReportsPage from "@/app/(dashboard)/reports/page";
 import AdminPage from "@/app/(dashboard)/admin/page";
 import DashboardPage from "@/app/(dashboard)/dashboard/page";
-import { LoginForm } from "@/components/auth/login-form";
-import { RegisterForm } from "@/components/auth/register-form";
-import { AuthHero } from "@/components/auth/auth-hero";
-import { AuthPanelHeader } from "@/components/auth/auth-panel-header";
+import LoginPage from "@/app/(auth)/login/page";
+import RegisterPage from "@/app/(auth)/register/page";
+import ForgotPasswordPage from "@/app/(auth)/forgot-password/page";
+import { deriveWorkspaceName } from "@/components/auth/register-form";
+import { requestPasswordReset } from "@/services/password.service";
 
 const render = async (page: Promise<React.ReactElement> | React.ReactElement) => renderToStaticMarkup(await page);
 const as = async (role: "ADMIN" | "ANALYST" | "VIEWER") => {
@@ -63,51 +64,60 @@ describe("public pages", () => {
     expect(html).toContain("sample");
   });
 
-  it("login panel matches the mockup: heading, tabs, icon fields and the required controls", () => {
-    const head = renderToStaticMarkup(<AuthPanelHeader />);
-    expect(head).toContain("Welcome Back");
-    expect(head).toContain("Sign in to your account to continue");
-    expect(head).toContain("Login");
-    expect(head).toContain("Create Account");
-    expect(head).toContain('aria-current="page"'); // the Login tab is active
-
-    const login = renderToStaticMarkup(<LoginForm />);
-    expect(login).toContain("Email address");
-    expect(login).toContain("Remember me");
-    expect(login).toContain("Forgot password?");
-    expect(login).toContain('aria-label="Show password"');
-    expect(login).toContain("Sign In");
-    expect(login).toContain("or continue with");
-    expect(login).toContain("Don’t have an account?");
-    expect(login).toContain("Create account");
-  });
-
-  it("the Google button is shown but honestly disabled, because Google sign-in is not set up", () => {
-    const login = renderToStaticMarkup(<LoginForm />);
-    expect(login).toContain("Continue with Google");
-    expect(login).toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*Continue with Google/);
-    expect(login).toContain("Coming soon");
-  });
-
-  it("brand panel carries the mockup's copy and labels its dashboard preview as sample data", () => {
-    const hero = renderToStaticMarkup(<AuthHero />);
+  it("log in screen is the simple card: back button, title, pill fields, remember me, forgot link, one action", () => {
+    const html = renderToStaticMarkup(<LoginPage />);
     for (const t of [
-      "AI-Powered",
-      "Welcome back to",
-      "Project LOOP",
-      "Understand Your Customers.",
-      "Act With Confidence.",
-      "Turn customer feedback into actionable insights",
-      "Discover trends and solve problems early",
-      "Make smarter decisions with AI",
-      "Sample data for illustration",
+      "Log in",
+      "Enter your email and password to securely access your LOOP workspace.",
+      'aria-label="Go back"',
+      "Email address",
+      "Remember me",
+      "Forgot Password",
+      'href="/forgot-password"',
+      "Login",
+      "Don’t have an account?",
+      "Sign Up here",
+      'href="/register"',
+      'aria-label="Show password"',
     ])
-      expect(hero).toContain(t);
+      expect(html).toContain(t);
   });
 
-  it("register form keeps its labelled fields", () => {
-    const reg = renderToStaticMarkup(<RegisterForm />);
-    for (const label of ["Full name", "Work email", "Confirm password"]) expect(reg).toContain(label);
+  it("social sign-in is shown as in the design but muted, and says so when pressed, because no provider is connected", () => {
+    const html = renderToStaticMarkup(<LoginPage />);
+    expect(html).toContain("Or Continue With Account");
+    for (const n of ["Facebook", "Google", "Apple"]) expect(html).toContain(`aria-label="Continue with ${n} (coming soon)"`);
+    expect(html.match(/aria-disabled="true"[^>]*aria-label="Continue with/g) ?? []).toHaveLength(3);
+  });
+
+  it("the card gives its spacing room that scales with screen height instead of fixed tight gaps", () => {
+    const html = renderToStaticMarkup(<LoginPage />);
+    expect(html).toContain("--s:clamp(");
+    expect(html).toContain("space-y-[var(--s)]");
+    expect(html).not.toContain("space-y-3");
+  });
+
+  it("create account screen has the four fields and no workspace-name field", () => {
+    const html = renderToStaticMarkup(<RegisterPage />);
+    for (const t of ["Create Account", "Full name", "Work email", "Password", "Confirm password", "Sign In here", 'href="/login"'])
+      expect(html).toContain(t);
+    expect(html).not.toContain("Workspace name");
+    expect(html).toContain("renamed any time in Settings");
+  });
+
+  it("derives a sensible workspace name from the email domain, or the first name for free email", () => {
+    expect(deriveWorkspaceName("Dana Admin", "dana@acme.com")).toBe("Acme");
+    expect(deriveWorkspaceName("Dana Admin", "dana@gmail.com")).toBe("Dana's Workspace");
+    expect(deriveWorkspaceName("", "")).toBe("My Workspace");
+  });
+
+  it("forgot password is a real form: email and Continue, and it promises only what happens (the admin is asked)", () => {
+    const html = renderToStaticMarkup(<ForgotPasswordPage />);
+    expect(html).toContain("Forgot Password");
+    expect(html).toContain('type="email"');
+    expect(html).toContain("Continue");
+    expect(html).toContain("workspace admin will be asked");
+    expect(html).not.toMatch(/reset link|we.ll email|sent you an email/i); // there is no email service, so never claim one
   });
 });
 
@@ -207,5 +217,16 @@ describe("dashboard focus and setup", () => {
     asUser(u.id);
     const extras = await getDashboardExtras((await getAuthContext())!, analyticsQuerySchema.parse({}));
     expect(extras.setup).toEqual({ hasFeedback: true, hasTeammate: true, hasReport: false });
+  });
+
+  it("administration shows pending password reset requests with the action to set a temporary password", async () => {
+    await as("ADMIN");
+    expect(await render(AdminPage())).not.toContain("Password reset requests"); // nothing pending, nothing shown
+    await requestPasswordReset(DEMO_USERS.find((d) => d.role === "VIEWER")!.email);
+    const html = await render(AdminPage());
+    expect(html).toContain("Password reset requests");
+    expect(html).toContain(DEMO_USERS.find((d) => d.role === "VIEWER")!.email);
+    expect(html).toContain("Set temporary password");
+    expect(html).toContain("LOOP cannot send email yet");
   });
 });

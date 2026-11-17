@@ -134,7 +134,9 @@ describe("feedback detail page", () => {
 describe("settings page", () => {
   it("only admins see team management", async () => {
     await as("ADMIN");
-    expect(await render(SettingsPage())).toContain("Open Administration");
+    const adminSettings = await render(SettingsPage());
+    expect(adminSettings).toContain("Open Administration");
+    expect(adminSettings).toContain("Change password");
     await as("ANALYST");
     const a = await render(SettingsPage());
     expect(a).not.toContain("Open Administration");
