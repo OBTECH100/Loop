@@ -19,7 +19,7 @@ export function LoginForm() {
     const form = new FormData(e.currentTarget);
     const res = await signIn("credentials", { email: String(form.get("email")), password: String(form.get("password")), redirect: false });
     setBusy(false);
-    if (!res || res.error) return setError("Email or password is incorrect.");
+    if (!res || res.error) return setError(res?.code === "rate_limited" ? "Too many failed attempts. Please wait about 15 minutes and try again." : "Email or password is incorrect.");
     router.push("/dashboard");
     router.refresh();
   }

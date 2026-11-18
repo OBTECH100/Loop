@@ -17,3 +17,12 @@ export const forbidden = (msg = "You do not have permission to do this.") => new
 export const notFound = (what = "Resource") => new ApiError(404, "NOT_FOUND", `${what} not found.`);
 export const conflict = (code: string, msg: string) => new ApiError(409, code, msg);
 export const badRequest = (msg: string, details?: unknown) => new ApiError(400, "BAD_REQUEST", msg, details);
+
+/** 429. `retryAfterSeconds` becomes the Retry-After header. */
+export class RateLimitError extends ApiError {
+  constructor(public readonly retryAfterSeconds: number) {
+    const wait = retryAfterSeconds >= 120 ? `${Math.ceil(retryAfterSeconds / 60)} minutes` : `${retryAfterSeconds} seconds`;
+    super(429, "RATE_LIMITED", `Too many requests. Please try again in about ${wait}.`);
+    this.name = "RateLimitError";
+  }
+}

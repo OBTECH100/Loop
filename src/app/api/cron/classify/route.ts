@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { errorResponse, ok } from "@/lib/api";
 import { unauthorized } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { pruneRateLimits } from "@/lib/rate-limit";
 import { systemContext } from "@/lib/system-context";
 import { classifyPending, MAX_ATTEMPTS } from "@/services/classification.service";
 import { backfillEmbeddings } from "@/services/embedding.service";
@@ -32,6 +33,7 @@ export async function GET(req: Request): Promise<NextResponse> {
       );
     if (!secretMatches(req.headers.get("authorization"), secret)) throw unauthorized("Invalid scheduler credentials.");
 
+    await pruneRateLimits(); // housekeeping: forget counters from windows that ended long ago
     const waiting = await prisma.feedback.groupBy({
       by: ["workspaceId"],
       _count: { _all: true },

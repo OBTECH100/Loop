@@ -187,3 +187,14 @@ model Report {
 
   @@index([workspaceId, createdAt])
 }
+
+/// Fixed-window counters for rate limiting. Not tenant data: `key` is a hashed identifier
+/// such as "login-email-ip:<sha256>", so no email address or IP address is stored.
+model RateLimit {
+  key         String
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+}

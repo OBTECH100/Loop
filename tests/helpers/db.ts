@@ -14,7 +14,7 @@ export const testPrisma: PrismaClient =
 
 export async function resetDb() {
   await testPrisma.$executeRawUnsafe(
-    'TRUNCATE "FeedbackTheme","Embedding","Report","Theme","Feedback","User","Workspace" RESTART IDENTITY CASCADE',
+    'TRUNCATE "FeedbackTheme","Embedding","Report","Theme","Feedback","User","Workspace","RateLimit" RESTART IDENTITY CASCADE',
   );
 }
 
