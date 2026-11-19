@@ -14,10 +14,15 @@ import { join } from "node:path";
  * Needs the demo users from the README. Not for production data.
  */
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+// Rate limits are keyed by client address. Give each run its own so repeated runs cannot lock each other out
+// (in production the hosting proxy sets this header; here the test plays that role).
+const CLIENT_IP = `203.0.113.${1 + Math.floor(Math.random() * 250)}`;
+const HDRS = { "x-forwarded-for": CLIENT_IP };
 const WORK = join(tmpdir(), "loop-e2e");
 mkdirSync(WORK, { recursive: true });
 const SHOTS = process.env.SHOTS ?? join(WORK, "shots");
 mkdirSync(SHOTS, { recursive: true });
+let expectCspViolations = false; // true only while the test deliberately tries to break the CSP
 const results = [];
 const problems = []; // console errors, page errors, failed requests
 const step = async (name, fn) => {
@@ -38,9 +43,9 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
 
 const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), headless: true, args: process.env.CI ? ["--no-sandbox"] : [] });
 const watch = (page, label) => {
-  page.on("console", (m) => { if (m.type() === "error" && !/status of 400/.test(m.text())) problems.push(`[${label}] console.error: ${m.text().slice(0, 200)} @ ${m.location().url.replace(BASE, "")}`); });
+  page.on("console", (m) => { if (m.type() === "error" && !/status of 400/.test(m.text()) && !(expectCspViolations && /Content Security Policy/.test(m.text()))) problems.push(`[${label}] console.error: ${m.text().slice(0, 200)} @ ${m.location().url.replace(BASE, "")}`); });
   page.on("pageerror", (e) => problems.push(`[${label}] pageerror: ${String(e.message).slice(0, 200)}`));
-  page.on("response", (r) => { if (r.status() >= 400 && !(r.status() === 400 && (r.url().endsWith("/api/feedback") || /\/api\/workspaces\/members\//.test(r.url())))  /* expected: validation error and the last-admin rule */) problems.push(`[${label}] HTTP ${r.status()} ${r.url().replace(BASE, "")}`); });
+  page.on("response", (r) => { if (r.status() >= 400 && !((r.status() === 429 && r.url().includes("/api/ai/cluster")) || r.status() === 400 && (r.url().endsWith("/api/feedback") || /\/api\/workspaces\/members\//.test(r.url())))  /* expected: validation error and the last-admin rule */) problems.push(`[${label}] HTTP ${r.status()} ${r.url().replace(BASE, "")}`); });
 };
 const login = async (page, email, password) => {
   await page.goto(`${BASE}/login`);
@@ -54,7 +59,7 @@ const shot = async (page, name, full = false) => {
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full });
 };
 
-const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 }, acceptDownloads: true });
+const ctx = await browser.newContext({ extraHTTPHeaders: HDRS, viewport: { width: 1360, height: 860 }, acceptDownloads: true });
 const page = await ctx.newPage();
 watch(page, "admin");
 
@@ -65,6 +70,32 @@ await step("landing page renders and sends security headers", async () => {
   const h = res.headers();
   assert(h["x-frame-options"] === "DENY" && h["x-content-type-options"] === "nosniff" && !h["x-powered-by"], `headers: ${JSON.stringify(h)}`);
   await shot(page, "01-landing", true);
+});
+
+await step("Content-Security-Policy is sent, and the browser really blocks injected inline scripts and handlers", async () => {
+  const res = await page.goto(BASE);
+  const csp = res.headers()["content-security-policy"] ?? "";
+  assert(/script-src[^;]*'nonce-[^']+'[^;]*'strict-dynamic'/.test(csp), `csp: ${csp.slice(0, 160)}`);
+  assert(!/script-src[^;]*'unsafe-inline'/.test(csp), "script-src allows unsafe-inline");
+  assert(/frame-ancestors 'none'/.test(csp), "no frame-ancestors");
+  const nonces = new Set();
+  for (let i = 0; i < 3; i++) nonces.add(/'nonce-([^']+)'/.exec((await page.goto(BASE)).headers()["content-security-policy"])?.[1]);
+  assert(nonces.size === 3, "nonce is not fresh per request");
+  // Simulate a real XSS bug: attacker-controlled HTML reaches the page with an inline <script> and an inline handler
+  // (neither has this request's nonce). A working CSP must stop both. (A script created by already-trusted code is
+  // allowed under 'strict-dynamic' by design, so the faithful test is injected HTML, not scripted DOM calls.)
+  expectCspViolations = true;
+  await page.route(`${BASE}/`, async (route) => {
+    const resp = await route.fetch();
+    const body = (await resp.text()).replace("</body>", '<script>window.__csp = (window.__csp || []).concat("inline-script")</script><img src="x:broken" onerror="window.__csp = (window.__csp || []).concat(\'inline-handler\')"></body>');
+    await route.fulfill({ response: resp, body, headers: { ...resp.headers(), "content-length": String(Buffer.byteLength(body)) } });
+  });
+  await page.goto(BASE);
+  await page.waitForTimeout(500);
+  const ran = (await page.evaluate(() => window.__csp)) ?? [];
+  await page.unroute(`${BASE}/`);
+  expectCspViolations = false;
+  assert(ran.length === 0, `CSP did not block: ${ran.join(",")}`);
 });
 
 await step("signed-out visit to /dashboard, /inbox, /reports redirects to /login", async () => {
@@ -161,6 +192,8 @@ await step("inbox: queue banner appears and 'Classify now' drains it", async () 
   await page.waitForSelector("text=waiting for AI classification");
   await page.click('button:has-text("Classify now")');
   await page.waitForSelector("text=Classified 2", { timeout: 30000 });
+  await page.waitForTimeout(1500); // regression: the confirmation used to vanish when the page refreshed with an empty queue
+  assert(await page.locator("text=Classified 2").isVisible(), "the 'Classified 2' confirmation disappeared");
   await page.reload();
   assert((await page.locator("text=waiting for AI classification").count()) === 0, "banner still shown");
 });
@@ -271,7 +304,7 @@ await step("last admin cannot be removed or demoted (server rule shown in the UI
 });
 
 // ----- a second, read-only user in a separate browser context
-const vctx = await browser.newContext({ viewport: { width: 1360, height: 860 } });
+const vctx = await browser.newContext({ extraHTTPHeaders: HDRS, viewport: { width: 1360, height: 860 } });
 const vpage = await vctx.newPage();
 watch(vpage, "viewer");
 await step("viewer: read-only UI and server-enforced 403 on writes", async () => {
@@ -301,7 +334,7 @@ await step("viewer can read reports and download the PDF, and Ask LOOP works", a
 });
 
 await step("a new workspace is isolated: registering shows an empty product and cannot read demo data", async () => {
-  const rctx = await browser.newContext({ viewport: { width: 1360, height: 860 } });
+  const rctx = await browser.newContext({ extraHTTPHeaders: HDRS, viewport: { width: 1360, height: 860 } });
   const rp = await rctx.newPage();
   watch(rp, "register");
   await rp.goto(`${BASE}/register`);
@@ -322,7 +355,7 @@ await step("a new workspace is isolated: registering shows an empty product and 
 });
 
 // ----- responsive checks
-const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const mctx = await browser.newContext({ extraHTTPHeaders: HDRS, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 const mpage = await mctx.newPage();
 watch(mpage, "mobile");
 await step("mobile (390px): no horizontal overflow on every main page; menu drawer works", async () => {
@@ -345,7 +378,7 @@ await step("mobile (390px): no horizontal overflow on every main page; menu draw
 });
 
 await step("tablet (820px): dashboard and report fit the screen", async () => {
-  const tctx = await browser.newContext({ viewport: { width: 820, height: 1100 } });
+  const tctx = await browser.newContext({ extraHTTPHeaders: HDRS, viewport: { width: 820, height: 1100 } });
   const tp = await tctx.newPage();
   watch(tp, "tablet");
   await login(tp, "analyst@demo.loop.test", "Demo-Analyst-2026");
@@ -353,6 +386,28 @@ await step("tablet (820px): dashboard and report fit the screen", async () => {
   assert((await tp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 1, "tablet dashboard overflows");
   await shot(tp, "14-tablet-dashboard");
   await tctx.close();
+});
+
+await step("login lockout: after 5 wrong passwords the page says so (same for an unknown email), other emails are unaffected", async () => {
+  const lctx = await browser.newContext({ extraHTTPHeaders: HDRS });
+  const lp = await lctx.newPage();
+  watch(lp, "lockout");
+  const tryLogin = async (email, pw) => { await lp.goto(`${BASE}/login`); await lp.waitForLoadState("networkidle"); await lp.fill("#email", email); await lp.fill("#password", pw); await lp.click('button[type="submit"]'); };
+  for (let i = 0; i < 5; i++) { await tryLogin("victim@e2e.test", `wrong-password-${i}`); await lp.waitForSelector("text=Email or password is incorrect."); }
+  await tryLogin("victim@e2e.test", "wrong-password-again");
+  await lp.waitForSelector("text=Too many failed attempts", { timeout: 15000 });
+  await shot(lp, "15-login-locked");
+  await tryLogin("someone.else@e2e.test", "wrong-password-1"); // a different account is not locked
+  await lp.waitForSelector("text=Email or password is incorrect.");
+  await lctx.close();
+});
+
+await step("API limit: the 11th 'update themes' request in an hour is a 429 with Retry-After", async () => {
+  let last;
+  for (let i = 0; i < 11; i++) last = await page.request.post(`${BASE}/api/ai/cluster`);
+  assert(last.status() === 429, `status ${last.status()}`);
+  assert(Number(last.headers()["retry-after"]) > 0, "no Retry-After header");
+  assert((await last.json()).error.code === "RATE_LIMITED", "wrong error code");
 });
 
 await step("logout ends the session: protected pages redirect and the API returns 401", async () => {

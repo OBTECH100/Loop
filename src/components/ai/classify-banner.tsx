@@ -48,7 +48,9 @@ export function ClassifyBanner({ pending, needsReview }: { pending: number; need
     }
   }
 
-  if (pending === 0 && needsReview === 0) return null;
+  // Stay mounted while there is a result to show: after the queue drains the page refreshes with pending = 0, and
+  // hiding the banner then would make the "Classified N" confirmation vanish the moment it appears.
+  if (pending === 0 && needsReview === 0 && !msg && !error) return null;
   return (
     <div
       className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ai-700/20 bg-ai-50 px-4 py-3 text-sm"

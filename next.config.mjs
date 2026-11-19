@@ -1,7 +1,6 @@
 /**
- * Security headers sent on every response.
- * Not included on purpose: Content-Security-Policy. Next.js inline scripts need per-request nonces and a wrong policy
- * breaks the whole app, so add one only after testing it against a deployed build (see DEPLOYMENT.md).
+ * Security headers sent on every response. The Content-Security-Policy is NOT here: it needs a fresh nonce for every
+ * request, so it is generated in src/middleware.ts (see src/lib/csp.ts).
  */
 export const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },

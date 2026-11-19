@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { buildCsp, newNonce } from "@/lib/csp";
 import { isProtectedPath } from "@/lib/routes";
 import { isSecureRequest, readSessionUserId } from "@/lib/session-token";
 
 /**
- * Redirects only (a UX convenience; real enforcement is in `withAuth` and the page guards). It reads the session
+ * Redirects, plus the Content-Security-Policy (a UX convenience; real enforcement is in `withAuth` and the page guards). It reads the session
  * without ever setting a cookie, so a prefetch or any other request can never resurrect a signed-out session.
  */
 export default async function middleware(req: NextRequest) {
@@ -13,7 +14,16 @@ export default async function middleware(req: NextRequest) {
 
   if (isProtectedPath(pathname) && !signedIn) return NextResponse.redirect(new URL("/login", req.nextUrl));
   if (signedIn && (pathname === "/login" || pathname === "/register")) return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
-  return NextResponse.next();
+
+  // A new nonce per request. Next.js reads it from the REQUEST headers and stamps it on its own inline scripts.
+  const nonce = newNonce();
+  const csp = buildCsp(nonce, process.env.NODE_ENV !== "production");
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("content-security-policy", csp);
+  const res = NextResponse.next({ request: { headers: requestHeaders } });
+  res.headers.set("content-security-policy", csp);
+  return res;
 }
 
 export const config = {
