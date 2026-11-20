@@ -143,7 +143,7 @@ const FEATURES = [
 
 export function FeatureBento() {
   return (
-    <div className="mt-10 grid gap-5 md:grid-cols-3">
+    <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
       {FEATURES.map((f, i) => (
         <Reveal key={f.title} delay={(i % 3) * 0.06} className={f.span}>
           <SpotlightCard>

@@ -30,7 +30,7 @@ export default async function SettingsPage() {
 
       <Card className="p-6">
         <h2 className="mb-4 text-[15px] font-semibold text-ink">Your account</h2>
-        <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-[9rem_1fr]">
+        <dl className="grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-[9rem_1fr]">
           <dt className="text-ink-soft">Name</dt>
           <dd className="text-ink">{ctx.name}</dd>
           <dt className="text-ink-soft">Email</dt>

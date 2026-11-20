@@ -78,7 +78,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Re
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi label="Feedback volume" value={c.total.toLocaleString()} delta={ex.totalChangePct} icon={Inbox} />
         <Kpi
           label="Complaints"
@@ -116,7 +116,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Re
         </Card>
       ) : (
         <>
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <SectionCard title="Feedback volume trends" description="Select a day to open its feedback." className="lg:col-span-2">
               <VolumeChart points={ex.points.map((x) => ({ date: x.date, count: x.total }))} />
             </SectionCard>
@@ -138,10 +138,10 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Re
             <SentimentOverTimeChart points={ex.points} />
           </SectionCard>
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <SectionCard title="Channel performance" description="Volume per channel, with the negative share highlighted.">
               <ChannelChart channels={ex.channels} />
-              <div className="mt-3 overflow-x-auto">
+              <div className="mt-3 relative overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="text-xs text-ink-soft">
                     <tr>
@@ -172,7 +172,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Re
           </div>
 
           <SectionCard title="Date comparison" description="This period against the previous period of the same length.">
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[30rem] text-left text-sm">
                 <thead className="text-xs text-ink-soft">
                   <tr>
@@ -223,7 +223,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Re
             </div>
           </SectionCard>
 
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <SectionCard title="Customer complaints" description="Latest negative feedback.">
               <QuoteList items={ex.complaints} empty="No negative feedback in this view." />
             </SectionCard>

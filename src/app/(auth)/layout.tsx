@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { ThemeToggle } from "@/components/ui/theme";
-import { Wordmark } from "@/components/ui/wordmark";
+import { LoopMark } from "@/components/ui/wordmark";
 
 /**
- * Accent colour for the auth screens only. "blue" is the LOOP brand colour used across the app; "green" matches the
- * reference design. This is the one line to change.
+ * Accent colour for the auth screens only. "blue" is the LOOP brand colour used across the app; "green" matches an
+ * earlier reference design. This is the one line to change.
  */
 const ACCENT: "blue" | "green" = "blue";
 const GREEN = {
@@ -18,22 +19,27 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <div
       style={ACCENT === "green" ? GREEN : undefined}
-      className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[linear-gradient(180deg,#EEF2FF_0%,#E2E8F0_100%)] px-4 py-8 dark:bg-none dark:bg-navy-950"
+      className="relative flex min-h-screen flex-col items-center justify-center bg-[#F4F6FA] px-4 py-6 dark:bg-navy-950"
     >
-      {/* Two soft colour glows that drift slowly behind the card. */}
+      {/* A single static wash of brand colour at the top; nothing moves. */}
       <div
-        className="pointer-events-none absolute -left-24 top-8 h-72 w-72 animate-drift rounded-full bg-brand-500/25 blur-3xl"
+        className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(60%_100%_at_50%_0%,rgb(var(--c-brand-600)/0.09),transparent)]"
         aria-hidden="true"
       />
-      <div
-        className="pointer-events-none absolute -bottom-24 -right-16 h-80 w-80 animate-drift-slow rounded-full bg-ai-500/20 blur-3xl"
-        aria-hidden="true"
-      />
-      <div className="absolute inset-x-5 top-4 flex items-center justify-between">
-        <Wordmark className="text-ink" />
-        <ThemeToggle className="rounded-lg p-2 text-ink-soft transition-colors hover:bg-surface-card/70 hover:text-ink" />
+      <div className="absolute right-4 top-4">
+        <ThemeToggle className="rounded-lg p-2 text-ink-soft transition-colors hover:bg-surface-card hover:text-ink" />
       </div>
-      <div className="relative flex w-full justify-center pt-8 sm:pt-0">{children}</div>
+
+      <div className="relative w-full max-w-[560px] space-y-5">
+        <Link href="/" aria-label="LOOP home" className="flex items-center justify-center gap-2.5 text-ink">
+          <LoopMark size={34} />
+          <span className="text-2xl font-bold tracking-tight">LOOP</span>
+        </Link>
+        {children}
+      </div>
+      <p className="relative mt-6 text-center text-xs text-ink-faint [@media(max-height:780px)]:hidden">
+        Understand your customers. Act with confidence.
+      </p>
     </div>
   );
 }

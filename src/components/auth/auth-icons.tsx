@@ -1,4 +1,4 @@
-// Small solid icons for the auth fields, and the sign-in brand marks. Drawn inline so they need no extra package.
+// Sign-in brand marks. Drawn inline so they need no extra package.
 type P = { size?: number; className?: string };
 const base = (size: number) => ({
   width: size,
@@ -7,40 +7,6 @@ const base = (size: number) => ({
   "aria-hidden": true as const,
   focusable: false as const,
 });
-
-export function MailFilled({ size = 20, className }: P) {
-  return (
-    <svg {...base(size)} className={className}>
-      <rect x="2.5" y="4.5" width="19" height="15" rx="3.5" fill="currentColor" />
-      <path
-        d="M5.5 8.6l6.5 4.6 6.5-4.6"
-        stroke="rgb(var(--c-card))"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-    </svg>
-  );
-}
-
-export function LockFilled({ size = 20, className }: P) {
-  return (
-    <svg {...base(size)} className={className}>
-      <path d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" fill="none" />
-      <rect x="4.5" y="10" width="15" height="11" rx="3" fill="currentColor" />
-    </svg>
-  );
-}
-
-export function UserFilled({ size = 20, className }: P) {
-  return (
-    <svg {...base(size)} className={className}>
-      <circle cx="12" cy="7.5" r="4.2" fill="currentColor" />
-      <path d="M3.8 20.5c0-4 3.6-6.3 8.2-6.3s8.2 2.3 8.2 6.3c0 .8-.6 1.3-1.4 1.3H5.2c-.8 0-1.4-.5-1.4-1.3z" fill="currentColor" />
-    </svg>
-  );
-}
 
 export function FacebookIcon({ size = 20, className }: P) {
   return (

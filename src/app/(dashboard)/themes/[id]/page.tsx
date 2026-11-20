@@ -59,13 +59,13 @@ export default async function ThemeDetailPage({
         <DateRangePicker range={query.range} from={flat.from as string | undefined} to={flat.to as string | undefined} />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Kpi label="Mentions" value={d.count.toLocaleString()} delta={d.changePct} />
         <Kpi label="Previous period" value={d.previousCount.toLocaleString()} hint="Same-length period before this one" />
         <Kpi label="Negative mentions" value={d.sentiment.negative.toLocaleString()} tone="negative" hint="Classified as negative" />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <SectionCard title="Historical trend" description="Mentions per day in this period." className="lg:col-span-2">
           {d.count === 0 ? (
             <p className="py-10 text-center text-sm text-ink-soft">No mentions in this period.</p>
@@ -78,7 +78,7 @@ export default async function ThemeDetailPage({
         </SectionCard>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <SectionCard title="Channels">
           {d.channels.length === 0 ? (
             <p className="text-sm text-ink-soft">No channel data for this period.</p>

@@ -109,7 +109,7 @@ export function HowItWorks() {
   }, [manual, reduce]);
 
   return (
-    <div className="mt-10 grid items-center gap-8 lg:grid-cols-2">
+    <div className="mt-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-2">
       <ol className="space-y-2" aria-label="How LOOP works">
         {STEPS.map((s, idx) => (
           <li key={s.title}>

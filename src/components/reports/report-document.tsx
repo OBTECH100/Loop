@@ -74,7 +74,7 @@ export function ReportDocument({
       </Section>
 
       <Section n={2} title="Feedback overview">
-        <dl className="grid gap-4 sm:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <dt className="text-xs text-ink-soft">Total feedback</dt>
             <dd className="text-2xl font-semibold text-ink">{content.overview.total.toLocaleString()}</dd>

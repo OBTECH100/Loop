@@ -5,14 +5,14 @@ import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { TriangleAlert } from "lucide-react";
+import { Mail, TriangleAlert } from "lucide-react";
 import { FormAlert } from "@/components/ui/field";
 import { AuthButton, AuthPasswordInput, AuthTextInput } from "@/components/auth/auth-fields";
-import { LockFilled, MailFilled } from "@/components/auth/auth-icons";
 import { SocialRow } from "@/components/auth/auth-card";
 import { FormStagger, Rise, Shake, SuccessBurst } from "@/components/auth/auth-bits";
 
 const REMEMBER_KEY = "loop.remember-email";
+
 export function LoginForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +74,7 @@ export function LoginForm() {
         }}
         noValidate
       >
-        <FormStagger className="space-y-[var(--s)]">
+        <FormStagger className="space-y-5">
           <Rise>
             <Shake trigger={error}>
               <FormAlert message={error} />
@@ -86,8 +86,8 @@ export function LoginForm() {
               name="email"
               type="email"
               label="Email address"
-              placeholder="Email address"
-              icon={MailFilled}
+              placeholder="you@company.com"
+              icon={Mail}
               autoComplete="email"
               required
               value={email}
@@ -101,13 +101,20 @@ export function LoginForm() {
                 id="password"
                 name="password"
                 label="Password"
-                placeholder="Password"
-                icon={LockFilled}
+                placeholder="Enter your password"
                 autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 error={fieldErrors.password}
+                action={
+                  <Link
+                    href="/forgot-password"
+                    className="text-[13px] font-medium text-brand-600 transition-colors hover:text-brand-700 hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                }
               />
             </div>
             <AnimatePresence>
@@ -116,15 +123,15 @@ export function LoginForm() {
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
                   exit={{ opacity: 0, height: 0 }}
-                  className="flex items-center gap-1.5 overflow-hidden px-4 pt-1.5 text-xs font-medium text-neutral-700"
+                  className="flex items-center gap-1.5 overflow-hidden pt-1.5 text-xs font-medium text-neutral-700"
                 >
                   <TriangleAlert size={13} aria-hidden="true" /> Caps Lock is on
                 </motion.p>
               )}
             </AnimatePresence>
           </Rise>
-          <Rise className="flex items-center justify-between px-1 text-[13px]">
-            <label className="flex cursor-pointer items-center gap-2 text-ink">
+          <Rise>
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm text-ink">
               <input
                 type="checkbox"
                 checked={remember}
@@ -133,22 +140,9 @@ export function LoginForm() {
               />
               Remember me
             </label>
-            <Link href="/forgot-password" className="font-medium text-ink transition-colors hover:text-brand-600">
-              Forgot Password
-            </Link>
           </Rise>
           <Rise>
-            <AuthButton loading={busy} className="mt-[calc(var(--s)*0.5)]">
-              {busy ? "Signing in…" : "Login"}
-            </AuthButton>
-          </Rise>
-          <Rise>
-            <p className="text-center text-sm text-ink-soft">
-              Don’t have an account?{" "}
-              <Link href="/register" className="font-semibold text-brand-600 hover:underline">
-                Sign Up here
-              </Link>
-            </p>
+            <AuthButton loading={busy}>{busy ? "Signing in…" : "Sign in"}</AuthButton>
           </Rise>
         </FormStagger>
       </form>

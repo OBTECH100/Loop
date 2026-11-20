@@ -73,7 +73,7 @@ export function AddFeedbackForm() {
           <Field label="What did the customer say?" htmlFor="content" error={fe("content")}>
             <textarea id="content" name="content" rows={4} required className={inputClass} />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Channel" htmlFor="channel" error={fe("channel")}>
               <select id="channel" name="channel" className={selectClass} defaultValue="SUPPORT_TICKET">
                 {CHANNELS.map((c) => (

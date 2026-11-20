@@ -218,7 +218,7 @@ export function ImportPanel() {
           </p>
           <FormAlert message={error} />
           <FormAlert message={simMsg} tone="success" />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="How many" htmlFor="sim-count">
               <select id="sim-count" name="count" defaultValue="10" className={selectClass}>
                 {[5, 10, 25, 50].map((n) => (

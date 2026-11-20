@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
+import { cn } from "@/lib/utils";
 import { usePathname, useRouter } from "next/navigation";
 import { selectClass } from "@/components/ui/field";
 import { CHANNELS, CHANNEL_LABEL } from "@/lib/labels";
@@ -24,7 +25,7 @@ export function ChannelSelect({ channel, range, from, to }: { channel?: string; 
         if (e.target.value) sp.set("channel", e.target.value);
         start(() => router.push(`${pathname}?${sp}`));
       }}
-      className={`${selectClass} w-auto`}
+      className={cn(selectClass, "w-auto")}
     >
       <option value="">All channels</option>
       {CHANNELS.map((c) => (

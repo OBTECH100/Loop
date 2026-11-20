@@ -55,7 +55,7 @@ export default async function ThemesPage({ searchParams }: { searchParams: Recor
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi label="Total themes" value={stats.total.toLocaleString()} icon={Tags} tone="ai" hint="Themes defined in this workspace" />
         <Kpi
           label="Emerging themes"
@@ -101,7 +101,7 @@ export default async function ThemesPage({ searchParams }: { searchParams: Recor
             <h2 id="cards-h" className="sr-only">
               Theme cards
             </h2>
-            <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <Stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {themes.map((t) => (
                 <StaggerItem key={t.id}>
                   <ThemeCard t={t} />
@@ -111,7 +111,7 @@ export default async function ThemesPage({ searchParams }: { searchParams: Recor
           </section>
 
           {active.length > 0 && (
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               <SectionCard title="Theme frequency" description="Mentions per theme. Select a bar to open it." className="lg:col-span-2">
                 <ThemesChart themes={active.slice(0, 8).map((t) => ({ id: t.id, name: t.name, count: t.count, negative: t.negative }))} />
               </SectionCard>

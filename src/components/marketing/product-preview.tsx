@@ -20,7 +20,7 @@ export function ProductPreview({ compact = false }: { compact?: boolean }) {
         <span className="h-2.5 w-2.5 rounded-full bg-positive-500/60" />
         <span className="ml-3 rounded-md bg-surface-card px-2 py-0.5 text-[10px] text-ink-faint">loop · dashboard · sample data</span>
       </div>
-      <div className="grid grid-cols-[56px_1fr] sm:grid-cols-[150px_1fr]">
+      <div className="grid grid-cols-1 sm:grid-cols-[150px_1fr]">
         <div className="hidden bg-navy-900 p-3 sm:block">
           <div className="mb-4 flex items-center gap-1.5 text-white">
             <LoopMark size={16} />
@@ -32,7 +32,6 @@ export function ProductPreview({ compact = false }: { compact?: boolean }) {
             </div>
           ))}
         </div>
-        <div className="bg-surface p-3 sm:hidden" />
         <div className="space-y-3 p-4">
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {[
@@ -49,7 +48,7 @@ export function ProductPreview({ compact = false }: { compact?: boolean }) {
             ))}
           </div>
           {!compact && (
-            <div className="grid gap-2.5 sm:grid-cols-[1.6fr_1fr]">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1.6fr_1fr]">
               <div className="rounded-lg border border-surface-line bg-surface-card p-3">
                 <p className="mb-1 text-[10px] font-medium text-ink">Feedback volume</p>
                 <svg viewBox="0 0 300 120" className="h-24 w-full" preserveAspectRatio="none" aria-hidden="true">

@@ -188,7 +188,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
           <Onboarding steps={steps} />
         </StaggerItem>
 
-        <StaggerItem className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StaggerItem className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <Kpi
             label="Total feedback"
             value={overview.total.toLocaleString()}
@@ -283,7 +283,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
               </section>
             </StaggerItem>
 
-            <StaggerItem className="grid gap-6 lg:grid-cols-3">
+            <StaggerItem className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               <SectionCard title="Feedback volume" description="Select a day to open that day’s feedback." className="lg:col-span-2">
                 <VolumeChart points={volume.points} />
               </SectionCard>
@@ -292,7 +292,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
               </SectionCard>
             </StaggerItem>
 
-            <StaggerItem className="grid gap-6 lg:grid-cols-3">
+            <StaggerItem className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               <SectionCard title="Top themes" description="Select a bar to open the theme." className="lg:col-span-2">
                 {themes.themes.length === 0 ? (
                   <p className="py-8 text-center text-sm text-ink-soft">
@@ -326,7 +326,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
               </SectionCard>
             </StaggerItem>
 
-            <StaggerItem className="grid gap-6 lg:grid-cols-3">
+            <StaggerItem className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               <Card className="lg:col-span-2">
                 <div className="flex items-center justify-between border-b border-surface-line px-5 py-4">
                   <h2 className="text-[15px] font-semibold text-ink">Latest feedback</h2>

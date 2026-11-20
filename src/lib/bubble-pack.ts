@@ -23,7 +23,8 @@ export function packBubbles(
     minR = 16,
     maxR = 64,
     margin = 8,
-  }: { width: number; height: number; padding?: number; minR?: number; maxR?: number; margin?: number },
+    aspect = 1.3,
+  }: { width: number; height: number; padding?: number; minR?: number; maxR?: number; margin?: number; aspect?: number },
 ): Bubble[] {
   if (items.length === 0) return [];
   const sorted = [...items].sort((a, b) => b.value - a.value || a.id.localeCompare(b.id));
@@ -37,7 +38,7 @@ export function packBubbles(
     for (let t = 0; t < 4000 && !spot; t++) {
       const ang = t * 0.42;
       const dist = 1.8 * t * 0.35;
-      const x = dist * Math.cos(ang) * 1.3; // a little wider than tall, to suit a wide canvas
+      const x = dist * Math.cos(ang) * aspect; // >1 spreads the cluster sideways for wide canvases, <1 packs it taller for phones
       const y = dist * Math.sin(ang);
       if (placed.every((p) => Math.hypot(p.x - x, p.y - y) >= p.r + r + padding)) spot = { x, y };
     }

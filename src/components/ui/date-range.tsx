@@ -91,7 +91,7 @@ export function DateRangePicker({
                 onChange={(e) => setF(e.target.value)}
                 max={t || undefined}
                 required
-                className={`${inputClass} mt-1`}
+                className={cn(inputClass, "mt-1")}
               />
             </label>
             <label className="block text-xs text-ink-soft">
@@ -102,7 +102,7 @@ export function DateRangePicker({
                 onChange={(e) => setT(e.target.value)}
                 min={f || undefined}
                 required
-                className={`${inputClass} mt-1`}
+                className={cn(inputClass, "mt-1")}
               />
             </label>
             <Button type="submit" size="sm" className="w-full">

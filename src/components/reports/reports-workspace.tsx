@@ -126,7 +126,7 @@ export function ReportsWorkspace({ reports, canCreate }: { reports: ReportRow[];
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           ["Total reports", String(reports.length), "Saved in this workspace"],
           ["Latest report", latest ? latest.title : "—", latest ? "Most recently saved" : "None yet"],
@@ -149,7 +149,7 @@ export function ReportsWorkspace({ reports, canCreate }: { reports: ReportRow[];
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[22rem_1fr]">
         <div className="space-y-6 print:hidden">
           <Card className="p-5">
             <h2 className="text-[15px] font-semibold text-ink">Generate a report</h2>

@@ -54,7 +54,7 @@ export function HeroVisual() {
         initial={{ opacity: 0, y: 16, scale: 0.95 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ delay: 1.0, duration: 0.5 }}
-        className="absolute -left-3 top-16 hidden w-52 sm:block md:-left-12"
+        className="absolute -left-3 top-16 hidden w-52 lg:-left-12 lg:block"
       >
         <div className="animate-float rounded-xl border border-surface-line bg-surface-card p-3 shadow-pop">
           <p className="flex items-center gap-1.5 text-[11px] font-medium text-ink-soft">
@@ -71,7 +71,7 @@ export function HeroVisual() {
         initial={{ opacity: 0, y: 16, scale: 0.95 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ delay: 1.25, duration: 0.5 }}
-        className="absolute -right-3 top-1/3 hidden w-48 sm:block md:-right-10"
+        className="absolute -right-3 top-1/3 hidden w-48 lg:-right-10 lg:block"
       >
         <div className="animate-float-slow rounded-xl border border-surface-line bg-surface-card p-3 shadow-pop">
           <p className="flex items-center gap-1.5 text-[11px] font-medium text-ink-soft">

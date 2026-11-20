@@ -73,7 +73,7 @@ export default async function FeedbackDetailPage({ params }: { params: { id: str
             {f.explanation}
           </p>
         )}
-        <dl className="mt-6 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-[9rem_1fr]">
+        <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-[9rem_1fr]">
           {rows.map(([k, v]) => (
             <div key={k} className="contents">
               <dt className="text-ink-soft">{k}</dt>

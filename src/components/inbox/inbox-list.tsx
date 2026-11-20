@@ -91,7 +91,7 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
       <th
         scope="col"
         aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
-        className={cn("px-4 py-2.5 font-medium", className)}
+        className={cn("px-3 py-2.5 font-medium", className)}
       >
         <button onClick={() => sortBy(k)} className="inline-flex items-center gap-1 hover:text-ink">
           {children}
@@ -121,25 +121,27 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
       )}
 
       {/* Desktop table */}
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[56rem] text-left text-sm">
+      <div className="hidden relative overflow-x-auto xl:block">
+        <table className="w-full min-w-[48rem] text-left text-sm">
           <thead className="border-b border-surface-line bg-surface text-xs uppercase tracking-wide text-ink-soft">
             <tr>
-              {canWrite && <th className="w-10 px-4 py-2.5" scope="col" />}
-              <SortHead k="customer">Customer</SortHead>
-              <th scope="col" className="px-4 py-2.5 font-medium">
+              {canWrite && <th className="w-10 px-3 py-2.5" scope="col" />}
+              <SortHead k="customer" className="hidden 2xl:table-cell">
+                Customer
+              </SortHead>
+              <th scope="col" className="min-w-[16rem] px-3 py-2.5 font-medium">
                 Feedback
               </th>
-              <th scope="col" className="px-4 py-2.5 font-medium">
+              <th scope="col" className="hidden px-3 py-2.5 font-medium 2xl:table-cell">
                 Channel
               </th>
               <SortHead k="sentiment">Sentiment</SortHead>
-              <th scope="col" className="px-4 py-2.5 font-medium">
+              <th scope="col" className="px-3 py-2.5 font-medium">
                 Theme
               </th>
               <SortHead k="status">Status</SortHead>
               <SortHead k="submittedAt">Date</SortHead>
-              <th scope="col" className="px-4 py-2.5 text-right font-medium">
+              <th scope="col" className="px-3 py-2.5 text-right font-medium">
                 Actions
               </th>
             </tr>
@@ -156,7 +158,7 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
                 className={cn("group cursor-pointer align-top transition-colors hover:bg-surface", selected.has(f.id) && "bg-brand-50/50")}
               >
                 {canWrite && (
-                  <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-3 py-3.5" onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
                       aria-label="Select feedback"
@@ -166,10 +168,10 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
                     />
                   </td>
                 )}
-                <td className="max-w-[10rem] px-4 py-3.5 text-ink-soft">
+                <td className="hidden max-w-[10rem] px-3 py-3.5 text-ink-soft 2xl:table-cell">
                   <span className="line-clamp-1">{f.customerLabel ?? "—"}</span>
                 </td>
-                <td className="max-w-md px-4 py-3.5">
+                <td className="min-w-[16rem] max-w-md px-3 py-3.5">
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -179,14 +181,17 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
                   >
                     {f.content}
                   </button>
+                  <span className="mt-1 block truncate text-xs text-ink-faint 2xl:hidden">
+                    {[f.customerLabel, CHANNEL_LABEL[f.channel]].filter(Boolean).join(" · ")}
+                  </span>
                 </td>
-                <td className="px-4 py-3.5">
+                <td className="hidden px-3 py-3.5 2xl:table-cell">
                   <Badge>{CHANNEL_LABEL[f.channel]}</Badge>
                 </td>
-                <td className="px-4 py-3.5">
+                <td className="px-3 py-3.5">
                   <SentimentBadge sentiment={f.sentiment} />
                 </td>
-                <td className="px-4 py-3.5">
+                <td className="px-3 py-3.5">
                   <div className="flex max-w-[11rem] flex-wrap gap-1">
                     {f.themes.length ? (
                       f.themes.map((t) => (
@@ -199,11 +204,11 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
                     )}
                   </div>
                 </td>
-                <td className="px-4 py-3.5">
+                <td className="px-3 py-3.5">
                   <StatusBadge status={f.status} />
                 </td>
-                <td className="whitespace-nowrap px-4 py-3.5 text-ink-soft">{format(new Date(f.submittedAt), "d MMM yyyy")}</td>
-                <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
+                <td className="whitespace-nowrap px-3 py-3.5 text-ink-soft">{format(new Date(f.submittedAt), "d MMM yyyy")}</td>
+                <td className="px-3 py-3.5" onClick={(e) => e.stopPropagation()}>
                   <div className="flex justify-end gap-1">
                     <button
                       onClick={() => setOpenId(f.id)}
@@ -230,7 +235,7 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
       </div>
 
       {/* Mobile cards */}
-      <ul className="divide-y divide-surface-line md:hidden">
+      <ul className="divide-y divide-surface-line xl:hidden">
         {rows.map((f) => (
           <li key={f.id} className="flex gap-3 px-4 py-4">
             {canWrite && (
@@ -248,6 +253,11 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
                 <SentimentBadge sentiment={f.sentiment} />
                 <StatusBadge status={f.status} />
                 <Badge>{CHANNEL_LABEL[f.channel]}</Badge>
+                {f.themes.slice(0, 2).map((t) => (
+                  <Badge key={t.theme.id} className="bg-brand-50 text-brand-700">
+                    {t.theme.name}
+                  </Badge>
+                ))}
               </div>
               <p className="mt-1.5 text-xs text-ink-faint">
                 {format(new Date(f.submittedAt), "d MMM yyyy")}
@@ -274,7 +284,7 @@ export function InboxList({ items, canWrite }: { items: InboxItem[]; canWrite: b
               aria-label="New status"
               value={bulkStatus}
               onChange={(e) => setBulkStatus(e.target.value as FeedbackStatus)}
-              className={`${selectClass} h-8 w-auto py-0 text-[13px]`}
+              className={cn(selectClass, "h-8 w-auto py-0 text-[13px]")}
             >
               {STATUSES.map((s) => (
                 <option key={s} value={s}>

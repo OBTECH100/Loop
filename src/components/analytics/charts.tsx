@@ -108,7 +108,7 @@ export function SentimentChart({ data, linkSlices = true }: { data: SentimentDat
   const visible = slices.filter((s) => s.value > 0);
   const go = (key: string) => linkSlices && key !== "unclassified" && router.push(`/inbox?sentiment=${key.toUpperCase()}`);
   return (
-    <div className="flex flex-col items-center gap-5 sm:flex-row">
+    <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-4">
       <div
         role="img"
         aria-label={`Sentiment: ${slices.map((s) => `${s.name} ${s.value}`).join(", ")}`}
@@ -141,7 +141,7 @@ export function SentimentChart({ data, linkSlices = true }: { data: SentimentDat
           <span className="text-xs text-ink-soft">items</span>
         </div>
       </div>
-      <ul className="w-full space-y-1.5 text-sm">
+      <ul className="min-w-[10rem] flex-1 space-y-1.5 text-sm">
         {slices.map((s) => (
           <li key={s.key}>
             <button

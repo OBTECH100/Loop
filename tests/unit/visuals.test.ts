@@ -60,3 +60,18 @@ describe("buildHeatmap (activity calendar)", () => {
     expect(buildHeatmap([day("2026-11-09", 0)]).weeks[0]![0]!.level).toBe(0);
   });
 });
+
+describe("packBubbles aspect", () => {
+  const items = Array.from({ length: 11 }, (_, i) => ({ id: `t${i}`, value: 1 + ((i * 5) % 7) }));
+  it("a taller aspect still never overlaps and stays inside a phone-sized canvas", () => {
+    const b = packBubbles(items, { width: 360, height: 340, minR: 20, maxR: 54, aspect: 0.8 });
+    for (let i = 0; i < b.length; i++) {
+      expect(b[i]!.x - b[i]!.r).toBeGreaterThanOrEqual(-0.01);
+      expect(b[i]!.x + b[i]!.r).toBeLessThanOrEqual(360.01);
+      expect(b[i]!.y - b[i]!.r).toBeGreaterThanOrEqual(-0.01);
+      expect(b[i]!.y + b[i]!.r).toBeLessThanOrEqual(340.01);
+      for (let j = i + 1; j < b.length; j++)
+        expect(Math.hypot(b[i]!.x - b[j]!.x, b[i]!.y - b[j]!.y)).toBeGreaterThanOrEqual(b[i]!.r + b[j]!.r - 0.01);
+    }
+  });
+});

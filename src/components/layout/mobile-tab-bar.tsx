@@ -15,7 +15,7 @@ export function MobileTabBar({ items, onMore, pathname }: { items: NavItem[]; on
     <nav
       data-app-chrome
       aria-label="Quick navigation"
-      className="fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-2xl border border-surface-line bg-surface-card/90 p-1.5 shadow-pop backdrop-blur-md lg:hidden"
+      className="fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-2xl border border-surface-line bg-surface-card/90 p-1.5 shadow-pop backdrop-blur-md lg:hidden [@media(max-height:500px)]:bottom-2 [@media(max-height:500px)]:p-1"
       style={{ marginBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
       {tabs.map((t) => {
@@ -39,7 +39,7 @@ export function MobileTabBar({ items, onMore, pathname }: { items: NavItem[]; on
               />
             )}
             <Icon size={20} aria-hidden="true" className={cn("relative", t.ai && !active && "text-ai-500")} />
-            <span className="relative">{t.label.replace("Feedback ", "")}</span>
+            <span className="relative [@media(max-height:500px)]:sr-only">{t.label.replace("Feedback ", "")}</span>
           </Link>
         );
       })}
@@ -48,7 +48,7 @@ export function MobileTabBar({ items, onMore, pathname }: { items: NavItem[]; on
         className="flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-medium text-ink-soft"
       >
         <Ellipsis size={20} aria-hidden="true" />
-        More
+        <span className="[@media(max-height:500px)]:sr-only">More</span>
       </button>
     </nav>
   );

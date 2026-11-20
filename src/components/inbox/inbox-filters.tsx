@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { cn } from "@/lib/utils";
 import { usePathname, useRouter } from "next/navigation";
 import { Loader2, Search, X } from "lucide-react";
 import { selectClass, inputClass } from "@/components/ui/field";
@@ -49,8 +50,8 @@ export function InboxFilters({ active, themes }: { active: ActiveFilters; themes
   const count = Object.values(active).filter(Boolean).length;
   return (
     <div role="search" aria-label="Filter feedback" className="mb-4 space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        <div className="relative sm:col-span-2 lg:col-span-2">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+        <div className="relative col-span-2">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
           <input
             name="q"
@@ -58,7 +59,7 @@ export function InboxFilters({ active, themes }: { active: ActiveFilters; themes
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search words, “phrases”, or customer"
             aria-label="Search feedback"
-            className={`${inputClass} h-10 pl-9 pr-9`}
+            className={cn(inputClass, "h-10 pl-9 pr-9")}
           />
           {pending ? (
             <Loader2 size={15} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-ink-faint" aria-label="Updating" />
@@ -112,29 +113,32 @@ export function InboxFilters({ active, themes }: { active: ActiveFilters; themes
           ))}
         </select>
       </div>
-      <div className="flex flex-wrap items-center gap-3 text-xs text-ink-soft">
-        <label className="flex items-center gap-2">
+      <div className="grid grid-cols-2 gap-3 text-xs text-ink-soft sm:flex sm:flex-wrap sm:items-center">
+        <label className="flex min-w-0 items-center gap-2">
           From
           <input
             type="date"
             value={active.from ?? ""}
             max={active.to || undefined}
             onChange={(e) => set("from", e.target.value)}
-            className={`${inputClass} h-9 w-auto`}
+            className={cn(inputClass, "h-9 w-full min-w-0 sm:w-auto")}
           />
         </label>
-        <label className="flex items-center gap-2">
+        <label className="flex min-w-0 items-center gap-2">
           To
           <input
             type="date"
             value={active.to ?? ""}
             min={active.from || undefined}
             onChange={(e) => set("to", e.target.value)}
-            className={`${inputClass} h-9 w-auto`}
+            className={cn(inputClass, "h-9 w-full min-w-0 sm:w-auto")}
           />
         </label>
         {count > 0 && (
-          <button onClick={() => push({})} className="ml-auto inline-flex items-center gap-1 font-medium text-brand-600 hover:underline">
+          <button
+            onClick={() => push({})}
+            className="col-span-2 inline-flex items-center gap-1 font-medium text-brand-600 hover:underline sm:ml-auto"
+          >
             <X size={13} aria-hidden="true" /> Clear {count} {count === 1 ? "filter" : "filters"}
           </button>
         )}

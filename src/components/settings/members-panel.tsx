@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { Trash2, UserPlus } from "lucide-react";
@@ -115,7 +116,7 @@ export function MembersPanel({ members, currentUserId }: { members: Member[]; cu
         </Button>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[40rem] text-left text-sm">
           <thead className="bg-surface text-xs uppercase tracking-wide text-ink-soft">
             <tr>
@@ -154,7 +155,7 @@ export function MembersPanel({ members, currentUserId }: { members: Member[]; cu
                       id={`role-${m.id}`}
                       defaultValue={m.role}
                       onChange={(e) => changeRole(m, e.target.value)}
-                      className={`${selectClass} h-8 w-auto py-0 text-[13px]`}
+                      className={cn(selectClass, "h-8 w-auto py-0 text-[13px]")}
                     >
                       {ROLES.map((r) => (
                         <option key={r} value={r}>
@@ -186,7 +187,7 @@ export function MembersPanel({ members, currentUserId }: { members: Member[]; cu
       >
         <form onSubmit={add} className="space-y-4" noValidate>
           <FormAlert message={error} />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Name" htmlFor="m-name" error={fe("name")}>
               <input id="m-name" name="name" required className={inputClass} />
             </Field>

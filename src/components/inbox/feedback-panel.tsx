@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
@@ -244,7 +245,7 @@ export function FeedbackPanel({
                 disabled={saving}
                 onChange={(e) => setStatus(e.target.value as FeedbackStatus)}
                 aria-label="Status"
-                className={`${selectClass} max-w-[12rem]`}
+                className={cn(selectClass, "max-w-[12rem]")}
               >
                 {STATUSES.map((s) => (
                   <option key={s} value={s}>

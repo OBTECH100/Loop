@@ -78,6 +78,11 @@ export function AskLoop({ canAsk }: { canAsk: boolean }) {
 
   const active = convs.find((c) => c.id === activeId) ?? null;
   useEffect(() => {
+    // Follow the conversation as it grows. An empty chat stays at the top so the welcome content is fully visible.
+    if (!active?.messages.length && !busy) {
+      scroller.current?.scrollTo({ top: 0 });
+      return;
+    }
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: reduce ? "auto" : "smooth" });
   }, [active?.messages.length, typing?.shown, busy, reduce]);
 
@@ -236,14 +241,18 @@ export function AskLoop({ canAsk }: { canAsk: boolean }) {
         <div className="flex items-start gap-2 border-b border-neutral-500/20 bg-neutral-50 px-4 py-2 text-xs text-neutral-700" role="note">
           <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
           <p>
-            <strong>Preview mode.</strong> No AI model is connected yet. Answers are plain summaries of keyword matches in your real
-            feedback, and every evidence card is a real record. Generated answers arrive with the AI release.
+            <strong>Preview mode.</strong>{" "}
+            <span className="sm:hidden">No AI model yet: answers are keyword summaries of your real feedback.</span>
+            <span className="hidden sm:inline">
+              No AI model is connected yet. Answers are plain summaries of keyword matches in your real feedback, and every evidence card is
+              a real record. Generated answers arrive with the AI release.
+            </span>
           </p>
         </div>
 
-        <div ref={scroller} className="scroll-thin flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite">
+        <div ref={scroller} className="scroll-thin flex flex-1 flex-col gap-5 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite">
           {!active || active.messages.length === 0 ? (
-            <div className="mx-auto flex h-full max-w-xl flex-col items-center justify-center text-center">
+            <div className="m-auto flex w-full max-w-xl flex-col items-center py-2 text-center">
               <AiOrb size={64} className="mb-5" />
               <h3 className="text-lg font-semibold text-ink">What would you like to know?</h3>
               <p className="mt-1 text-sm text-ink-soft">
@@ -302,7 +311,7 @@ export function AskLoop({ canAsk }: { canAsk: boolean }) {
                             {m.evidence.length === 0 ? (
                               <p className="text-sm text-ink-soft">No supporting records were found, so there is nothing to show.</p>
                             ) : (
-                              <ul className="grid gap-2 sm:grid-cols-2">
+                              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 {m.evidence.map((e) => (
                                   <li key={e.id} className="rounded-xl border border-surface-line bg-surface-card p-3 shadow-card">
                                     <p className="line-clamp-4 text-[13px] leading-snug text-ink">“{e.excerpt}”</p>

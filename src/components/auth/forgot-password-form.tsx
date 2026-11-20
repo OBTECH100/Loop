@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { Check } from "lucide-react";
 import { FormAlert } from "@/components/ui/field";
 import { AuthButton, AuthTextInput } from "@/components/auth/auth-fields";
-import { MailFilled } from "@/components/auth/auth-icons";
+import { Mail } from "lucide-react";
 import { FormStagger, Rise } from "@/components/auth/auth-bits";
 import { buttonClass } from "@/components/ui/button-styles";
 import { authButton } from "@/components/auth/auth-styles";
@@ -56,15 +56,15 @@ export function ForgotPasswordForm() {
           If that email has an account, your workspace admin can now see the request and set a temporary password. Ask them to share it,
           then log in and change it in Settings.
         </p>
-        <Link href="/login" className={buttonClass("primary", "lg", `mt-[calc(var(--s)*1.4)] ${authButton}`)}>
-          Back to Log in
+        <Link href="/login" className={buttonClass("primary", "lg", `mt-6 ${authButton}`)}>
+          Back to sign in
         </Link>
       </div>
     );
 
   return (
     <form onSubmit={onSubmit} noValidate>
-      <FormStagger className="space-y-[var(--s)]">
+      <FormStagger className="space-y-5">
         <Rise>
           <FormAlert message={error} />
         </Rise>
@@ -74,8 +74,8 @@ export function ForgotPasswordForm() {
             name="email"
             type="email"
             label="Email address"
-            placeholder="Email address"
-            icon={MailFilled}
+            placeholder="you@company.com"
+            icon={Mail}
             autoComplete="email"
             required
             value={email}
@@ -84,17 +84,7 @@ export function ForgotPasswordForm() {
           />
         </Rise>
         <Rise>
-          <AuthButton loading={busy} className="mt-[calc(var(--s)*0.5)]">
-            {busy ? "Sending…" : "Continue"}
-          </AuthButton>
-        </Rise>
-        <Rise>
-          <p className="text-center text-sm text-ink-soft">
-            Remembered it?{" "}
-            <Link href="/login" className="font-semibold text-brand-600 hover:underline">
-              Log in
-            </Link>
-          </p>
+          <AuthButton loading={busy}>{busy ? "Sending…" : "Send request"}</AuthButton>
         </Rise>
       </FormStagger>
     </form>

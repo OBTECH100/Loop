@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,7 @@ export function FeedbackActions({ id, status, redirectOnDelete }: { id: string; 
         onChange={(e) =>
           run(() => apiFetch(`/api/feedback/${id}`, { method: "PATCH", body: { status: e.target.value } }), "Status updated")
         }
-        className={`${selectClass} h-8 w-auto py-0 text-[13px]`}
+        className={cn(selectClass, "h-8 w-auto py-0 text-[13px]")}
       >
         {STATUSES.map((s) => (
           <option key={s} value={s}>

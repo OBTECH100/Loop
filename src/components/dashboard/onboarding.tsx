@@ -90,7 +90,7 @@ export function Onboarding({ steps }: { steps: Step[] }) {
                 </p>
               </div>
             </div>
-            <ul className="mt-4 grid gap-2 sm:grid-cols-3">
+            <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
               {steps.map((s) => (
                 <li key={s.id}>
                   <Link

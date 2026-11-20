@@ -1,12 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { FormAlert } from "@/components/ui/field";
 import { AuthButton, AuthPasswordInput, AuthTextInput } from "@/components/auth/auth-fields";
-import { LockFilled, MailFilled, UserFilled } from "@/components/auth/auth-icons";
+import { Mail, User } from "lucide-react";
 import { SocialRow } from "@/components/auth/auth-card";
 import { FormStagger, PasswordStrength, Rise, Shake, SuccessBurst } from "@/components/auth/auth-bits";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
@@ -87,8 +86,8 @@ export function RegisterForm() {
   return (
     <>
       <form onSubmit={onSubmit} noValidate>
-        <FormStagger className="space-y-[var(--s)]">
-          <Rise>
+        <FormStagger className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <Rise className="sm:col-span-2">
             <Shake trigger={error}>
               <FormAlert message={error} />
             </Shake>
@@ -98,8 +97,8 @@ export function RegisterForm() {
               id="name"
               name="name"
               label="Full name"
-              placeholder="Name"
-              icon={UserFilled}
+              placeholder="Jane Doe"
+              icon={User}
               autoComplete="name"
               required
               value={v.name}
@@ -113,8 +112,8 @@ export function RegisterForm() {
               name="email"
               type="email"
               label="Work email"
-              placeholder="Email address"
-              icon={MailFilled}
+              placeholder="you@company.com"
+              icon={Mail}
               autoComplete="email"
               required
               value={v.email}
@@ -122,7 +121,7 @@ export function RegisterForm() {
               error={fe("email")}
             />
             {fix && !fe("email") && (
-              <p className="px-4 pt-1.5 text-xs text-ink-soft">
+              <p className="pt-1.5 text-xs text-ink-soft">
                 Did you mean{" "}
                 <button
                   type="button"
@@ -140,27 +139,21 @@ export function RegisterForm() {
               id="password"
               name="password"
               label="Password"
-              placeholder="Password"
-              icon={LockFilled}
+              placeholder="Create a password"
               autoComplete="new-password"
               required
               value={v.password}
               onChange={set("password")}
               error={fe("password")}
             />
-            {v.password && (
-              <div className="px-2">
-                <PasswordStrength value={v.password} />
-              </div>
-            )}
+            {v.password && <PasswordStrength value={v.password} />}
           </Rise>
           <Rise>
             <AuthPasswordInput
               id="confirm"
               name="confirm"
               label="Confirm password"
-              placeholder="Confirm Password"
-              icon={LockFilled}
+              placeholder="Repeat password"
               autoComplete="new-password"
               required
               value={v.confirm}
@@ -168,25 +161,17 @@ export function RegisterForm() {
               error={fe("confirm")}
             />
           </Rise>
-          <Rise>
-            <p className="px-2 text-center text-[11.5px] leading-snug text-ink-faint">
+          <Rise className="sm:col-span-2">
+            <p className="text-center text-xs leading-snug text-ink-faint">
               Your workspace is created for you and can be renamed any time in Settings.
             </p>
           </Rise>
-          <Rise>
-            <AuthButton loading={busy}>{busy ? "Creating account…" : "Create Account"}</AuthButton>
-          </Rise>
-          <Rise>
-            <p className="text-center text-sm text-ink-soft">
-              Already have an account?{" "}
-              <Link href="/login" className="font-semibold text-brand-600 hover:underline">
-                Sign In here
-              </Link>
-            </p>
+          <Rise className="sm:col-span-2">
+            <AuthButton loading={busy}>{busy ? "Creating account…" : "Create account"}</AuthButton>
           </Rise>
         </FormStagger>
       </form>
-      <SocialRow hideBelow="medium" />
+      <SocialRow />
     </>
   );
 }

@@ -64,42 +64,58 @@ describe("public pages", () => {
     expect(html).toContain("sample");
   });
 
-  it("log in screen is the simple card: back button, title, pill fields, remember me, forgot link, one action", () => {
+  it("sign in screen is a professional card: logo, title, labelled fields, forgot link, one action, link to sign up", () => {
     const html = renderToStaticMarkup(<LoginPage />);
     for (const t of [
-      "Log in",
-      "Enter your email and password to securely access your LOOP workspace.",
-      'aria-label="Go back"',
+      "Welcome back",
+      "Sign in to your LOOP workspace to continue.",
       "Email address",
-      "Remember me",
-      "Forgot Password",
+      "Password",
+      "Forgot password?",
       'href="/forgot-password"',
-      "Login",
-      "Don’t have an account?",
-      "Sign Up here",
+      "Remember me",
+      "Sign in",
+      "New to LOOP?",
+      "Create an account",
       'href="/register"',
       'aria-label="Show password"',
     ])
       expect(html).toContain(t);
   });
 
-  it("social sign-in is shown as in the design but muted, and says so when pressed, because no provider is connected", () => {
+  it("every field has a visible label, not just a placeholder", () => {
+    for (const page of [<LoginPage key="l" />, <RegisterPage key="r" />, <ForgotPasswordPage key="f" />]) {
+      const html = renderToStaticMarkup(page);
+      const labels = [...html.matchAll(/<label for="([^"]+)"([^>]*)>/g)];
+      expect(labels.length).toBeGreaterThan(0);
+      for (const [, , attrs] of labels) expect(attrs).not.toContain("sr-only");
+    }
+  });
+
+  it("the page is calm: nothing floats, drifts or glows behind the form", () => {
     const html = renderToStaticMarkup(<LoginPage />);
-    expect(html).toContain("Or Continue With Account");
+    expect(html).not.toMatch(/animate-(drift|float|pulse-ring)/);
+  });
+
+  it("social sign-in is shown but muted, and says so when pressed, because no provider is connected", () => {
+    const html = renderToStaticMarkup(<LoginPage />);
+    expect(html).toContain("Or continue with");
     for (const n of ["Facebook", "Google", "Apple"]) expect(html).toContain(`aria-label="Continue with ${n} (coming soon)"`);
     expect(html.match(/aria-disabled="true"[^>]*aria-label="Continue with/g) ?? []).toHaveLength(3);
   });
 
-  it("the card gives its spacing room that scales with screen height instead of fixed tight gaps", () => {
-    const html = renderToStaticMarkup(<LoginPage />);
-    expect(html).toContain("--s:clamp(");
-    expect(html).toContain("space-y-[var(--s)]");
-    expect(html).not.toContain("space-y-3");
-  });
-
   it("create account screen has the four fields and no workspace-name field", () => {
     const html = renderToStaticMarkup(<RegisterPage />);
-    for (const t of ["Create Account", "Full name", "Work email", "Password", "Confirm password", "Sign In here", 'href="/login"'])
+    for (const t of [
+      "Create your account",
+      "Full name",
+      "Work email",
+      "Password",
+      "Confirm password",
+      "Create account",
+      "Already have an account?",
+      'href="/login"',
+    ])
       expect(html).toContain(t);
     expect(html).not.toContain("Workspace name");
     expect(html).toContain("renamed any time in Settings");
@@ -111,12 +127,13 @@ describe("public pages", () => {
     expect(deriveWorkspaceName("", "")).toBe("My Workspace");
   });
 
-  it("forgot password is a real form: email and Continue, and it promises only what happens (the admin is asked)", () => {
+  it("forgot password is a real form: email and a request button, and it promises only what happens (the admin is asked)", () => {
     const html = renderToStaticMarkup(<ForgotPasswordPage />);
-    expect(html).toContain("Forgot Password");
+    expect(html).toContain("Reset your password");
     expect(html).toContain('type="email"');
-    expect(html).toContain("Continue");
+    expect(html).toContain("Send request");
     expect(html).toContain("workspace admin will be asked");
+    expect(html).toContain("Back to sign in");
     expect(html).not.toMatch(/reset link|we.ll email|sent you an email/i); // there is no email service, so never claim one
   });
 });

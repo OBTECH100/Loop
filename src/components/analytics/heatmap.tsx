@@ -24,7 +24,7 @@ export function ActivityHeatmap({ points }: { points: { date: string; total: num
   return (
     <div>
       <div
-        className="overflow-x-auto pb-1"
+        className="relative overflow-x-auto pb-1"
         role="group"
         aria-label={`Activity calendar: ${total} items over ${points.length} days, busiest day ${max}`}
       >

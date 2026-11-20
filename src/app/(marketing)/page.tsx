@@ -87,7 +87,7 @@ export default function LandingPage() {
               <p className="mt-10 text-center text-xs text-ink-faint">Illustrative preview with sample numbers.</p>
             </div>
 
-            <ul className="mx-auto mt-12 grid max-w-4xl gap-4 sm:grid-cols-3">
+            <ul className="mx-auto mt-12 grid grid-cols-1 max-w-4xl gap-4 sm:grid-cols-3">
               {promises.map(({ icon: Icon, title, body }, i) => (
                 <Reveal key={title} delay={i * 0.08}>
                   <li className="flex items-start gap-3 rounded-xl border border-surface-line bg-surface-card/70 p-4 backdrop-blur">

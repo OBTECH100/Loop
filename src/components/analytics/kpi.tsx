@@ -51,7 +51,7 @@ export function Kpi({
           </span>
         )}
       </div>
-      <AnimatedValue value={value} className="mt-3 text-3xl font-semibold tracking-tight text-ink" />
+      <AnimatedValue value={value} className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:mt-3 sm:text-3xl" />
       <p className={cn("mt-2 flex items-center gap-1 text-xs", color)}>
         {hasDelta ? (
           <>
@@ -75,7 +75,7 @@ export function Kpi({
       )}
     </>
   );
-  const cls = "group/spot relative block overflow-hidden rounded-xl border border-surface-line bg-surface-card p-5 shadow-card";
+  const cls = "group/spot relative block overflow-hidden rounded-xl border border-surface-line bg-surface-card p-4 shadow-card sm:p-5";
   return href ? (
     <Link href={href} className={cn(cls, "transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-500/40 hover:shadow-pop")}>
       {body}

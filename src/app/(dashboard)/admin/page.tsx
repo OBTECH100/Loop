@@ -27,7 +27,7 @@ export default async function AdminPage() {
       <MembersPanel currentUserId={ctx.userId} members={members.map((m) => ({ ...m, createdAt: m.createdAt.toISOString() }))} />
       <Card className="p-5">
         <h2 className="text-[15px] font-semibold text-ink">Roles</h2>
-        <ul className="mt-3 grid gap-4 sm:grid-cols-3">
+        <ul className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
           {ROLE_INFO.map((r) => (
             <li key={r.role} className="space-y-1.5">
               <RoleBadge role={r.role} />

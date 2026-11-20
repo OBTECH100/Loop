@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
+import { cn } from "@/lib/utils";
 import { usePathname, useRouter } from "next/navigation";
 import { Loader2, X } from "lucide-react";
 import { DateRangePicker } from "@/components/ui/date-range";
@@ -44,7 +45,7 @@ export function AnalyticsFilters({ active, themes }: { active: Active; themes: {
         value={active.channel ?? ""}
         onChange={(e) => set("channel", e.target.value)}
         aria-label="Channel"
-        className={`${selectClass} w-auto`}
+        className={cn(selectClass, "w-auto")}
       >
         <option value="">All channels</option>
         {CHANNELS.map((c) => (
@@ -57,7 +58,7 @@ export function AnalyticsFilters({ active, themes }: { active: Active; themes: {
         value={active.sentiment ?? ""}
         onChange={(e) => set("sentiment", e.target.value)}
         aria-label="Sentiment"
-        className={`${selectClass} w-auto`}
+        className={cn(selectClass, "w-auto")}
       >
         <option value="">All sentiment</option>
         {Object.values(Sentiment).map((s) => (
@@ -70,7 +71,7 @@ export function AnalyticsFilters({ active, themes }: { active: Active; themes: {
         value={active.theme ?? ""}
         onChange={(e) => set("theme", e.target.value)}
         aria-label="Theme"
-        className={`${selectClass} w-auto max-w-[12rem]`}
+        className={cn(selectClass, "w-auto max-w-[12rem]")}
       >
         <option value="">{themes.length ? "All themes" : "No themes yet"}</option>
         {themes.map((t) => (
