@@ -156,7 +156,14 @@ describe("API limits", () => {
   });
 
   it("registration is limited per address (5 per hour), before any hashing or database writes", async () => {
-    const reg = (ip: string) => registerRoute.POST(new Request("http://localhost/api/auth/register", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify({ name: "x" }) }));
+    const reg = (ip: string) =>
+      registerRoute.POST(
+        new Request("http://localhost/api/auth/register", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": ip },
+          body: JSON.stringify({ name: "x" }),
+        }),
+      );
     for (let i = 0; i < rules.REGISTER_IP.limit; i++) expect((await reg("203.0.113.9")).status).toBe(400); // invalid payload, still counted
     const blocked = await reg("203.0.113.9");
     expect(blocked.status).toBe(429);
@@ -168,7 +175,9 @@ describe("API limits", () => {
   it("over the inline-classification budget a manually added item is still SAVED, just left in the queue", async () => {
     asUser(A.analyst.id);
     for (let i = 0; i < rules.INLINE_CLASSIFY.limit; i++) await hit(rules.INLINE_CLASSIFY, A.analyst.id);
-    const res = await json(await feedbackRoute.POST(jsonReq("POST", { content: "The export crashes every single time", channel: "SUPPORT_TICKET" })));
+    const res = await json(
+      await feedbackRoute.POST(jsonReq("POST", { content: "The export crashes every single time", channel: "SUPPORT_TICKET" })),
+    );
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ classificationStatus: "PENDING", sentiment: null });
     expect(await testPrisma.feedback.count({ where: { workspaceId: A.ws.id } })).toBe(1);

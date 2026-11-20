@@ -40,7 +40,12 @@ export async function hit(rule: Rule, subject: string, now = new Date()): Promis
   const where = { key_windowStart: { key, windowStart } };
   let count: number;
   try {
-    ({ count } = await prisma.rateLimit.upsert({ where, create: { key, windowStart, count: 1 }, update: { count: { increment: 1 } }, select: { count: true } }));
+    ({ count } = await prisma.rateLimit.upsert({
+      where,
+      create: { key, windowStart, count: 1 },
+      update: { count: { increment: 1 } },
+      select: { count: true },
+    }));
   } catch (err) {
     // two first-ever hits racing to create the row: the loser just increments the winner's row
     if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002")) throw err;
@@ -53,7 +58,10 @@ export async function hit(rule: Rule, subject: string, now = new Date()): Promis
 /** Reads the current count WITHOUT counting. Used for "failures" limits, where only failures are recorded. */
 export async function peek(rule: Rule, subject: string, now = new Date()): Promise<Verdict & { blocked: boolean }> {
   const windowStart = windowOf(now, rule.windowSeconds);
-  const row = await prisma.rateLimit.findUnique({ where: { key_windowStart: { key: keyOf(rule, subject), windowStart } }, select: { count: true } });
+  const row = await prisma.rateLimit.findUnique({
+    where: { key_windowStart: { key: keyOf(rule, subject), windowStart } },
+    select: { count: true },
+  });
   const v = verdict(rule, row?.count ?? 0, windowStart, now);
   return { ...v, blocked: v.count >= rule.limit };
 }

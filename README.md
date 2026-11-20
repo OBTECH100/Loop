@@ -17,15 +17,15 @@ All four phases are built. This table is deliberately specific about evidence, b
 | Area | Evidence | Not verified |
 |---|---|---|
 | Type safety, lint, production build | `tsc --noEmit`, `next lint` and `next build` all pass | |
-| Logic, security, data isolation | **242 automated tests** (74 unit, 109 integration, 32 security, 23 page-render, 4 performance) run against real PostgreSQL 16 + pgvector | Run through Prisma's WASM engine in the authoring sandbox. Please run `npm test` once on a normal machine |
-| The running product | **27 browser scenarios** (login, charts, search, import, classification, Ask LOOP, reports, PDF download, print view, roles, tenant isolation, logout, mobile and tablet layouts) passed in real Chromium, 3 runs in a row. See `e2e/` | One intermittent failure was seen earlier in the same step and fixed (a click before the page had loaded). Only Chromium, only Linux |
+| Logic, security, data isolation | **278 automated tests** (80 unit, 138 integration, 33 security, 23 page-render, 4 performance) run against real PostgreSQL 16 + pgvector | Run through Prisma's WASM engine in the authoring sandbox. Please run `npm test` once on a normal machine |
+| The running product | **30 browser scenarios** (login, charts, search, import, classification, Ask LOOP, reports, PDF download, print view, roles, tenant isolation, logout, login lockout, API 429, CSP enforcement, mobile and tablet layouts) passed in real Chromium, 3 runs in a row. See `e2e/` | Only Chromium, only Linux. An intermittent failure seen along the way turned out to be a real UX bug (fixed), not test flakiness |
 | Visual quality | Screenshots and the PDF were reviewed by eye and several defects fixed | Safari, Firefox, real phones |
 | Security | Tests assert 401/403/404 behaviour, cross-workspace isolation (in the API, the database and raw SQL), secret hygiene and security headers. Each guard was also **broken on purpose to prove its test fails** | No external penetration test |
 | AI features | Run end to end on an **offline mock provider**. OpenAI and Anthropic code is tested against a faked HTTP layer | **Live OpenAI/Anthropic calls have never been made.** Prompts, default models and similarity thresholds are untuned |
 | Database migration | Applied to PostgreSQL 16 + pgvector 0.6 and exercised by every test | Hand-written (Prisma's schema engine was unavailable). Run the drift check in [Database](#database) once |
 | Deployment (Vercel, Neon) | Documented in [DEPLOYMENT.md](DEPLOYMENT.md) | **Never deployed.** The demo video has not been recorded |
 
-Bugs that real-browser testing found and that are now fixed (each has a regression test): logout did not stick because Auth.js re-issued the session cookie on link prefetches; a hash collision made the offline mock answer an unrelated question; a dashboard control overflowed at tablet width; concurrent classification crashed on a duplicate-theme race.
+Bugs that real-browser testing found and that are now fixed (each has a regression test): logout did not stick because Auth.js re-issued the session cookie on link prefetches; a hash collision made the offline mock answer an unrelated question; a dashboard control overflowed at tablet width; the "Classified N" confirmation vanished the moment the queue emptied; concurrent classification crashed on a duplicate-theme race.
 
 ## Features
 
@@ -49,7 +49,7 @@ Bugs that real-browser testing found and that are now fixed (each has a regressi
 | ![PDF page 1](docs/screenshots/report-pdf-1.png) **PDF export**, page 1 | ![PDF page 2](docs/screenshots/report-pdf-2.png) **PDF export**, page 2 |
 | ![Mobile](docs/screenshots/mobile-inbox.png) **Mobile** | ![Tablet](docs/screenshots/tablet-dashboard.png) **Tablet** |
 
-More: [landing](docs/screenshots/landing.png), [reports list](docs/screenshots/reports-list.png), [settings](docs/screenshots/settings.png), [mobile menu](docs/screenshots/mobile-menu.png). The seed data is demo content, and the AI notice on screen says when the offline mock is active.
+More: [login lockout](docs/screenshots/login-locked.png), [landing](docs/screenshots/landing.png), [reports list](docs/screenshots/reports-list.png), [settings](docs/screenshots/settings.png), [mobile menu](docs/screenshots/mobile-menu.png). The seed data is demo content, and the AI notice on screen says when the offline mock is active.
 
 ## Technology stack
 
@@ -146,7 +146,7 @@ npm run dev                       # http://localhost:3000
 
 ## Database
 
-Models: `Workspace`, `User`, `Feedback`, `Theme`, `FeedbackTheme`, `Embedding`, `Report` (see `prisma/schema.prisma`).
+Models: `Workspace`, `User`, `Feedback`, `Theme`, `FeedbackTheme`, `Embedding`, `Report`, plus `RateLimit` (counters keyed by hashed identifiers; not tenant data). See `prisma/schema.prisma`.
 
 - Every tenant-owned table carries `workspaceId`. `FeedbackTheme` and `Embedding` use **composite foreign keys** such as `(feedbackId, workspaceId)`, so PostgreSQL itself rejects a link across two workspaces.
 - Unique: user email, workspace slug, `(workspaceId, name)` for themes, `(workspaceId, contentHash)` for duplicate detection.
@@ -194,7 +194,7 @@ PowerShell: `$env:DATABASE_URL="..."; npx prisma migrate deploy; $env:TEST_DATAB
 
 ## API reference
 
-All endpoints return the standard envelope. Writes need a role with the permission; wrong role → **403**; signed out → **401**; a record in another workspace → **404** (indistinguishable from "does not exist", so IDs cannot be probed). Validation errors → **400** with field details.
+All endpoints return the standard envelope. Writes need a role with the permission; wrong role → **403**; signed out → **401**; too many requests → **429** with `Retry-After`; a record in another workspace → **404** (indistinguishable from "does not exist", so IDs cannot be probed). Validation errors → **400** with field details.
 
 | Endpoint | Permission |
 |---|---|
@@ -278,10 +278,25 @@ What the guards do **not** guarantee: that a cited record truly supports the sen
 - **Sessions.** Reads are read-only: only sign-in and sign-out ever set the cookie, so a background request cannot resurrect a signed-out session. On HTTPS only the `__Secure-` cookie name is accepted.
 - **Passwords** are bcrypt-hashed; login does constant-work comparisons so response time does not reveal which emails exist.
 - **Headers:** `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS. No `X-Powered-By`.
+- **Content-Security-Policy** with a fresh nonce per request: scripts run only with that nonce (no `'unsafe-inline'`, no `'unsafe-eval'` in production), and framing, plugins, `<base>` injection and third-party connections are blocked. The browser test injects an inline script and an inline handler into a page and confirms both are blocked, and that the app runs with zero CSP violations. Styles still allow `'unsafe-inline'` because React and Recharts set inline styles. Pages are rendered per request so each can carry its nonce.
+- **Rate limiting** (PostgreSQL-backed, so it works across serverless instances; only hashed identifiers are stored): see the table below. Login limits count *failures*, use three keys so an attacker cannot lock a real user out from elsewhere, refuse before running the password hash, answer identically for unknown emails, and clear on success. Over-limit API calls get `429` with `Retry-After`. A static test fails the build if an AI-spending or signup route lacks a limit.
+
+| Limit | Rule |
+|---|---|
+| Failed sign-ins, per email + address | 5 per 15 min |
+| Failed sign-ins, per address | 30 per 15 min |
+| Failed sign-ins, per email (backstop for rotating addresses) | 50 per hour |
+| Registration, per address | 5 per hour |
+| Ask LOOP, per user | 20 per 10 min |
+| Classify queue / embeddings backfill, per user | 30 per hour each |
+| Update themes, per user | 10 per hour |
+| Manual reclassify, per user | 60 per hour |
+| Generate report, per user | 10 per hour |
+| Inline classification of manually added items, per user | 100 per hour (over it the item is still saved and queued) |
 - **Secrets** never reach the browser (a test checks client components cannot import server modules or read `process.env`). `.env` is git-ignored.
 - **Input:** every body, query and path parameter is Zod-validated; CSV size and row limits; PDF text is sanitised.
 
-Not done (see limitations): login and AI rate limiting, a Content-Security-Policy, email verification and password reset.
+Not done (see limitations): email verification and password reset.
 
 ## Demo credentials
 
@@ -300,8 +315,9 @@ See **[DEPLOYMENT.md](DEPLOYMENT.md)** for Neon/Supabase and Vercel steps, envir
 ## Known limitations
 
 - **Live AI is unverified** (see [status](#status-and-what-is-verified)). Models, prompts and thresholds are starting points.
-- **No rate limiting** on login or AI endpoints, so a signed-in user can run up provider costs and passwords can be guessed. Add limits (for example Upstash Ratelimit) before a public launch.
-- No Content-Security-Policy, email invitations, email verification or password reset. Admins create members with a temporary password.
+- **Address-based rate limits trust `X-Forwarded-For`.** On Vercel the platform sets it. Anywhere else, put LOOP behind a proxy that overwrites it, or a client can forge it to dodge the per-address limits (the per-email limits still apply). With no proxy at all (local dev) every client looks like one address, so 30 failed logins lock everyone out for 15 minutes.
+- The CSP is verified in Chromium only. Adding third-party scripts, fonts or images means extending `src/lib/csp.ts`.
+- No email invitations, email verification or password reset. Admins create members with a temporary password.
 - Registration reveals whether an email is already registered.
 - **Search** is full-text on whole words (stemmed), plus customer label; it considers at most 5,000 matches.
 - **Vector search is exact** per workspace. The HNSW index is migrated but deliberately bypassed, because it filters by workspace *after* its approximate search and could starve small workspaces. Revisit if one workspace passes about 50,000 items.

@@ -98,6 +98,24 @@ describe("code quality rules from the brief", () => {
     expect(read(join(ROOT, "src/app/api/auth/register/route.ts"))).toMatch(/withErrors\(/);
   });
 
+  it("every route that spends AI budget or creates accounts is rate limited", () => {
+    // Read-only AI endpoints and the token-protected scheduler are exempt; everything else under api/ai must call enforce().
+    const exempt = new Set(["src/app/api/ai/status/route.ts", "src/app/api/ai/themes/route.ts", "src/app/api/ai/themes/[id]/route.ts"]);
+    const mustLimit = [
+      ...src
+        .filter((f) => /src\/app\/api\/ai\/.+\/route\.ts$/.test(rel(f)))
+        .map(rel)
+        .filter((f) => !exempt.has(f)),
+      "src/app/api/feedback/[id]/classify/route.ts",
+      "src/app/api/reports/route.ts",
+      "src/app/api/auth/register/route.ts",
+    ];
+    expect(mustLimit.length).toBeGreaterThanOrEqual(7);
+    const unlimited = mustLimit.filter((f) => !/\benforce\(/.test(read(join(ROOT, f))));
+    expect(unlimited).toEqual([]);
+    expect(read(join(ROOT, "src/lib/auth.ts"))).toMatch(/peek\(/); // sign-in checks the failure limits before comparing passwords
+  });
+
   it("every database read or write of tenant data names workspaceId (static tenant-scoping check)", () => {
     const tenantModels = "feedback|theme|feedbackTheme|embedding|report|user";
     const call = new RegExp(

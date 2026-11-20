@@ -37,6 +37,8 @@ npm run typecheck && npm run lint && npm test && npm run build
 6. **AI output is untrusted.** Parse it with Zod, and verify it against facts in code before storing or showing it. Never put customer text into the system prompt.
 7. **Business logic lives in `src/services`**, not in React components or route handlers.
 8. Client components must not import server modules or read `process.env`. A test enforces it.
+9. **Anything that spends AI budget or creates accounts must be rate limited**: add a rule in `src/lib/rate-limit-rules.ts` and call `await enforce(RULE, ctx.userId)` at the top of the handler. A test fails if an AI route lacks it.
+10. **Do not weaken the CSP.** Never add `'unsafe-inline'` or `'unsafe-eval'` to `script-src`; if something is blocked, fix the cause or extend `src/lib/csp.ts` for a specific origin.
 
 ## Tests
 

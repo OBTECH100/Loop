@@ -25,7 +25,7 @@
    $env:DATABASE_URL="postgresql://…"; npx prisma migrate deploy
    ```
 
-   Expected: both migrations (`…_init`, `…_search_and_vector_indexes`) applied, no errors.
+   Expected: all three migrations (`…_init`, `…_search_and_vector_indexes`, `…_rate_limit`) applied, no errors.
 5. Optional: verify there is no schema drift (see the README "Database" section).
 6. Optional demo data: `DATABASE_URL="…" npm run db:seed`. It resets only the workspace with slug `northwind-demo` and prints the demo logins.
 
@@ -66,6 +66,8 @@ Give Preview a **separate database** (Neon branches make this cheap) and its own
 - [ ] `https://your-app/` loads; response headers include `X-Frame-Options: DENY` and `Strict-Transport-Security`, and no `X-Powered-By`.
 - [ ] Register a new workspace, land on the dashboard, log out, log back in.
 - [ ] Log out really logs out: visit `/dashboard` and you are sent to `/login`.
+- [ ] Responses carry a `Content-Security-Policy` header with a nonce, and the browser console shows **no CSP errors** on the landing, login, dashboard, inbox, themes, Ask LOOP and report pages.
+- [ ] Rate limiting works: six wrong passwords in a row for a throwaway email show "Too many failed attempts".
 - [ ] If seeded: log in as each demo role (admin / analyst / viewer). The viewer has no write controls.
 - [ ] Settings → AI shows the provider you expect. With `mock` the "Demo AI" notice appears everywhere.
 - [ ] Add a feedback item; it is classified. Import `docs/demo/demo-import.csv`; click **Classify now**.
@@ -77,11 +79,11 @@ Give Preview a **separate database** (Neon branches make this cheap) and its own
 ## 8. Before real customers (not optional)
 
 1. **Remove or re-password the demo accounts.** Their passwords are public in the README.
-2. **Rate limiting** on login and AI endpoints (for example Upstash Ratelimit). Not implemented.
-3. A **Content-Security-Policy**, tested against the deployed build. It is deliberately not included.
+2. **Rate limiting relies on `X-Forwarded-For`.** Vercel sets it. On any other host, put LOOP behind a proxy that overwrites it, or clients can forge it to evade the per-address limits.
+3. Check the **CSP** on your deployed site (it is verified in Chromium locally). If you add third-party scripts, fonts or images, extend `src/lib/csp.ts`.
 4. Password reset and email verification (not implemented), and a real invitation flow.
 5. Database **backups / point-in-time recovery** enabled at the provider, and a restore tested.
-6. A spending limit on the AI provider account.
+6. A spending limit on the AI provider account. The in-app limits cap per-user use but are not a billing safeguard.
 7. Review the privacy implications of sending customer feedback to the AI provider.
 
 ## 9. Rollback
@@ -102,3 +104,5 @@ Give Preview a **separate database** (Neon branches make this cheap) and its own
 | AI endpoints return 503 `AI_NOT_CONFIGURED` | The provider is named but its key is missing (or Anthropic lacks `EMBEDDING_PROVIDER`) |
 | Ask LOOP says "not indexed" | Embeddings come from a different model than the active provider. Run **Generate missing embeddings** |
 | `/api/cron/classify` answers 503 | `CRON_SECRET` not set (or shorter than 16 characters) |
+| Everyone is locked out of login ("Too many failed attempts") | Clients share one address (the proxy is not forwarding `X-Forwarded-For`), or an attack is in progress. Wait 15 minutes, or clear counters: `DELETE FROM "RateLimit";` |
+| The page loads but nothing is interactive, with CSP errors in the console | Something is injecting an inline script or loading a third-party resource. Extend `src/lib/csp.ts` deliberately, never with `'unsafe-inline'` for scripts |

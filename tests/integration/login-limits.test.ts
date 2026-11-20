@@ -23,7 +23,12 @@ async function attempt(email: string, password: string, ip = "203.0.113.5") {
   const res = await handlers.POST(
     new NextRequest(`${BASE}/api/auth/callback/credentials`, {
       method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded", cookie: cookieHeader(csrfRes), "x-forwarded-for": ip, "X-Auth-Return-Redirect": "1" }, // the header next-auth/react sends: JSON {url} instead of a 302
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        cookie: cookieHeader(csrfRes),
+        "x-forwarded-for": ip,
+        "X-Auth-Return-Redirect": "1",
+      }, // the header next-auth/react sends: JSON {url} instead of a 302
       body: new URLSearchParams({ csrfToken, email, password, json: "true" }),
     }),
   );
