@@ -89,7 +89,7 @@ function Visual({ step }: { step: number }) {
           transition={{ delay: i * 0.12 }}
           className="flex items-center gap-2 text-sm text-ink"
         >
-          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-positive-500 text-[10px] text-white">✓</span>
+          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-positive-solid text-[10px] text-white">✓</span>
           {a}
         </motion.p>
       ))}
@@ -128,7 +128,7 @@ export function HowItWorks() {
                 <span
                   className={cn(
                     "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors",
-                    i === idx ? "bg-brand-600 text-white" : "bg-surface-sunken text-ink-soft",
+                    i === idx ? "bg-brand-solid text-white" : "bg-surface-sunken text-ink-soft",
                   )}
                 >
                   {idx + 1}

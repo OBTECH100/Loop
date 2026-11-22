@@ -105,7 +105,7 @@ export function Onboarding({ steps }: { steps: Step[] }) {
                     <span
                       className={cn(
                         "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
-                        s.done ? "border-positive-500 bg-positive-500 text-white" : "border-surface-line text-transparent",
+                        s.done ? "border-positive-solid bg-positive-solid text-white" : "border-surface-line text-transparent",
                       )}
                     >
                       <Check size={12} aria-hidden="true" />

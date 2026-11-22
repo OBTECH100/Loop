@@ -197,7 +197,7 @@ export function ConfirmDialog({
         <button
           onClick={onConfirm}
           disabled={loading}
-          className="h-10 rounded-lg bg-negative-500 px-4 text-sm font-medium text-white hover:bg-negative-500/90 disabled:opacity-60"
+          className="h-10 rounded-lg bg-negative-solid px-4 text-sm font-medium text-white hover:bg-negative-solid/90 disabled:opacity-60"
         >
           {loading ? "Working…" : confirmLabel}
         </button>

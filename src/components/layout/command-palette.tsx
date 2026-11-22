@@ -213,7 +213,7 @@ export function CommandPalette({
                       <span
                         className={cn(
                           "flex h-7 w-7 shrink-0 items-center justify-center rounded-md",
-                          i === active ? "bg-brand-600 text-white" : "bg-surface-sunken text-ink-soft",
+                          i === active ? "bg-brand-solid text-white" : "bg-surface-sunken text-ink-soft",
                         )}
                       >
                         <Icon size={15} aria-hidden="true" />

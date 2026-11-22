@@ -13,6 +13,8 @@ const GREEN = {
   "--c-brand-500": "83 199 144",
   "--c-brand-600": "52 178 117",
   "--c-brand-700": "38 150 97",
+  "--c-brand-solid": "18 130 85",
+  "--c-brand-solid-hover": "14 112 73",
 } as React.CSSProperties;
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
