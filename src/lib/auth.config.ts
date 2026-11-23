@@ -4,7 +4,7 @@ const PROTECTED_PREFIXES = ["/dashboard", "/inbox", "/settings", "/analytics", "
 
 /**
  * Edge-safe config (no Prisma / bcrypt) shared with middleware.
- * Middleware only improves UX by redirecting; real enforcement is in `withAuth` and page guards.
+ * Middleware only improves UX by redirecting signed-out visitors; real enforcement is in `withAuth` and page guards.
  */
 export const authConfig = {
   pages: { signIn: "/login" },
@@ -15,9 +15,10 @@ export const authConfig = {
       const { pathname } = request.nextUrl;
       const signedIn = !!auth?.user;
       if (PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return signedIn;
-      if (signedIn && (pathname === "/login" || pathname === "/register")) {
-        return Response.redirect(new URL("/dashboard", request.nextUrl));
-      }
+      // /login and /register are deliberately NOT redirected here. The cookie only proves a session
+      // exists, not that the user still does (a reseeded database or a removed member leaves a stale
+      // cookie), and redirecting from here as well as from the pages created an endless loop.
+      // The pages themselves check the database and send valid sessions to the dashboard.
       return true;
     },
     jwt({ token, user }) {
@@ -26,6 +27,7 @@ export const authConfig = {
     },
     session({ session, token }) {
       if (token.userId && session.user) session.user.id = token.userId as string;
+      session.authAt = typeof token.authAt === "number" ? token.authAt : 0;
       return session;
     },
   },

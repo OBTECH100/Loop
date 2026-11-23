@@ -46,7 +46,8 @@ export async function resolveResetRequest(ctx: AuthContext, id: string) {
       select: { id: true, user: { select: { id: true, name: true, email: true } } },
     });
     if (!req) throw notFound("Reset request");
-    await tx.user.update({ where: { id: req.user.id }, data: { passwordHash } });
+    // passwordChangedAt ends any session the user already had: an admin only does this when the old password cannot be trusted.
+    await tx.user.update({ where: { id: req.user.id }, data: { passwordHash, passwordChangedAt: new Date() } });
     await tx.passwordResetRequest.update({ where: { id: req.id }, data: { resolvedAt: new Date(), resolvedById: ctx.userId } });
     return { temporaryPassword, user: req.user };
   });

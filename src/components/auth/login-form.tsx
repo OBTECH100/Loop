@@ -7,15 +7,28 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Mail, TriangleAlert } from "lucide-react";
 import { FormAlert } from "@/components/ui/field";
+import { safeRedirectPath } from "@/lib/redirect";
 import { AuthButton, AuthPasswordInput, AuthTextInput } from "@/components/auth/auth-fields";
 import { SocialRow } from "@/components/auth/auth-card";
 import { FormStagger, Rise, Shake, SuccessBurst } from "@/components/auth/auth-bits";
 
 const REMEMBER_KEY = "loop.remember-email";
 
-export function LoginForm() {
+/** `callbackUrl` is where the visitor was heading when the middleware sent them here; they land back on it after signing in. */
+export function LoginForm({
+  callbackUrl,
+  googleEnabled = false,
+  initialError = null,
+  notice = null,
+}: {
+  callbackUrl?: string;
+  googleEnabled?: boolean;
+  initialError?: string | null;
+  /** Green message, e.g. after a password reset. */
+  notice?: string | null;
+}) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -48,7 +61,12 @@ export function LoginForm() {
     const res = await signIn("credentials", { email: em, password: pw, redirect: false });
     if (!res || res.error) {
       setBusy(false);
-      return setError("Email or password is incorrect.");
+      // `code` is set by the server when sign-in is paused after too many wrong guesses.
+      return setError(
+        res?.code === "rate_limited"
+          ? "Too many failed attempts. Sign-in is paused for a few minutes. If you have forgotten your password, use “Forgot password?”."
+          : "Email or password is incorrect.",
+      );
     }
     try {
       if (remember) localStorage.setItem(REMEMBER_KEY, em);
@@ -58,7 +76,7 @@ export function LoginForm() {
     }
     setDone(true);
     setTimeout(() => {
-      router.push("/dashboard");
+      router.push(safeRedirectPath(callbackUrl, window.location.host));
       router.refresh();
     }, 900);
   }
@@ -79,6 +97,7 @@ export function LoginForm() {
             <Shake trigger={error}>
               <FormAlert message={error} />
             </Shake>
+            {!error && <FormAlert message={notice} tone="success" />}
           </Rise>
           <Rise>
             <AuthTextInput
@@ -146,7 +165,7 @@ export function LoginForm() {
           </Rise>
         </FormStagger>
       </form>
-      <SocialRow />
+      <SocialRow googleEnabled={googleEnabled} callbackUrl={callbackUrl} />
     </>
   );
 }

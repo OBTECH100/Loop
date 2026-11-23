@@ -28,6 +28,8 @@ import DashboardPage from "@/app/(dashboard)/dashboard/page";
 import LoginPage from "@/app/(auth)/login/page";
 import RegisterPage from "@/app/(auth)/register/page";
 import ForgotPasswordPage from "@/app/(auth)/forgot-password/page";
+import ResetPasswordPage from "@/app/(auth)/reset-password/page";
+import { requestPasswordResetLink } from "@/services/password-reset.service";
 import { deriveWorkspaceName } from "@/components/auth/register-form";
 import { requestPasswordReset } from "@/services/password.service";
 
@@ -64,8 +66,9 @@ describe("public pages", () => {
     expect(html).toContain("sample");
   });
 
-  it("sign in screen is a professional card: logo, title, labelled fields, forgot link, one action, link to sign up", () => {
-    const html = renderToStaticMarkup(<LoginPage />);
+  it("sign in screen is a professional card: logo, title, labelled fields, forgot link, one action, link to sign up", async () => {
+    asUser(null);
+    const html = await render(LoginPage({}));
     for (const t of [
       "Welcome back",
       "Sign in to your LOOP workspace to continue.",
@@ -83,8 +86,9 @@ describe("public pages", () => {
       expect(html).toContain(t);
   });
 
-  it("every field has a visible label, not just a placeholder", () => {
-    for (const page of [<LoginPage key="l" />, <RegisterPage key="r" />, <ForgotPasswordPage key="f" />]) {
+  it("every field has a visible label, not just a placeholder", async () => {
+    asUser(null);
+    for (const page of [await LoginPage({}), await RegisterPage(), <ForgotPasswordPage key="f" />]) {
       const html = renderToStaticMarkup(page);
       const labels = [...html.matchAll(/<label for="([^"]+)"([^>]*)>/g)];
       expect(labels.length).toBeGreaterThan(0);
@@ -92,20 +96,48 @@ describe("public pages", () => {
     }
   });
 
-  it("the page is calm: nothing floats, drifts or glows behind the form", () => {
-    const html = renderToStaticMarkup(<LoginPage />);
+  it("the page is calm: nothing floats, drifts or glows behind the form", async () => {
+    asUser(null);
+    const html = await render(LoginPage({}));
     expect(html).not.toMatch(/animate-(drift|float|pulse-ring)/);
   });
 
-  it("social sign-in is shown but muted, and says so when pressed, because no provider is connected", () => {
-    const html = renderToStaticMarkup(<LoginPage />);
+  it("social sign-in is shown but muted, and says so when pressed, because no provider is connected", async () => {
+    asUser(null);
+    const html = await render(LoginPage({}));
     expect(html).toContain("Or continue with");
     for (const n of ["Facebook", "Google", "Apple"]) expect(html).toContain(`aria-label="Continue with ${n} (coming soon)"`);
     expect(html.match(/aria-disabled="true"[^>]*aria-label="Continue with/g) ?? []).toHaveLength(3);
   });
 
-  it("create account screen has the four fields and no workspace-name field", () => {
-    const html = renderToStaticMarkup(<RegisterPage />);
+  it("when the server has Google keys, the Google button is live on sign-in and register; Facebook and Apple stay muted", async () => {
+    asUser(null);
+    process.env.AUTH_GOOGLE_ID = "id";
+    process.env.AUTH_GOOGLE_SECRET = "secret";
+    try {
+      for (const html of [await render(LoginPage({})), await render(RegisterPage())]) {
+        expect(html).toContain('aria-label="Continue with Google"');
+        expect(html).not.toContain("Continue with Google (coming soon)");
+        for (const n of ["Facebook", "Apple"]) expect(html).toContain(`aria-label="Continue with ${n} (coming soon)"`);
+        expect(html.match(/aria-disabled="true"[^>]*aria-label="Continue with/g) ?? []).toHaveLength(2);
+      }
+    } finally {
+      delete process.env.AUTH_GOOGLE_ID;
+      delete process.env.AUTH_GOOGLE_SECRET;
+    }
+  });
+
+  it("a failed Google round trip comes back to /login with a plain message", async () => {
+    asUser(null);
+    const html = await render(LoginPage({ searchParams: { error: "AccessDenied" } }));
+    expect(html).toContain("verified email");
+    expect(await render(LoginPage({ searchParams: { error: "OAuthCallbackError" } }))).toContain("could not be completed");
+    expect(await render(LoginPage({}))).not.toContain("could not be completed");
+  });
+
+  it("create account screen has the four fields and no workspace-name field", async () => {
+    asUser(null);
+    const html = await render(RegisterPage());
     for (const t of [
       "Create your account",
       "Full name",
@@ -119,6 +151,23 @@ describe("public pages", () => {
       expect(html).toContain(t);
     expect(html).not.toContain("Workspace name");
     expect(html).toContain("renamed any time in Settings");
+  });
+
+  it("a genuinely signed-in user is sent past the sign-in and register screens", async () => {
+    await as("ANALYST");
+    await expect(LoginPage({})).rejects.toThrow("NEXT_REDIRECT:/dashboard");
+    await expect(RegisterPage()).rejects.toThrow("NEXT_REDIRECT:/dashboard");
+    await expect(LoginPage({ searchParams: { callbackUrl: "/inbox?status=NEW" } })).rejects.toThrow("NEXT_REDIRECT:/inbox?status=NEW");
+    await expect(LoginPage({ searchParams: { callbackUrl: "https://evil.example/steal" } })).rejects.toThrow("NEXT_REDIRECT:/dashboard");
+  });
+
+  it("a STALE session (cookie for a user that no longer exists, e.g. after a reseed) still shows the sign-in form instead of looping", async () => {
+    asUser("user-that-was-deleted-by-a-reseed");
+    const login = await render(LoginPage({}));
+    expect(login).toContain("Welcome back");
+    expect(await render(RegisterPage())).toContain("Create your account");
+    // ...and the guarded pages send that same visitor to /login, which now renders, so there is no redirect loop.
+    await expect(DashboardPage({ searchParams: {} })).rejects.toThrow("NEXT_REDIRECT:/login");
   });
 
   it("derives a sensible workspace name from the email domain, or the first name for free email", () => {
@@ -245,5 +294,55 @@ describe("dashboard focus and setup", () => {
     expect(html).toContain(DEMO_USERS.find((d) => d.role === "VIEWER")!.email);
     expect(html).toContain("Set temporary password");
     expect(html).toContain("LOOP cannot send email yet");
+  });
+});
+
+describe("forgot and reset password screens", () => {
+  it("without an email service the forgot page is honest that an admin will help", async () => {
+    vi.stubEnv("SMTP_HOST", "");
+    const html = await render(ForgotPasswordPage());
+    expect(html).toContain("workspace admin");
+    expect(html).toContain("Send request");
+    expect(html).not.toContain("Send reset link");
+    vi.unstubAllEnvs();
+  });
+
+  it("with an email service it promises a link by email instead", async () => {
+    vi.stubEnv("SMTP_HOST", "smtp.example.com");
+    vi.stubEnv("MAIL_FROM", "LOOP <no-reply@example.com>");
+    const html = await render(ForgotPasswordPage());
+    expect(html).toContain("send you a link");
+    expect(html).toContain("Send reset link");
+    expect(html).not.toContain("workspace admin");
+    vi.unstubAllEnvs();
+  });
+
+  it("the reset page shows the new-password form for a live link, with two labelled fields and one action", async () => {
+    const u = await testPrisma.user.findUniqueOrThrow({ where: { email: DEMO_USERS[0]!.email } });
+    vi.stubEnv("NODE_ENV", "development");
+    const url = (await requestPasswordResetLink(u.email)).devResetUrl!;
+    vi.unstubAllEnvs();
+    const token = new URL(url).searchParams.get("token")!;
+    const html = await render(ResetPasswordPage({ searchParams: { token } }));
+    expect(html).toContain("Choose a new password");
+    expect(html).toContain("New password");
+    expect(html).toContain("Confirm new password");
+    expect(html).toContain("Update password");
+  });
+
+  it("the reset page shows a friendly dead end, with a way to ask again, for a missing, wrong or used link", async () => {
+    for (const searchParams of [{}, { token: "not-a-real-token-at-all-000000" }, { token: ["a", "b"] as unknown as string }]) {
+      const html = await render(ResetPasswordPage({ searchParams }));
+      expect(html).toContain("This link has expired");
+      expect(html).toContain('href="/forgot-password"');
+      expect(html).not.toContain("Update password");
+    }
+  });
+
+  it("sign in shows the green confirmation after a reset, and the pause message is wired to the form", async () => {
+    asUser(null);
+    const html = await render(LoginPage({ searchParams: { reset: "1" } }));
+    expect(html).toContain("Your password was updated");
+    expect(await render(LoginPage({}))).not.toContain("Your password was updated");
   });
 });

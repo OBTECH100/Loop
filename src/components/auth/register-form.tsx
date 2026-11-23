@@ -10,8 +10,10 @@ import { SocialRow } from "@/components/auth/auth-card";
 import { FormStagger, PasswordStrength, Rise, Shake, SuccessBurst } from "@/components/auth/auth-bits";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
 import { registerSchema } from "@/lib/validations/auth";
+import { deriveWorkspaceName } from "@/lib/workspace-name";
 
-const FREE = new Set(["gmail", "yahoo", "hotmail", "outlook", "icloud", "proton", "protonmail", "live", "aol", "gmx"]);
+export { deriveWorkspaceName };
+
 const TYPOS: Record<string, string> = {
   "gmial.com": "gmail.com",
   "gmai.com": "gmail.com",
@@ -29,18 +31,8 @@ function emailFix(email: string) {
   return local && domain && TYPOS[domain] ? `${local}@${TYPOS[domain]}` : null;
 }
 
-/**
- * The form asks only for what a person expects. The workspace is created for them from their company email
- * domain (or their first name) and can be renamed any time in Settings.
- */
-export function deriveWorkspaceName(name: string, email: string) {
-  const domain = email.split("@")[1]?.split(".")[0];
-  if (domain && domain.length >= 2 && !FREE.has(domain.toLowerCase())) return domain[0]!.toUpperCase() + domain.slice(1);
-  const first = name.trim().split(/\s+/)[0];
-  return first && first.length >= 1 ? `${first}'s Workspace` : "My Workspace";
-}
-
-export function RegisterForm() {
+/** The form asks only for what a person expects; the workspace is created for them (see deriveWorkspaceName). */
+export function RegisterForm({ googleEnabled = false }: { googleEnabled?: boolean }) {
   const router = useRouter();
   const [v, setV] = useState({ name: "", email: "", password: "", confirm: "" });
   const [errors, setErrors] = useState<Record<string, string[]>>({});
@@ -171,7 +163,7 @@ export function RegisterForm() {
           </Rise>
         </FormStagger>
       </form>
-      <SocialRow />
+      <SocialRow googleEnabled={googleEnabled} />
     </>
   );
 }

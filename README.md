@@ -76,11 +76,59 @@ Requires Node 20+ and Docker (or any PostgreSQL 15+ with the `vector` extension)
 ```bash
 npm install
 cp .env.example .env            # then set AUTH_SECRET:  openssl rand -base64 32
-docker compose up -d            # PostgreSQL + pgvector on :5432
+docker compose up -d            # PostgreSQL + pgvector on localhost:5433 (matches .env.example)
 npm run db:deploy               # applies prisma/migrations (creates tables, pgvector, indexes)
 npm run db:seed                 # demo workspace + 3 users + sample feedback
-npm run dev                     # http://localhost:3000
+npm run dev                     # http://localhost:3000  (if you use another port, set AUTH_URL to match)
 ```
+
+**Signing in:** open `/login` and use a demo account below, or create your own at `/register`. Registering creates a workspace and makes you its Admin. Visiting a protected page while signed out sends you to `/login` and brings you back to that page after you sign in. After pulling this update run `npm install` and `npm run db:deploy` (it adds the reset-token and rate-limit tables). Re-running `npm run db:seed` recreates the demo users, so a browser that was signed in before the reseed simply sees the sign-in screen again; sign in once more.
+
+## Authentication & security
+
+| Flow | How it works |
+| --- | --- |
+| Sign up | `/register` creates your account and a workspace, makes you its Admin, and signs you in. |
+| Sign in | `/login` (email + password, or Google). Lands on the page you were heading to, otherwise the dashboard. |
+| Forgot password | `/forgot-password`. With email configured you are sent a one-hour, single-use link. Without it, the request goes to your workspace admin (Administration, Password requests), who sets a temporary password. |
+| Reset password | `/reset-password?token=...` (the link from the email). Choose a new password; every device signed in before the reset is signed out. |
+
+**Rate limiting** (stored in PostgreSQL, so it holds on Vercel's many serverless instances; only hashes of emails/IPs are kept):
+
+| What | Limit | Then |
+| --- | --- | --- |
+| Wrong passwords, per person + device | 5 per 15 min | sign-in paused (the real owner on another device is unaffected) |
+| Wrong passwords, per email (all devices) | 20 per hour | paused |
+| Wrong passwords, per device (all emails) | 30 per 15 min | paused |
+| Sign-ups, per device | 10 per hour | `429` with `Retry-After` |
+| Forgot-password requests, per device | 10 per hour | `429` |
+| Reset emails, per address | 3 per hour | silently ignored, so nobody can flood an inbox or learn who has an account |
+| Reset-password attempts, per device | 10 per 15 min | `429` |
+
+**Other protections:** passwords hashed with bcrypt (cost 12); reset tokens are 256-bit random, stored only as a SHA-256 hash, single-use, and expire in 60 minutes; reset links are built from `AUTH_URL`, never from the request; the forgot-password answer is identical whether or not the email exists; the reset page sends no Referer and is never cached; sessions are signed JWTs re-checked against the database on every request (a removed or demoted user loses access immediately); responses carry `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and HSTS.
+
+**Behind a proxy:** limits identify a device by the first `X-Forwarded-For` address, which Vercel sets itself. If you host elsewhere, make sure your proxy overwrites that header, or anyone could dodge the per-device limits by forging it.
+
+### Email for password reset (optional)
+
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` in `.env` (and in Vercel). For Gmail: enable 2-step verification, create an *App password*, use `smtp.gmail.com`, port `587`, your address as `SMTP_USER`, and the app password as `SMTP_PASS`. If sending ever fails, LOOP quietly falls back to the admin-assisted request, so nobody is stuck. Under `npm run dev` with no email set, the forgot-password screen shows the reset link directly so you can test it.
+
+### Google sign-in
+
+Optional. With both keys set, the **Google** button on `/login` and `/register` works; without them it stays muted and the rest of the app is unaffected.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/) create a project, then **APIs & Services → OAuth consent screen** (External is fine for testing; add your own Google address as a test user).
+2. **Credentials → Create credentials → OAuth client ID → Web application.** Under *Authorised redirect URIs* add one entry per place you run LOOP, exactly:
+   - `http://localhost:3000/api/auth/callback/google` (use your real port if it differs, e.g. 3001)
+   - `https://YOUR-APP.vercel.app/api/auth/callback/google`
+3. Put the client ID and secret in `.env` (and in Vercel → Settings → Environment Variables):
+   ```
+   AUTH_GOOGLE_ID="....apps.googleusercontent.com"
+   AUTH_GOOGLE_SECRET="..."
+   ```
+4. Restart `npm run dev`. `AUTH_URL` must match the address in your browser.
+
+How accounts work: Google must report the email as verified, otherwise sign-in is refused. A **new** email gets its own workspace and becomes its Admin (same as registering). An email that **already exists** (for example a teammate an admin added) signs into that same account and keeps its role and workspace. Google users have no LOOP password; if one is ever wanted, an admin can issue a temporary password from Administration.
 
 ### Demo credentials (seeded, demo-only)
 

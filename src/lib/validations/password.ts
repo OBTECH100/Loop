@@ -11,3 +11,8 @@ export const changePasswordSchema = z
     newPassword: passwordSchema,
   })
   .refine((v) => v.currentPassword !== v.newPassword, { message: "Choose a password you have not used just now.", path: ["newPassword"] });
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(20, "This reset link is incomplete.").max(200),
+  password: passwordSchema,
+});

@@ -21,8 +21,11 @@ export async function getAuthContext(): Promise<AuthContext | null> {
   if (!userId) return null;
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, workspaceId: true, role: true, name: true, email: true },
+    select: { id: true, workspaceId: true, role: true, name: true, email: true, passwordChangedAt: true },
   });
   if (!user) return null;
+  // A password reset ends every session that was signed in before it. Seconds, not milliseconds, so signing in right
+  // after the reset is never mistaken for an old session.
+  if (user.passwordChangedAt && (session.authAt ?? 0) < Math.floor(user.passwordChangedAt.getTime() / 1000)) return null;
   return { userId: user.id, workspaceId: user.workspaceId, role: user.role, name: user.name, email: user.email };
 }

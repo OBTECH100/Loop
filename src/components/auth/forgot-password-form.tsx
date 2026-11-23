@@ -14,15 +14,17 @@ import { apiFetch, ClientApiError } from "@/lib/client-api";
 import { forgotPasswordSchema } from "@/lib/validations/password";
 
 /**
- * There is no email service behind LOOP yet, so this does not send a link. It asks the workspace admin, who sees the
- * request in Administration and can set a temporary password. The answer is the same whether or not the email exists.
+ * With an email service configured (SMTP_* settings) this emails a one-hour reset link. Without one it asks the workspace
+ * admin, who sees the request in Administration and can set a temporary password. The answer is the same whether or not
+ * the email has an account. In local development only, the server also hands back the link so it can be tried without email.
  */
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ emailEnabled = false }: { emailEnabled?: boolean }) {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [devUrl, setDevUrl] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -32,7 +34,8 @@ export function ForgotPasswordForm() {
     setFieldError(undefined);
     setBusy(true);
     try {
-      await apiFetch("/api/auth/forgot-password", { method: "POST", body: parsed.data });
+      const res = await apiFetch<{ devResetUrl?: string }>("/api/auth/forgot-password", { method: "POST", body: parsed.data });
+      setDevUrl(res?.devResetUrl ?? null);
       setSent(true);
     } catch (err) {
       setError(err instanceof ClientApiError ? err.message : "Could not reach the server. Check your connection and try again.");
@@ -51,11 +54,21 @@ export function ForgotPasswordForm() {
         >
           <Check size={28} aria-hidden="true" />
         </motion.span>
-        <h2 className="mt-4 text-lg font-semibold text-ink">Request sent</h2>
+        <h2 className="mt-4 text-lg font-semibold text-ink">{emailEnabled ? "Check your email" : "Request sent"}</h2>
         <p className="mx-auto mt-1.5 max-w-[19rem] text-sm leading-relaxed text-ink-soft">
-          If that email has an account, your workspace admin can now see the request and set a temporary password. Ask them to share it,
-          then log in and change it in Settings.
+          {emailEnabled
+            ? "If that email has an account, we’ve sent a link to reset your password. It works once and expires in an hour. Check your spam folder if it doesn’t arrive."
+            : "If that email has an account, your workspace admin can now see the request and set a temporary password. Ask them to share it, then log in and change it in Settings."}
         </p>
+        {devUrl && (
+          <div className="mx-auto mt-4 max-w-[19rem] rounded-lg border border-neutral-200 bg-surface-sunken p-3 text-left text-xs leading-relaxed text-ink-soft">
+            <p className="font-semibold text-ink">Development mode</p>
+            <p className="mt-1">No email server is set up here, so use this link instead. It is only shown while running locally.</p>
+            <a href={devUrl} className="mt-2 block break-all font-medium text-brand-600 hover:underline">
+              Choose a new password
+            </a>
+          </div>
+        )}
         <Link href="/login" className={buttonClass("primary", "lg", `mt-6 ${authButton}`)}>
           Back to sign in
         </Link>
@@ -84,7 +97,7 @@ export function ForgotPasswordForm() {
           />
         </Rise>
         <Rise>
-          <AuthButton loading={busy}>{busy ? "Sending…" : "Send request"}</AuthButton>
+          <AuthButton loading={busy}>{busy ? "Sending…" : emailEnabled ? "Send reset link" : "Send request"}</AuthButton>
         </Rise>
       </FormStagger>
     </form>

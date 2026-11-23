@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { ZodError, type ZodTypeAny, type z } from "zod";
-import { ApiError, badRequest, forbidden, unauthorized } from "@/lib/errors";
+import { ApiError, RateLimitError, badRequest, forbidden, unauthorized } from "@/lib/errors";
 import { can, type Permission } from "@/lib/permissions";
 import { getAuthContext, type AuthContext } from "@/lib/session";
 
@@ -10,6 +10,12 @@ export const ok = <T>(data: T, status = 200) => NextResponse.json({ data }, { st
 export const created = <T>(data: T) => ok(data, 201);
 
 export function errorResponse(err: unknown): NextResponse {
+  if (err instanceof RateLimitError) {
+    return NextResponse.json(
+      { error: { code: err.code, message: err.message } },
+      { status: 429, headers: { "Retry-After": String(err.retryAfterSec) } },
+    );
+  }
   if (err instanceof ApiError) {
     return NextResponse.json({ error: { code: err.code, message: err.message, details: err.details } }, { status: err.status });
   }
