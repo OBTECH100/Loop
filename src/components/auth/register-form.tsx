@@ -10,6 +10,7 @@ import { SocialRow } from "@/components/auth/auth-card";
 import { FormStagger, PasswordStrength, Rise, Shake, SuccessBurst } from "@/components/auth/auth-bits";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
 import { registerSchema } from "@/lib/validations/auth";
+import { VerifyPending } from "@/components/auth/verify-pending";
 import { deriveWorkspaceName } from "@/lib/workspace-name";
 
 export { deriveWorkspaceName };
@@ -39,9 +40,12 @@ export function RegisterForm({ googleEnabled = false }: { googleEnabled?: boolea
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [pending, setPending] = useState<{ email: string; emailSent: boolean; devUrl: string | null } | null>(null);
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setV((s) => ({ ...s, [k]: e.target.value }));
   const fe = (k: string) => errors[k]?.[0];
   const fix = emailFix(v.email);
+
+  if (pending) return <VerifyPending email={pending.email} emailSent={pending.emailSent} devUrl={pending.devUrl} />;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,7 +60,12 @@ export function RegisterForm({ googleEnabled = false }: { googleEnabled?: boolea
 
     setBusy(true);
     try {
-      await apiFetch("/api/auth/register", { method: "POST", body });
+      const created = await apiFetch<{ verificationRequired?: boolean; emailSent?: boolean; devVerifyUrl?: string }>("/api/auth/register", { method: "POST", body });
+      if (created?.verificationRequired) {
+        // The account exists but must be confirmed by email before the first sign-in.
+        setPending({ email: body.email, emailSent: !!created.emailSent, devUrl: created.devVerifyUrl ?? null });
+        return;
+      }
       const res = await signIn("credentials", { email: body.email, password: body.password, redirect: false });
       if (!res || res.error) throw new ClientApiError("Your account was created, but automatic login failed. Please log in.", 500);
       setDone(true);

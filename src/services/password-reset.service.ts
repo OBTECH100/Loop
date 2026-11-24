@@ -84,7 +84,9 @@ export async function resetPasswordWithToken(token: string, newPassword: string)
   await prisma.$transaction(async (tx) => {
     const claimed = await tx.passwordResetToken.updateMany({ where: { id: row.id, usedAt: null, expiresAt: { gt: now } }, data: { usedAt: now } });
     if (claimed.count !== 1) throw invalidLink();
-    await tx.user.update({ where: { id: row.userId }, data: { passwordHash, passwordChangedAt: now } });
+    // The link went to the person's inbox, so using it also proves they control this email.
+    const owner = await tx.user.findUniqueOrThrow({ where: { id: row.userId }, select: { emailVerifiedAt: true } });
+    await tx.user.update({ where: { id: row.userId }, data: { passwordHash, passwordChangedAt: now, emailVerifiedAt: owner.emailVerifiedAt ?? now } });
     await tx.passwordResetToken.deleteMany({ where: { userId: row.userId, usedAt: null } });
     await tx.passwordResetRequest.updateMany({ where: { userId: row.userId, resolvedAt: null }, data: { resolvedAt: now } });
   });

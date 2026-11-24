@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Mail, TriangleAlert } from "lucide-react";
 import { FormAlert } from "@/components/ui/field";
 import { safeRedirectPath } from "@/lib/redirect";
+import { DevLink, useResendVerification } from "@/components/auth/verify-pending";
 import { AuthButton, AuthPasswordInput, AuthTextInput } from "@/components/auth/auth-fields";
 import { SocialRow } from "@/components/auth/auth-card";
 import { FormStagger, Rise, Shake, SuccessBurst } from "@/components/auth/auth-bits";
@@ -36,6 +37,8 @@ export function LoginForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [caps, setCaps] = useState(false);
+  const [unverified, setUnverified] = useState(false);
+  const again = useResendVerification(email.trim().toLowerCase());
 
   useEffect(() => {
     try {
@@ -55,12 +58,17 @@ export function LoginForm({
     if (!pw) fe.password = "Enter your password.";
     setFieldErrors(fe);
     setError(null);
+    setUnverified(false);
     if (Object.keys(fe).length) return;
 
     setBusy(true);
     const res = await signIn("credentials", { email: em, password: pw, redirect: false });
     if (!res || res.error) {
       setBusy(false);
+      if (res?.code === "email_not_verified") {
+        setUnverified(true);
+        return setError("Please confirm your email first. We sent you a link when you signed up.");
+      }
       // `code` is set by the server when sign-in is paused after too many wrong guesses.
       return setError(
         res?.code === "rate_limited"
@@ -98,6 +106,15 @@ export function LoginForm({
               <FormAlert message={error} />
             </Shake>
             {!error && <FormAlert message={notice} tone="success" />}
+            {unverified && (
+              <div className="mt-2 text-sm">
+                <button type="button" onClick={again.resend} disabled={again.busy} className="font-medium text-brand-600 hover:underline disabled:opacity-60">
+                  {again.busy ? "Sending…" : "Resend the confirmation email"}
+                </button>
+                {again.message && <p role={again.failed ? "alert" : "status"} className={again.failed ? "mt-1 text-negative-700" : "mt-1 text-positive-700"}>{again.message}</p>}
+                {again.devUrl && <DevLink url={again.devUrl} />}
+              </div>
+            )}
           </Rise>
           <Rise>
             <AuthTextInput

@@ -74,12 +74,15 @@ model User {
   updatedAt    DateTime @updatedAt
   // Set when a password is reset. Any session signed in before this moment stops working (see getAuthContext).
   passwordChangedAt DateTime?
+  // When the owner proved they control this email (clicked the emailed link, signed in with Google, or reset a password by email).
+  emailVerifiedAt   DateTime?
 
   workspace      Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   reports        Report[]
   resetRequests  PasswordResetRequest[] @relation("ResetRequester")
   resolvedResets PasswordResetRequest[] @relation("ResetResolver")
   resetTokens    PasswordResetToken[]
+  verifyTokens   EmailVerificationToken[]
 
   @@index([workspaceId])
   @@index([workspaceId, role])
@@ -236,4 +239,18 @@ model RateLimit {
   resetAt DateTime
 
   @@index([resetAt])
+}
+
+// One-time "confirm your email" links. Same rules as password reset links: only the SHA-256 is stored, single use, expiring.
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

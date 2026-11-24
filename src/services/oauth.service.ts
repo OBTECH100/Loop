@@ -23,8 +23,12 @@ export const isUsableGoogleProfile = (p: GoogleProfile): p is GoogleProfile & { 
  */
 export async function resolveGoogleUser(profile: GoogleProfile & { email: string }): Promise<{ id: string; created: boolean }> {
   const email = profile.email.trim().toLowerCase();
-  const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (existing) return { id: existing.id, created: false };
+  const existing = await prisma.user.findUnique({ where: { email }, select: { id: true, emailVerifiedAt: true } });
+  if (existing) {
+    // Google just proved this person controls the address, which is exactly what email confirmation is for.
+    if (!existing.emailVerifiedAt) await prisma.user.update({ where: { id: existing.id }, data: { emailVerifiedAt: new Date() } });
+    return { id: existing.id, created: false };
+  }
 
   const name = (profile.name?.trim() || email.split("@")[0]!).slice(0, 80);
   const passwordHash = await bcrypt.hash(randomBytes(32).toString("hex"), 12);
@@ -32,7 +36,7 @@ export async function resolveGoogleUser(profile: GoogleProfile & { email: string
   try {
     const user = await prisma.$transaction(async (tx) => {
       const workspace = await tx.workspace.create({ data: { name: workspaceName, slug: uniqueSlug(workspaceName) } });
-      return tx.user.create({ data: { name, email, passwordHash, role: Role.ADMIN, workspaceId: workspace.id }, select: { id: true } });
+      return tx.user.create({ data: { name, email, passwordHash, role: Role.ADMIN, workspaceId: workspace.id, emailVerifiedAt: new Date() }, select: { id: true } });
     });
     return { id: user.id, created: true };
   } catch (err) {

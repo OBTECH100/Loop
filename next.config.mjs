@@ -17,6 +17,7 @@ const nextConfig = {
       { source: "/:path*", headers: securityHeaders },
       // Pages that carry or follow a secret must never be stored by the browser or a shared cache.
       { source: "/reset-password", headers: [{ key: "Cache-Control", value: "no-store" }, { key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/verify-email", headers: [{ key: "Cache-Control", value: "no-store" }, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
     ];
   },

@@ -64,7 +64,7 @@ export async function seedDemoWorkspace(prisma: PrismaClient, now = new Date()) 
   for (const u of DEMO_USERS) {
     await prisma.user.deleteMany({ where: { email: u.email } }); // in case it exists elsewhere
     await prisma.user.create({
-      data: { name: u.name, email: u.email, role: u.role, workspaceId: ws.id, passwordHash: await bcrypt.hash(u.password, 10) },
+      data: { name: u.name, email: u.email, role: u.role, workspaceId: ws.id, passwordHash: await bcrypt.hash(u.password, 10), emailVerifiedAt: new Date() },
     });
   }
 

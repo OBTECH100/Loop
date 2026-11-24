@@ -8,6 +8,7 @@ import { loginSchema } from "@/lib/validations/auth";
 import { prisma } from "@/lib/prisma";
 import { clear, clientIp, hit, isBlocked, loginRules } from "@/lib/rate-limit";
 import { googleEnabled } from "@/lib/google-config";
+import { verificationRequired } from "@/lib/verification-config";
 import { isUsableGoogleProfile, resolveGoogleUser } from "@/services/oauth.service";
 
 // Compared against when the email is unknown, so response time does not reveal which emails exist.
@@ -16,6 +17,11 @@ const DUMMY_HASH = "$2b$12$Gd6ZrwYU8gYqy3IU.ELv.u9gZ/86GJ6ZUMfw/D.Ku0NdegrQ/g6x6
 /** Thrown when sign-in is paused for too many wrong guesses. The browser gets `code: "rate_limited"` and shows a clear message. */
 class RateLimitedSignin extends CredentialsSignin {
   code = "rate_limited";
+}
+
+/** Correct password, but the email has not been confirmed yet. The form offers to resend the link. */
+class EmailNotVerifiedSignin extends CredentialsSignin {
+  code = "email_not_verified";
 }
 
 /**
@@ -66,6 +72,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         }
         await clear(rules[0]!); // a correct password wipes this person's failure count on this device
+        // Checked only AFTER the password is right, so this answer never reveals anything to someone guessing.
+        if (verificationRequired() && !user.emailVerifiedAt) throw new EmailNotVerifiedSignin();
         return { id: user.id, name: user.name, email: user.email };
       },
     }),

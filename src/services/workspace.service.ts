@@ -55,7 +55,8 @@ export async function addMember(ctx: AuthContext, input: { name: string; email: 
   try {
     // workspaceId comes from the session, never from the request body.
     return await prisma.user.create({
-      data: { name: input.name, email: input.email, role: input.role, passwordHash, workspaceId: ctx.workspaceId },
+      // An admin adding a teammate vouches for the address, so it counts as confirmed (they have no link to wait for).
+      data: { name: input.name, email: input.email, role: input.role, passwordHash, workspaceId: ctx.workspaceId, emailVerifiedAt: new Date() },
       select: memberSelect,
     });
   } catch (err) {

@@ -29,6 +29,7 @@ import LoginPage from "@/app/(auth)/login/page";
 import RegisterPage from "@/app/(auth)/register/page";
 import ForgotPasswordPage from "@/app/(auth)/forgot-password/page";
 import ResetPasswordPage from "@/app/(auth)/reset-password/page";
+import VerifyEmailPage from "@/app/(auth)/verify-email/page";
 import { requestPasswordResetLink } from "@/services/password-reset.service";
 import { deriveWorkspaceName } from "@/components/auth/register-form";
 import { requestPasswordReset } from "@/services/password.service";
@@ -344,5 +345,24 @@ describe("forgot and reset password screens", () => {
     const html = await render(LoginPage({ searchParams: { reset: "1" } }));
     expect(html).toContain("Your password was updated");
     expect(await render(LoginPage({}))).not.toContain("Your password was updated");
+  });
+});
+
+describe("confirm-your-email screen", () => {
+  it("opens in a 'confirming' state when the link has a token", async () => {
+    const html = await render(VerifyEmailPage({ searchParams: { token: "t".repeat(43) } }));
+    expect(html).toContain("Confirm your email");
+    expect(html).toContain("Confirming");
+  });
+
+  it("explains a link with no token and points back to sign in", async () => {
+    const html = await render(VerifyEmailPage({ searchParams: {} }));
+    expect(html).toContain("incomplete");
+    expect(html).toContain('href="/login"');
+  });
+
+  it("sign in shows a green confirmation after the email is confirmed", async () => {
+    asUser(null);
+    expect(await render(LoginPage({ searchParams: { verified: "1" } }))).toContain("Email confirmed");
   });
 });
