@@ -25,8 +25,16 @@ export async function resolveGoogleUser(profile: GoogleProfile & { email: string
   const email = profile.email.trim().toLowerCase();
   const existing = await prisma.user.findUnique({ where: { email }, select: { id: true, emailVerifiedAt: true } });
   if (existing) {
-    // Google just proved this person controls the address, which is exactly what email confirmation is for.
-    if (!existing.emailVerifiedAt) await prisma.user.update({ where: { id: existing.id }, data: { emailVerifiedAt: new Date() } });
+    if (!existing.emailVerifiedAt) {
+      // Google just proved the real owner of this address is here. The account was made while the address was unconfirmed,
+      // so whoever created it may not be the owner (someone could have registered another person's email in advance).
+      // Replace the password with an unknown one and end any session, so only the proven owner keeps access.
+      const unusable = await bcrypt.hash(randomBytes(32).toString("hex"), 12);
+      await prisma.user.update({
+        where: { id: existing.id },
+        data: { emailVerifiedAt: new Date(), passwordHash: unusable, passwordChangedAt: new Date() },
+      });
+    }
     return { id: existing.id, created: false };
   }
 

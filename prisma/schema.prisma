@@ -241,13 +241,15 @@ model RateLimit {
   @@index([resetAt])
 }
 
-// One-time "confirm your email" links. Same rules as password reset links: only the SHA-256 is stored, single use, expiring.
+// The 6-digit "confirm your email" code. Only a keyed hash (HMAC with the server secret) is stored, because a 6-digit code
+// would be trivial to brute-force from a plain hash. It expires in minutes and dies after a few wrong guesses.
 model EmailVerificationToken {
   id        String    @id @default(cuid())
   userId    String
   tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
+  attempts  Int       @default(0)
   createdAt DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

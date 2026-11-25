@@ -10,7 +10,7 @@ import { SocialRow } from "@/components/auth/auth-card";
 import { FormStagger, PasswordStrength, Rise, Shake, SuccessBurst } from "@/components/auth/auth-bits";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
 import { registerSchema } from "@/lib/validations/auth";
-import { VerifyPending } from "@/components/auth/verify-pending";
+import { devCodeKey } from "@/lib/dev-code";
 import { deriveWorkspaceName } from "@/lib/workspace-name";
 
 export { deriveWorkspaceName };
@@ -40,12 +40,9 @@ export function RegisterForm({ googleEnabled = false }: { googleEnabled?: boolea
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  const [pending, setPending] = useState<{ email: string; emailSent: boolean; devUrl: string | null } | null>(null);
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setV((s) => ({ ...s, [k]: e.target.value }));
   const fe = (k: string) => errors[k]?.[0];
   const fix = emailFix(v.email);
-
-  if (pending) return <VerifyPending email={pending.email} emailSent={pending.emailSent} devUrl={pending.devUrl} />;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -60,10 +57,16 @@ export function RegisterForm({ googleEnabled = false }: { googleEnabled?: boolea
 
     setBusy(true);
     try {
-      const created = await apiFetch<{ verificationRequired?: boolean; emailSent?: boolean; devVerifyUrl?: string }>("/api/auth/register", { method: "POST", body });
+      const created = await apiFetch<{ verificationRequired?: boolean; emailSent?: boolean; devCode?: string }>("/api/auth/register", { method: "POST", body });
       if (created?.verificationRequired) {
-        // The account exists but must be confirmed by email before the first sign-in.
-        setPending({ email: body.email, emailSent: !!created.emailSent, devUrl: created.devVerifyUrl ?? null });
+        // The account exists but must be confirmed with the emailed 6-digit code before anyone can sign in.
+        try {
+          if (created.devCode) sessionStorage.setItem(devCodeKey(body.email), created.devCode); // local development only
+        } catch {
+          /* ignore */
+        }
+        const failed = !created.emailSent && !created.devCode;
+        router.push(`/verify-email?email=${encodeURIComponent(body.email.trim().toLowerCase())}${failed ? "&sent=0" : ""}`);
         return;
       }
       const res = await signIn("credentials", { email: body.email, password: body.password, redirect: false });
