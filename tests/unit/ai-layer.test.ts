@@ -5,6 +5,9 @@ import { withRetry } from "@/lib/ai/retry";
 import { MockEmbedder, MockJsonLlm, hashEmbed } from "@/lib/ai/mock";
 import { OpenAIEmbedder, OpenAIJsonLlm } from "@/lib/ai/openai";
 import { AnthropicJsonLlm } from "@/lib/ai/anthropic";
+import { Throttle } from "@/lib/ai/throttle";
+import { listModels } from "@/lib/ai/openai";
+import { redact } from "@/lib/ai/http";
 import { buildAIRuntime } from "@/lib/ai";
 import { answerRequest, classifyRequest } from "@/lib/ai/prompts";
 
@@ -101,13 +104,13 @@ describe("mock provider (offline development only)", () => {
 describe("OpenAI transport (fake fetch)", () => {
   it("sends model, JSON mode and bearer auth; parses the reply", async () => {
     const f = fakeFetch(jsonRes({ choices: [{ message: { content: '{"ok":true}' } }] }));
-    const out = await new OpenAIJsonLlm({ apiKey: KEY, model: "gpt-test", fetchImpl: f as unknown as typeof fetch }).completeJson(req);
+    const out = await new OpenAIJsonLlm({ apiKey: KEY, model: "gpt-4o-mini", fetchImpl: f as unknown as typeof fetch }).completeJson(req);
     expect(out).toEqual({ ok: true });
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://api.openai.com/v1/chat/completions");
     expect((init.headers as Record<string, string>).authorization).toBe(`Bearer ${KEY}`);
     const body = JSON.parse(String(init.body));
-    expect(body).toMatchObject({ model: "gpt-test", temperature: 0, response_format: { type: "json_object" } });
+    expect(body).toMatchObject({ model: "gpt-4o-mini", temperature: 0, response_format: { type: "json_object" } });
     expect(body.messages).toEqual([
       { role: "system", content: "SYS" },
       { role: "user", content: "USER" },
@@ -225,5 +228,160 @@ describe("prompts", () => {
     });
     expect(a.system).not.toContain(evil);
     expect(a.system).toMatch(/Never cite a number that was not provided/);
+  });
+});
+
+
+describe("OpenAI-compatible client details (fake fetch)", () => {
+  const ok = (content = "{}", extra: object = {}) => jsonRes({ choices: [{ message: { content }, finish_reason: "stop" }], usage: { prompt_tokens: 120, completion_tokens: 30 }, ...extra });
+  const bodyOf = (f: ReturnType<typeof fakeFetch>) => JSON.parse(String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+
+  it.each([
+    ["gpt-4o-mini", true], ["gpt-4.1", true], ["gpt-3.5-turbo", true], ["chatgpt-4o-latest", true],
+    ["gpt-5", false], ["gpt-5-mini", false], ["o3-mini", false], ["o4-mini", false], ["o1", false],
+  ])("temperature is sent only to OpenAI models that accept it: %s → %s", async (model, sent) => {
+    const f = fakeFetch(ok());
+    await new OpenAIJsonLlm({ apiKey: KEY, model, fetchImpl: f as unknown as typeof fetch }).completeJson(req);
+    expect("temperature" in bodyOf(f)).toBe(sent);
+  });
+
+  it("can be told explicitly (Gemini accepts temperature and reasoning_effort under non-OpenAI model names)", async () => {
+    const f = fakeFetch(ok());
+    await new OpenAIJsonLlm({ apiKey: KEY, model: "gemini-3.5-flash-lite", sendTemperature: true, reasoningEffort: "low", name: "gemini", fetchImpl: f as unknown as typeof fetch }).completeJson(req);
+    expect(bodyOf(f)).toMatchObject({ model: "gemini-3.5-flash-lite", temperature: 0, reasoning_effort: "low", response_format: { type: "json_object" } });
+    const g = fakeFetch(ok());
+    await new OpenAIJsonLlm({ apiKey: KEY, model: "gemini-3.5-flash-lite", fetchImpl: g as unknown as typeof fetch }).completeJson(req);
+    expect("temperature" in bodyOf(g) || "reasoning_effort" in bodyOf(g)).toBe(false);
+  });
+
+  it("asks for 1536 dimensions where supported, can be forced on, and can normalise vectors", async () => {
+    const vec = Array.from({ length: 1536 }, () => 0.1);
+    for (const [model, sent] of [["text-embedding-3-small", true], ["text-embedding-3-large", true], ["text-embedding-ada-002", false]] as const) {
+      const f = fakeFetch(jsonRes({ data: [{ index: 0, embedding: vec }], usage: { prompt_tokens: 4 } }));
+      await new OpenAIEmbedder({ apiKey: KEY, model, fetchImpl: f as unknown as typeof fetch }).embed(["a"]);
+      expect(bodyOf(f).dimensions, model).toBe(sent ? 1536 : undefined);
+    }
+    const f = fakeFetch(jsonRes({ data: [{ index: 0, embedding: vec }] }));
+    const [v] = await new OpenAIEmbedder({ apiKey: KEY, model: "gemini-embedding-001", sendDimensions: true, normalize: true, fetchImpl: f as unknown as typeof fetch }).embed(["a"]);
+    expect(bodyOf(f).dimensions).toBe(1536);
+    expect(Math.sqrt(v.reduce((n, x) => n + x * x, 0))).toBeCloseTo(1, 6);
+  });
+
+  it("explains a failure with the provider's own message (also when sent as an array), with key-like text redacted", async () => {
+    const msg = `Incorrect API key provided: ${KEY}. See https://platform.openai.com/account/api-keys. Also sk-proj-ABCDEF123456789 and AIzaSyA1234567890abcdef.`;
+    for (const body of [{ error: { message: msg } }, [{ error: { message: msg } }]]) {
+      const err = (await new OpenAIJsonLlm({ apiKey: KEY, model: "gpt-4o-mini", fetchImpl: fakeFetch(jsonRes(body, 401)) as unknown as typeof fetch }).completeJson(req).catch((e) => e)) as AIProviderError;
+      expect(err.message).toContain("HTTP 401: Incorrect API key provided");
+      expect(err.message).not.toContain(KEY);
+      expect(err.message).not.toMatch(/sk-proj-ABCDEF|AIzaSyA12345/);
+    }
+    expect(redact("key AIzaSyDUMMYDUMMYDUMMY1234 here")).toBe("key [redacted] here");
+  });
+
+  it("reads Retry-After (seconds) and retry-after-ms, and the retry helper waits at least that long (capped at 15 s)", async () => {
+    const run = async (headers: Record<string, string>) => {
+      const res = () => new Response(JSON.stringify({ error: { message: "Rate limit reached" } }), { status: 429, headers });
+      return (await new OpenAIJsonLlm({ apiKey: KEY, model: "gpt-4o-mini", fetchImpl: fakeFetch(res) as unknown as typeof fetch }).completeJson(req).catch((e) => e)) as AIProviderError;
+    };
+    expect(await run({ "retry-after": "2" })).toMatchObject({ retryable: true, retryAfterMs: 2000 });
+    expect(await run({ "retry-after-ms": "150" })).toMatchObject({ retryAfterMs: 150 });
+    expect((await run({})).retryAfterMs).toBeUndefined();
+    const waits: number[] = [];
+    let n = 0;
+    await withRetry(async () => { if (++n < 3) throw new AIProviderError("slow down", true, 429, n === 1 ? 2000 : 90_000); return "ok"; }, { sleep: async (ms) => void waits.push(ms) });
+    expect(waits).toEqual([2000, 15_000]);
+  });
+
+  it("totals reported usage, and treats a truncated answer as an error", async () => {
+    const llm = new OpenAIJsonLlm({ apiKey: KEY, model: "gpt-4o-mini", fetchImpl: fakeFetch(ok()) as unknown as typeof fetch });
+    await llm.completeJson(req);
+    await llm.completeJson(req);
+    expect(llm.usage).toEqual({ requests: 2, promptTokens: 240, completionTokens: 60 });
+    const cut = new OpenAIJsonLlm({ apiKey: KEY, model: "gpt-4o-mini", fetchImpl: fakeFetch(jsonRes({ choices: [{ message: { content: '{"a":' }, finish_reason: "length" }] })) as unknown as typeof fetch });
+    await expect(cut.completeJson(req)).rejects.toThrow(/cut off/);
+  });
+
+  it("lists model ids (the 'models/' prefix some providers add is removed)", async () => {
+    const f = fakeFetch(jsonRes({ data: [{ id: "models/gemini-3.5-flash-lite" }, { id: "models/gemini-embedding-001" }, { id: "gemini-flash-latest" }] }));
+    expect(await listModels({ apiKey: KEY, baseUrl: "http://127.0.0.1:1/v1beta/openai", fetchImpl: f as unknown as typeof fetch })).toEqual(["gemini-3.5-flash-lite", "gemini-embedding-001", "gemini-flash-latest"]);
+    expect((f.mock.calls[0] as unknown as [string, RequestInit])[1].method).toBe("GET");
+  });
+});
+
+describe("Throttle (requests per minute)", () => {
+  it("spaces callers 60/rpm seconds apart, in order, even when they all arrive at the same instant", async () => {
+    const slept: number[] = [];
+    const t = new Throttle(6, () => 0, async (ms) => void slept.push(ms)); // 6 per minute = one slot every 10 s
+    await Promise.all([t.wait(), t.wait(), t.wait(), t.wait()]);
+    expect(slept).toEqual([10_000, 20_000, 30_000]); // the first goes straight through
+  });
+  it("does not delay a caller who arrives after the gap has passed, and 0 means unlimited", async () => {
+    let clock = 0;
+    const slept: number[] = [];
+    const t = new Throttle(6, () => clock, async (ms) => void slept.push(ms));
+    await t.wait();
+    clock = 12_000;
+    await t.wait();
+    expect(slept).toEqual([]);
+    const unlimited = new Throttle(0, () => 0, async (ms) => void slept.push(ms));
+    for (let i = 0; i < 50; i++) await unlimited.wait();
+    expect(slept).toEqual([]);
+  });
+});
+
+describe("Gemini configuration (free-tier safe defaults)", () => {
+  const G = "AIzaSyDUMMYDUMMYDUMMYDUMMY1234567";
+  it("needs a key, and never enables itself without one", () => {
+    expect(() => buildAIRuntime({ AI_PROVIDER: "gemini" })).toThrow(/GEMINI_API_KEY/);
+  });
+  it("uses a Flash-Lite chat model, 1536-dim Gemini embeddings, a request budget, a small batch and a data notice", () => {
+    const r = buildAIRuntime({ AI_PROVIDER: "gemini", GEMINI_API_KEY: G });
+    expect(r).toMatchObject({ provider: "gemini", isLive: true, llmModel: "gemini-3.5-flash-lite", maxBatch: 4 });
+    expect(r.llm.name).toBe("gemini");
+    expect(r.embedder.model).toBe("gemini-embedding-001");
+    expect(r.dataNotice).toMatch(/free tier.*improve/i);
+  });
+  it("a paid key drops the notice and the batch limit follows the configured requests per minute", () => {
+    const r = buildAIRuntime({ AI_PROVIDER: "gemini", GEMINI_API_KEY: G, GEMINI_TIER: "paid", GEMINI_CHAT_RPM: "0" });
+    expect(r.dataNotice).toBeUndefined();
+    expect(r.maxBatch).toBe(25);
+    expect(buildAIRuntime({ AI_PROVIDER: "gemini", GEMINI_API_KEY: G, GEMINI_CHAT_RPM: "10" }).maxBatch).toBe(6);
+  });
+  it("sends the right requests through the compatible endpoint: model, JSON mode, temperature, 1536 normalised embeddings, bearer key", async () => {
+    const calls: { url: string; body: Record<string, unknown>; auth: string }[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      calls.push({ url, body, auth: String((init.headers as Record<string, string>).authorization) });
+      return url.endsWith("/embeddings") ? jsonRes({ data: [{ index: 0, embedding: Array.from({ length: 1536 }, () => 2) }] }) : jsonRes({ choices: [{ message: { content: "{}" }, finish_reason: "stop" }] });
+    }) as unknown as typeof fetch;
+    const r = buildAIRuntime({ AI_PROVIDER: "gemini", GEMINI_API_KEY: G, GEMINI_CHAT_RPM: "0", GEMINI_EMBED_RPM: "0", GEMINI_REASONING_EFFORT: "low" });
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = fetchImpl;
+    try {
+      await r.llm.completeJson(req);
+      const [v] = await r.embedder.embed(["hello"]);
+      expect(Math.sqrt(v.reduce((n, x) => n + x * x, 0))).toBeCloseTo(1, 6);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    expect(calls[0].url).toBe("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    expect(calls[0].body).toMatchObject({ model: "gemini-3.5-flash-lite", temperature: 0, reasoning_effort: "low", response_format: { type: "json_object" } });
+    expect(calls[1].url).toBe("https://generativelanguage.googleapis.com/v1beta/openai/embeddings");
+    expect(calls[1].body).toMatchObject({ model: "gemini-embedding-001", dimensions: 1536, input: ["hello"] });
+    expect(calls[0].auth).toBe(`Bearer ${G}`);
+  });
+  it("Anthropic or OpenAI chat can take Gemini embeddings, and Gemini chat can take mock ones for development", () => {
+    const a = buildAIRuntime({ AI_PROVIDER: "anthropic", ANTHROPIC_API_KEY: KEY, GEMINI_API_KEY: G, EMBEDDING_PROVIDER: "gemini" });
+    expect(a.embedder.model).toBe("gemini-embedding-001");
+    expect(() => buildAIRuntime({ AI_PROVIDER: "anthropic", ANTHROPIC_API_KEY: KEY, EMBEDDING_PROVIDER: "gemini" })).toThrow(/GEMINI_API_KEY/);
+    expect(buildAIRuntime({ AI_PROVIDER: "gemini", GEMINI_API_KEY: G, EMBEDDING_PROVIDER: "mock" }).embedder.isLive).toBe(false);
+  });
+  it("refuses a plain-http base URL for a remote host, accepts https and localhost", () => {
+    const env = { AI_PROVIDER: "gemini", GEMINI_API_KEY: G };
+    expect(() => buildAIRuntime({ ...env, GEMINI_BASE_URL: "http://proxy.example.com/v1" })).toThrow(/https/);
+    expect(buildAIRuntime({ ...env, GEMINI_BASE_URL: "http://127.0.0.1:4010/v1beta/openai" }).provider).toBe("gemini");
+    const o = { AI_PROVIDER: "openai", OPENAI_API_KEY: KEY };
+    expect(() => buildAIRuntime({ ...o, OPENAI_BASE_URL: "http://localhost.evil.com/v1" })).toThrow(/https/);
+    expect(buildAIRuntime({ ...o, OPENAI_BASE_URL: "https://gateway.example.com/v1/" }).provider).toBe("openai");
   });
 });

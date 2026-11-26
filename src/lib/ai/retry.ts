@@ -18,7 +18,9 @@ export async function withRetry<T>(fn: () => Promise<T>, { attempts = 3, baseMs 
       lastError = err;
       const retryable = err instanceof AIProviderError && err.retryable;
       if (!retryable || i === attempts - 1) throw err;
-      await sleep(baseMs * 2 ** i);
+      // wait at least as long as the provider asked (capped), otherwise back off exponentially
+      const asked = err instanceof AIProviderError ? (err.retryAfterMs ?? 0) : 0;
+      await sleep(Math.min(15_000, Math.max(baseMs * 2 ** i, asked)));
     }
   }
   throw lastError;

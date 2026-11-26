@@ -4,6 +4,7 @@ import type { AIRuntime, JsonLlm, JsonLlmRequest } from "@/lib/ai/types";
 export const mockRuntime = (over: Partial<AIRuntime> = {}): AIRuntime => ({
   provider: "mock",
   isLive: false,
+  maxBatch: 25,
   llmModel: "mock",
   llm: new MockJsonLlm(),
   embedder: new MockEmbedder(),
