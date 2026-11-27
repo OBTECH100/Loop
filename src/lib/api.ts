@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { ZodError, type ZodTypeAny, type z } from "zod";
-import { AIConfigError } from "@/lib/ai/errors";
+import { AIConfigError, AIProviderError } from "@/lib/ai/errors";
 import { ApiError, RateLimitError, badRequest, forbidden, unauthorized } from "@/lib/errors";
 import { can, type Permission } from "@/lib/permissions";
 import { getAuthContext, type AuthContext } from "@/lib/session";
@@ -25,6 +25,16 @@ export function errorResponse(err: unknown): NextResponse {
   }
   if (err instanceof AIConfigError) {
     return NextResponse.json({ error: { code: "AI_NOT_CONFIGURED", message: err.message } }, { status: 503 });
+  }
+  if (err instanceof AIProviderError) {
+    // The message was already stripped of key-like text. 429 means the provider's rate limit or quota, not our fault.
+    if (err.status === 429) {
+      return NextResponse.json(
+        { error: { code: "AI_RATE_LIMITED", message: "The AI provider is rate-limiting requests right now (free tiers allow only a few per minute and per day). Please try again shortly." } },
+        { status: 429, headers: err.retryAfterMs ? { "Retry-After": String(Math.ceil(err.retryAfterMs / 1000)) } : undefined },
+      );
+    }
+    return NextResponse.json({ error: { code: "AI_PROVIDER_ERROR", message: err.message } }, { status: 502 });
   }
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === "P2002")

@@ -15,11 +15,13 @@ import type { AuthContext } from "@/lib/session";
 export const MAX_ATTEMPTS = 3;
 const CONCURRENCY = 3;
 
-export type Outcome = "classified" | "failed" | "needs_review" | "skipped";
+export type Outcome = "classified" | "failed" | "needs_review" | "skipped" | "rate_limited";
 export interface ClassifyResult {
   id: string;
   outcome: Outcome;
   error?: string;
+  /** For rate_limited: how long the provider asked us to wait. */
+  retryAfterSeconds?: number;
 }
 
 /** Turns any failure into a short message that is safe to store and show (no keys, no stack traces). */
@@ -95,6 +97,12 @@ export async function classifyOne(workspaceId: string, feedbackId: string, opts:
     });
     return { id: row.id, outcome: "classified" };
   } catch (err) {
+    if (err instanceof AIProviderError && err.status === 429) {
+      // A rate limit or exhausted quota says nothing about THIS item, so it must not count as a failed attempt (otherwise
+      // a burst on a free tier would push healthy items into NEEDS_REVIEW). Give the attempt back; the item stays queued.
+      await prisma.feedback.updateMany({ where: { id: row.id, workspaceId, classificationAttempts: attempts }, data: { classificationAttempts: row.classificationAttempts } });
+      return { id: row.id, outcome: "rate_limited", error: describeFailure(err), retryAfterSeconds: err.retryAfterMs ? Math.ceil(err.retryAfterMs / 1000) : undefined };
+    }
     const message = describeFailure(err);
     const status = attempts >= MAX_ATTEMPTS ? ClassificationStatus.NEEDS_REVIEW : ClassificationStatus.FAILED;
     await prisma.feedback.updateMany({
@@ -111,26 +119,48 @@ const pendingWhere = (workspaceId: string) => ({
   classificationAttempts: { lt: MAX_ATTEMPTS },
 });
 
-/** Works through the queue (oldest first), a few items at a time. Bounded so one request cannot run for minutes. */
-export async function classifyPending(workspaceId: string, limit = 10) {
-  getAIRuntime();
+/**
+ * Works through the queue (oldest first). Bounded three ways so one request can never run away:
+ *  - at most `runtime.maxBatch` items (small for rate-limited, free-tier providers),
+ *  - it stops starting new items once `timeBudgetMs` has passed (a throttled provider can be slow),
+ *  - it stops at the first provider rate-limit (429): more calls would only hit the same wall.
+ * Items it did not reach stay queued and are picked up by the next run, the worker, or the "Classify now" button.
+ */
+export async function classifyPending(workspaceId: string, limit = 10, opts: { timeBudgetMs?: number } = {}) {
+  const runtime = getAIRuntime();
+  const budget = opts.timeBudgetMs ?? 45_000;
+  const started = Date.now();
   const rows = await prisma.feedback.findMany({
     where: pendingWhere(workspaceId),
     orderBy: { createdAt: "asc" },
-    take: limit,
+    take: Math.max(1, Math.min(limit, runtime.maxBatch)),
     select: { id: true },
   });
+  const concurrency = runtime.maxBatch < 10 ? 1 : CONCURRENCY; // a rate-limited provider gets one request at a time
   const results: ClassifyResult[] = [];
-  for (let i = 0; i < rows.length; i += CONCURRENCY) {
-    results.push(...(await Promise.all(rows.slice(i, i + CONCURRENCY).map((r) => classifyOne(workspaceId, r.id)))));
+  let stoppedEarly: "rate_limit" | "time" | null = null;
+  for (let i = 0; i < rows.length; i += concurrency) {
+    if (Date.now() - started >= budget) {
+      stoppedEarly = "time";
+      break;
+    }
+    results.push(...(await Promise.all(rows.slice(i, i + concurrency).map((r) => classifyOne(workspaceId, r.id)))));
+    if (results.some((r) => r.outcome === "rate_limited")) {
+      stoppedEarly = "rate_limit";
+      break;
+    }
   }
   const count = (o: Outcome) => results.filter((r) => r.outcome === o).length;
+  const limited = results.find((r) => r.outcome === "rate_limited");
   return {
     processed: results.length,
     classified: count("classified"),
     failed: count("failed"),
     needsReview: count("needs_review"),
     skipped: count("skipped"),
+    rateLimited: count("rate_limited") > 0,
+    retryAfterSeconds: limited?.retryAfterSeconds ?? null,
+    stoppedEarly,
     remaining: await prisma.feedback.count({ where: pendingWhere(workspaceId) }),
   };
 }
