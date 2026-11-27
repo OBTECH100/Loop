@@ -184,6 +184,29 @@ describe("password reset by emailed link (real database)", () => {
     expect(appBaseUrl()).toBe("https://loop.example.com");
   });
 
+  it("under `next dev` the link follows the port the app is really on, even when AUTH_URL says another", async () => {
+    vi.stubEnv("AUTH_URL", "http://localhost:3000"); // what .env.example ships with
+    expect(appBaseUrl("http://localhost:3001")).toBe("http://localhost:3001");
+    expect(appBaseUrl("http://127.0.0.1:4000")).toBe("http://127.0.0.1:4000");
+    const { devResetUrl } = await requestPasswordResetLink(w.analyst.email, "http://localhost:3001");
+    expect(devResetUrl).toMatch(/^http:\/\/localhost:3001\/reset-password\?token=/);
+  });
+
+  it("but a request can never steer a link to another website, in development or anywhere else", () => {
+    vi.stubEnv("AUTH_URL", "https://loop.example.com");
+    expect(appBaseUrl("https://evil.example")).toBe("https://loop.example.com"); // development, not local: ignored
+    expect(appBaseUrl("http://localhost.evil.example:3001")).toBe("https://loop.example.com"); // look-alike host: ignored
+    expect(appBaseUrl("not a url")).toBe("https://loop.example.com");
+    vi.stubEnv("NODE_ENV", "production");
+    expect(appBaseUrl("http://localhost:3001")).toBe("https://loop.example.com"); // production ignores the request entirely
+  });
+
+  it("the forgot-password route passes the real origin through", async () => {
+    vi.stubEnv("AUTH_URL", "http://localhost:3000");
+    const res = await forgot(new Request("http://localhost:3001/api/auth/forgot-password", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip() }, body: JSON.stringify({ email: w.analyst.email }) }));
+    expect((await res.json()).data.devResetUrl).toMatch(/^http:\/\/localhost:3001\/reset-password/);
+  });
+
   it("stores only a hash of the token", async () => {
     const { devResetUrl } = await requestPasswordResetLink(w.analyst.email);
     const token = tokenFrom(devResetUrl!);

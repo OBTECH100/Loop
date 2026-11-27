@@ -11,11 +11,24 @@ export const RESET_TOKEN_MINUTES = 60;
 /** Only this hash is stored, so a copy of the database contains no usable reset links. */
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
 /**
  * The address links point at. Taken from configuration, never from the request, so a forged Host header cannot make LOOP
  * email someone a link to another website.
+ *
+ * One exception, for `next dev` only: when the request really came from localhost, use that exact address. Otherwise a
+ * port that differs from AUTH_URL (for example the app on 3001 because 3000 is busy) gives a link that cannot be reached.
  */
-export function appBaseUrl(): string {
+export function appBaseUrl(requestOrigin?: string): string {
+  if (process.env.NODE_ENV === "development" && requestOrigin) {
+    try {
+      const url = new URL(requestOrigin);
+      if (LOCAL_HOSTS.has(url.hostname)) return url.origin;
+    } catch {
+      /* not a URL: fall through to configuration */
+    }
+  }
   const raw =
     process.env.AUTH_URL ??
     process.env.NEXTAUTH_URL ??
@@ -31,7 +44,7 @@ export function appBaseUrl(): string {
  *  - Not configured (or sending failed): falls back to the admin-assisted request, so the person is never stuck.
  *  - Local development only: also returns the link so it can be tested without an email server.
  */
-export async function requestPasswordResetLink(email: string): Promise<{ devResetUrl?: string }> {
+export async function requestPasswordResetLink(email: string, requestOrigin?: string): Promise<{ devResetUrl?: string }> {
   const user = await prisma.user.findUnique({ where: { email }, select: { id: true, name: true, email: true } });
   if (!user) return {};
 
@@ -42,7 +55,7 @@ export async function requestPasswordResetLink(email: string): Promise<{ devRese
       data: { userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + RESET_TOKEN_MINUTES * 60_000) },
     }),
   ]);
-  const url = `${appBaseUrl()}/reset-password?token=${token}`;
+  const url = `${appBaseUrl(requestOrigin)}/reset-password?token=${token}`;
 
   if (mailConfigured()) {
     try {

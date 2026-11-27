@@ -11,6 +11,6 @@ export const POST = withErrors(async (req) => {
   const { email } = await parseJson(req, forgotPasswordSchema);
   // 3 emails an hour per address, so nobody can flood someone's inbox. Over the limit looks identical to success.
   if (!(await hit(forgotEmailRule(email))).allowed) return ok({ requested: true }, 202);
-  const { devResetUrl } = await requestPasswordResetLink(email);
+  const { devResetUrl } = await requestPasswordResetLink(email, new URL(req.url).origin);
   return ok({ requested: true, ...(devResetUrl ? { devResetUrl } : {}) }, 202);
 });
