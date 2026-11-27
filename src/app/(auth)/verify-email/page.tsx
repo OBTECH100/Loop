@@ -1,20 +1,36 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AuthCard, AuthFooter } from "@/components/auth/auth-card";
-import { VerifyEmailClient } from "@/components/auth/verify-email-client";
-import { authLink } from "@/components/auth/auth-styles";
+import { VerifyEmailForm } from "@/components/auth/verify-email-form";
+import { authButton, authLink } from "@/components/auth/auth-styles";
+import { buttonClass } from "@/components/ui/button-styles";
+import { getAuthContext } from "@/lib/session";
 
-// The link carries a secret, so the browser must not pass this page's address on to anyone else.
-export const metadata: Metadata = { title: "Confirm your email", referrer: "no-referrer" };
+export const metadata: Metadata = { title: "Verify your email" };
 export const dynamic = "force-dynamic";
 
-export default function VerifyEmailPage({ searchParams }: { searchParams?: { token?: string | string[] } }) {
-  const token = typeof searchParams?.token === "string" ? searchParams.token : "";
+const looksLikeEmail = (v: string) => v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+
+export default async function VerifyEmailPage({ searchParams }: { searchParams?: { email?: string | string[]; sent?: string | string[] } }) {
+  if (await getAuthContext()) redirect("/dashboard"); // already in; nothing to verify
+
+  const raw = typeof searchParams?.email === "string" ? searchParams.email.trim().toLowerCase() : "";
+  const email = looksLikeEmail(raw) ? raw : "";
+
   return (
     <>
-      <AuthCard title="Confirm your email" description="One moment while we confirm your email address.">
-        <VerifyEmailClient token={token} />
-      </AuthCard>
+      {email ? (
+        <AuthCard title="Verify your email" description={`We sent a 6-digit code to ${email}. Enter it below to finish setting up your account.`}>
+          <VerifyEmailForm email={email} emailFailed={searchParams?.sent === "0"} />
+        </AuthCard>
+      ) : (
+        <AuthCard title="Verify your email" description="Create an account or sign in first, and we’ll send you a code to enter here.">
+          <Link href="/register" className={buttonClass("primary", "lg", authButton)}>
+            Create an account
+          </Link>
+        </AuthCard>
+      )}
       <AuthFooter>
         <Link href="/login" className={authLink}>
           Back to sign in

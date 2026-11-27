@@ -8,7 +8,9 @@ import { loginSchema } from "@/lib/validations/auth";
 import { prisma } from "@/lib/prisma";
 import { clear, clientIp, hit, isBlocked, loginRules } from "@/lib/rate-limit";
 import { googleEnabled } from "@/lib/google-config";
+import { z } from "zod";
 import { verificationRequired } from "@/lib/verification-config";
+import { CodeError, verifyEmailCode } from "@/services/email-verification.service";
 import { isUsableGoogleProfile, resolveGoogleUser } from "@/services/oauth.service";
 
 // Compared against when the email is unknown, so response time does not reveal which emails exist.
@@ -23,6 +25,19 @@ class RateLimitedSignin extends CredentialsSignin {
 class EmailNotVerifiedSignin extends CredentialsSignin {
   code = "email_not_verified";
 }
+
+/** The 6-digit confirmation code was refused. `code` tells the verification screen which message to show. */
+class InvalidCodeSignin extends CredentialsSignin {
+  code = "invalid_code";
+}
+class CodeExpiredSignin extends CredentialsSignin {
+  code = "code_expired";
+}
+class TooManyCodeAttemptsSignin extends CredentialsSignin {
+  code = "too_many_attempts";
+}
+
+const codeLoginSchema = z.object({ email: z.string().trim().toLowerCase().email().max(254), code: z.string().regex(/^\d{6}$/) });
 
 /**
  * Puts OUR user id in the session token. Without a database adapter, `user.id` after a Google sign-in is Google's own id,
@@ -75,6 +90,32 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // Checked only AFTER the password is right, so this answer never reveals anything to someone guessing.
         if (verificationRequired() && !user.emailVerifiedAt) throw new EmailNotVerifiedSignin();
         return { id: user.id, name: user.name, email: user.email };
+      },
+    }),
+    // Sign-up confirmation: the code emailed to the new person proves they own the address, which confirms the account and
+    // signs them in, so the flow ends on the dashboard without asking for the password a second time.
+    Credentials({
+      id: "email-code",
+      name: "Email code",
+      credentials: { email: {}, code: {} },
+      async authorize(raw, request) {
+        const parsed = codeLoginSchema.safeParse(raw);
+        if (!parsed.success) throw new InvalidCodeSignin();
+        const { email, code } = parsed.data;
+        const ip = clientIp(request?.headers ?? new Headers());
+        // Every attempt counts, right or wrong: 15 per device per 15 minutes, 15 per address per hour.
+        for (const rule of [
+          { scope: "code:ip", id: ip, limit: 15, windowSec: 15 * 60 },
+          { scope: "code:email", id: email, limit: 15, windowSec: 60 * 60 },
+        ]) {
+          if (!(await hit(rule)).allowed) throw new RateLimitedSignin();
+        }
+        try {
+          return await verifyEmailCode(email, code);
+        } catch (err) {
+          if (err instanceof CodeError) throw err.kind === "expired" ? new CodeExpiredSignin() : err.kind === "too_many" ? new TooManyCodeAttemptsSignin() : new InvalidCodeSignin();
+          throw err;
+        }
       },
     }),
     ...(googleEnabled() ? [Google] : []),

@@ -136,7 +136,7 @@ describe("Auth.js wiring (no network)", () => {
   it("registers google next to credentials", async () => {
     const res = await handlers.GET(new NextRequest(`${BASE}/api/auth/providers`));
     const providers = await res.json();
-    expect(Object.keys(providers).sort()).toEqual(["credentials", "google"]);
+    expect(Object.keys(providers).sort()).toEqual(["credentials", "email-code", "google"]);
     expect(providers.google.callbackUrl).toBe(`${BASE}/api/auth/callback/google`);
   });
 

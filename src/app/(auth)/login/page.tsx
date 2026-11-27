@@ -12,7 +12,7 @@ import { oauthErrorMessage } from "@/lib/auth-errors";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default async function LoginPage({ searchParams }: { searchParams?: { callbackUrl?: string | string[]; error?: string | string[]; reset?: string | string[]; verified?: string | string[] } }) {
+export default async function LoginPage({ searchParams }: { searchParams?: { callbackUrl?: string | string[]; error?: string | string[]; reset?: string | string[] } }) {
   const callbackUrl = typeof searchParams?.callbackUrl === "string" ? searchParams.callbackUrl : undefined;
   // Someone who is genuinely signed in has no use for this page. This checks the database, not just the cookie.
   if (await getAuthContext()) redirect(safeRedirectPath(callbackUrl));
@@ -27,9 +27,7 @@ export default async function LoginPage({ searchParams }: { searchParams?: { cal
           notice={
             searchParams?.reset === "1"
               ? "Your password was updated. Sign in with your new password."
-              : searchParams?.verified === "1"
-                ? "Email confirmed. You can sign in now."
-                : null
+              : null
           }
         />
       </AuthCard>

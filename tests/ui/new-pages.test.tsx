@@ -348,21 +348,45 @@ describe("forgot and reset password screens", () => {
   });
 });
 
-describe("confirm-your-email screen", () => {
-  it("opens in a 'confirming' state when the link has a token", async () => {
-    const html = await render(VerifyEmailPage({ searchParams: { token: "t".repeat(43) } }));
-    expect(html).toContain("Confirm your email");
-    expect(html).toContain("Confirming");
-  });
-
-  it("explains a link with no token and points back to sign in", async () => {
-    const html = await render(VerifyEmailPage({ searchParams: {} }));
-    expect(html).toContain("incomplete");
+describe("verify-your-email screen (6-digit code)", () => {
+  it("asks for the code that was sent to the address, with six digit boxes, a resend control and a way back", async () => {
+    asUser(null);
+    const html = await render(VerifyEmailPage({ searchParams: { email: "Ada@Analytical.test" } }));
+    expect(html).toContain("Verify your email");
+    expect(html).toContain("We sent a 6-digit code to ada@analytical.test");
+    for (let i = 1; i <= 6; i++) expect(html).toContain(`aria-label="Digit ${i} of 6"`);
+    expect(html).toMatch(/autocomplete="one-time-code"/i);
+    expect(html).toContain("Resend code");
     expect(html).toContain('href="/login"');
   });
 
-  it("sign in shows a green confirmation after the email is confirmed", async () => {
+  it("only the first box asks the phone to autofill the code, and every box is numeric", async () => {
     asUser(null);
-    expect(await render(LoginPage({ searchParams: { verified: "1" } }))).toContain("Email confirmed");
+    const html = await render(VerifyEmailPage({ searchParams: { email: "a@b.test" } }));
+    expect(html.match(/autocomplete="one-time-code"/gi)).toHaveLength(1);
+    expect(html.match(/inputMode="numeric"|inputmode="numeric"/gi)).toHaveLength(6);
+  });
+
+  it("says so when the email could not be sent, and offers Resend right away", async () => {
+    asUser(null);
+    const html = await render(VerifyEmailPage({ searchParams: { email: "a@b.test", sent: "0" } }));
+    expect(html).toContain("couldn’t send the email just now");
+    expect(html).not.toContain("Resend code in");
+  });
+
+  it("without a usable email in the address it sends people to sign up first (and never echoes junk back)", async () => {
+    asUser(null);
+    for (const searchParams of [{}, { email: "not-an-email" }, { email: '"><script>alert(1)</script>' }, { email: ["a@b.test", "c@d.test"] as unknown as string }]) {
+      const html = await render(VerifyEmailPage({ searchParams }));
+      expect(html).toContain("Create an account");
+      expect(html).not.toContain("<script>alert");
+      expect(html).not.toContain("Digit 1 of 6");
+    }
+  });
+
+  it("someone already signed in is sent to the dashboard instead", async () => {
+    await as("ANALYST");
+    await expect(VerifyEmailPage({ searchParams: { email: "a@b.test" } })).rejects.toThrow("NEXT_REDIRECT:/dashboard");
+    asUser(null);
   });
 });

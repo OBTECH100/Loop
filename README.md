@@ -82,14 +82,14 @@ npm run db:seed                 # demo workspace + 3 users + sample feedback
 npm run dev                     # http://localhost:3000  (if you use another port, set AUTH_URL to match)
 ```
 
-**Signing in:** open `/login` and use a demo account below, or create your own at `/register`. Registering creates a workspace and makes you its Admin. Visiting a protected page while signed out sends you to `/login` and brings you back to that page after you sign in. After pulling this update run `npm install` and `npm run db:deploy` (it adds the reset-token, rate-limit and email-confirmation tables), then `npx prisma generate` with the dev server stopped. Re-running `npm run db:seed` recreates the demo users, so a browser that was signed in before the reseed simply sees the sign-in screen again; sign in once more.
+**Signing in:** open `/login` and use a demo account below, or create your own at `/register`. Registering creates a workspace and makes you its Admin. Visiting a protected page while signed out sends you to `/login` and brings you back to that page after you sign in. After pulling this update run `npm install` and `npm run db:deploy` (it adds the reset-token, rate-limit and email-verification tables), then `npx prisma generate` with the dev server stopped. Re-running `npm run db:seed` recreates the demo users, so a browser that was signed in before the reseed simply sees the sign-in screen again; sign in once more.
 
 ## Authentication & security
 
 | Flow | How it works |
 | --- | --- |
-| Sign up | `/register` creates your account and a workspace and makes you its Admin. With email configured you must first confirm your address: a 24-hour, single-use link is emailed and `/verify-email` confirms it. Without email configured you are signed in straight away. |
-| Sign in | `/login` (email + password, or Google). An unconfirmed account is told to confirm its email (with a "Resend" button). Lands on the page you were heading to, otherwise the dashboard. |
+| Sign up | `/register` creates your account and a workspace (you become its Admin), then sends you to `/verify-email`. Enter the 6-digit code from your email: it confirms the address, signs you in, and takes you to the dashboard. |
+| Sign in | `/login` (email + password, or Google). Lands on the page you were heading to, otherwise the dashboard. An unconfirmed account is sent a fresh code and taken to `/verify-email`. |
 | Forgot password | `/forgot-password`. With email configured you are sent a one-hour, single-use link. Without it, the request goes to your workspace admin (Administration, Password requests), who sets a temporary password. |
 | Reset password | `/reset-password?token=...` (the link from the email). Choose a new password; every device signed in before the reset is signed out. |
 
@@ -109,19 +109,49 @@ npm run dev                     # http://localhost:3000  (if you use another por
 
 **Behind a proxy:** limits identify a device by the first `X-Forwarded-For` address, which Vercel sets itself. If you host elsewhere, make sure your proxy overwrites that header, or anyone could dodge the per-device limits by forging it.
 
-### Email confirmation at sign-up
+### Email verification code at sign-up
 
-Required automatically when email is configured (below), so it can never lock people out on a deployment that cannot send mail. Control it with `REQUIRE_EMAIL_VERIFICATION`: `"false"` turns it off, `"true"` forces it on under `npm run dev` (the link is shown on screen when no email server exists).
+After `/register` you land on `/verify-email` with six boxes for the code. The right code confirms the address **and signs you in**, so you arrive on the dashboard without typing the password again.
 
-- The password must be right before anyone is told an account is unconfirmed, so guessers learn nothing; being asked to confirm never counts as a failed attempt.
-- Confirmation happens when the page opens in a real browser (a POST), so mail scanners that only fetch links cannot confirm it for you. Opening the same link twice is harmless.
-- Counted as confirmed already: everyone who existed before this feature (the migration marks them), people who sign in with Google, teammates an admin adds (the admin vouches), and anyone who resets a password through the emailed link. The demo accounts are confirmed by the seed.
-- "Resend": 3 emails per address and 10 requests per device per hour, with an identical answer for unknown, confirmed and unconfirmed addresses.
-- If you switch email on later, accounts created earlier without confirmation will be asked to confirm at their next sign-in and can use "Resend".
+- **Getting the code:** with email configured (`SMTP_*`, below) it arrives by email. With no email server, under `npm run dev`, it appears on the verification page and in the terminal, so you can test everything locally. In production without an email service the step is skipped, because no code could be delivered; set `SMTP_*` and it applies there too. `REQUIRE_EMAIL_VERIFICATION="false"` turns it off everywhere.
+- **Safeguards:** the code expires in 10 minutes and works once; 5 wrong guesses destroy it (request a new one); at most 15 attempts per device per 15 minutes; a new code can be requested every 30 seconds, up to 5 an hour per address. Only a keyed hash (HMAC with `AUTH_SECRET`) of the code is stored, since a plain hash of 6 digits could be brute-forced from a database copy.
+- **Signing in before confirming:** a correct password on an unconfirmed account sends a fresh code and opens `/verify-email`. A wrong password still gets the ordinary "email or password is incorrect", so guessers learn nothing, and being asked to confirm never counts as a failed attempt.
+- **Counted as confirmed already:** everyone who existed before this feature (the migration marks them), people who sign in with Google, teammates an admin adds (the admin vouches), and anyone who resets a password through the emailed link. The demo accounts are confirmed by the seed.
+- **Pre-hijacking defence:** if Google later confirms an address that someone else had registered in advance without confirming it, that account's password is replaced and its sessions ended, so only the proven owner keeps access.
+- If you switch email on later, accounts created earlier without confirmation are asked to confirm at their next sign-in.
 
-### Email for password reset (optional)
+### Email: verification codes and password reset
 
-Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` in `.env` (and in Vercel). The same email service sends the sign-up confirmation links. For Gmail: enable 2-step verification, create an *App password*, use `smtp.gmail.com`, port `587`, your address as `SMTP_USER`, and the app password as `SMTP_PASS`. If sending ever fails, LOOP quietly falls back to the admin-assisted request, so nobody is stuck. Under `npm run dev` with no email set, the forgot-password screen shows the reset link directly so you can test it.
+LOOP sends two kinds of email: the **6-digit sign-up code** and **password-reset links**. Both use plain SMTP, so any provider works. Gmail, step by step:
+
+1. Google Account, **Security**: turn on **2-Step Verification**.
+2. Google Account, **Security**, **App passwords** (search for it if you can't see it): create one named `LOOP`. Google shows 16 letters such as `abcd efgh ijkl mnop`.
+3. Put these in `.env` (copy them from `.env.example`). `SMTP_USER` and the address in `MAIL_FROM` must be the same Gmail address:
+   ```
+   SMTP_HOST="smtp.gmail.com"
+   SMTP_PORT="587"
+   SMTP_USER="you@gmail.com"
+   SMTP_PASS="abcd efgh ijkl mnop"     # the App password, NOT your normal Gmail password (spaces are fine)
+   MAIL_FROM="LOOP <you@gmail.com>"
+   ```
+4. **Restart `npm run dev`** (it reads `.env` only when it starts), then check it works before signing up:
+   ```
+   npm run mail:test                    # sends a test email to SMTP_USER
+   npm run mail:test other@example.com  # or to any address
+   ```
+   It prints `Connected and logged in`, then `Sent a test email`, or says exactly what is wrong.
+
+Once email works, the on-screen "Development mode" code box no longer appears: the code only arrives by email. On Vercel add the same five values under **Project Settings, Environment Variables**, then redeploy.
+
+| `mail:test` says | Fix |
+| --- | --- |
+| *The mail server refused the login* | Use the 16-character **App password** (2-Step Verification must be on), and your full Gmail address as `SMTP_USER`. Your normal password never works. |
+| *Your computer could not look up smtp.gmail.com* | An internet/DNS problem on your machine, not your settings. Check you are online, set Windows DNS to `8.8.8.8` and `1.1.1.1` (then `ipconfig /flushdns`), turn off any VPN or proxy, or try a phone hotspot. Test with `nslookup smtp.gmail.com`. |
+| *Could not connect to smtp.gmail.com:587* | Check your internet; a firewall, antivirus or school network may block port 587 (try a phone hotspot, or port 465 with `SMTP_SECURE="true"`). |
+| *Secure-connection mismatch* | Port 587 needs `SMTP_SECURE` unset or `"false"`; port 465 needs `"true"`. |
+| *Missing in .env* | `SMTP_HOST` and `MAIL_FROM` are both required. |
+
+Notes: Gmail allows roughly 500 messages a day, plenty for development and a demo. Never commit `.env` (it is in `.gitignore`); if an App password leaks, delete it in your Google Account and make a new one. If sending ever fails under `npm run dev`, the code is shown on screen as a fallback and the terminal says why; in production a failed send shows "Resend code" instead and never reveals the code. Password-reset requests fall back to the admin-assisted flow.
 
 ### Google sign-in
 

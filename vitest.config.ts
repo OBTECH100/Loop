@@ -12,6 +12,7 @@ export default defineConfig({
     env: {
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://loop:loop_dev_pw@localhost:5432/loop_test?schema=public",
       AUTH_SECRET: "test-secret-test-secret-test-secret",
+      REQUIRE_EMAIL_VERIFICATION: "false", // most tests sign people in directly; the verification tests switch it on themselves
     },
     testTimeout: 20_000,
     server: { deps: { inline: ["next-auth", "@auth/core"] } }, // next-auth imports "next/server" without extension

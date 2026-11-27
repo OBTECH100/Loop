@@ -1,6 +1,6 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { mailConfigured, sendVerificationCodeEmail } from "@/lib/mailer";
+import { describeMailError, mailConfigured, sendVerificationCodeEmail } from "@/lib/mailer";
 import { showCodeOnScreen } from "@/lib/verification-config";
 
 export const CODE_MINUTES = 10;
@@ -57,7 +57,12 @@ export async function issueEmailCode(user: { id: string; name: string; email: st
       await sendVerificationCodeEmail({ to: user.email, name: user.name, code, expiresMinutes: CODE_MINUTES });
       return { sent: true };
     } catch (err) {
-      console.error("[mail] could not send the verification code:", err instanceof Error ? err.message : err);
+      console.error(`[mail] could not send the verification code to ${user.email}: ${describeMailError(err)}`);
+      // While developing, never leave someone stuck on a misconfigured mail server: show the code here too.
+      if (process.env.NODE_ENV === "development") {
+        console.info(`\n[auth] Verification code for ${user.email}:  ${code}\n`);
+        return { sent: false, devCode: code };
+      }
       return { sent: false };
     }
   }

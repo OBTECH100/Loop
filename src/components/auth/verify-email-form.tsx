@@ -120,7 +120,7 @@ export function VerifyEmailForm({ email, emailFailed = false }: { email: string;
       {devCode && (
         <div className="mx-auto mt-5 max-w-[19rem] rounded-lg border border-neutral-200 bg-surface-sunken p-3 text-center text-xs leading-relaxed text-ink-soft">
           <p className="font-semibold text-ink">Development mode</p>
-          <p className="mt-1">No email server is set up here, so your code is shown instead. It never appears in production.</p>
+          <p className="mt-1">Shown here because no email server is set up (or sending failed; see the terminal). It never appears in production.</p>
           <p className="mt-2 text-2xl font-bold tracking-[0.3em] text-ink" aria-label={`Your code is ${devCode.split("").join(" ")}`}>
             {devCode}
           </p>

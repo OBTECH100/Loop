@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/lib/errors";
-import { mailConfigured, sendPasswordResetEmail } from "@/lib/mailer";
+import { describeMailError, mailConfigured, sendPasswordResetEmail } from "@/lib/mailer";
 import { requestPasswordReset } from "@/services/password.service";
 
 const BCRYPT_COST = 12;
@@ -49,7 +49,7 @@ export async function requestPasswordResetLink(email: string): Promise<{ devRese
       await sendPasswordResetEmail({ to: user.email, name: user.name, url, expiresMinutes: RESET_TOKEN_MINUTES });
       return {};
     } catch (err) {
-      console.error("[mail] could not send the reset email; falling back to an admin request:", err instanceof Error ? err.message : err);
+      console.error(`[mail] could not send the reset email (falling back to an admin request): ${describeMailError(err)}`);
     }
   }
 

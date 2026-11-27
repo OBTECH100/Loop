@@ -1,14 +1,18 @@
 import { mailConfigured } from "@/lib/mailer";
 
 /**
- * Is a confirmed email required to sign in?
- *  - Email service configured (SMTP_*): yes, unless REQUIRE_EMAIL_VERIFICATION="false".
- *  - No email service: no. There would be no way to deliver the link, so requiring it would lock everyone out.
- *  - Local testing without email: set REQUIRE_EMAIL_VERIFICATION="true" under `npm run dev`; the link is shown on screen.
+ * Must a new account confirm its email with a code before it can sign in?
+ *  - Yes by default.
+ *  - REQUIRE_EMAIL_VERIFICATION="false" switches it off.
+ *  - The one exception: PRODUCTION with no email service. No code could ever be delivered, so requiring it would lock
+ *    every new person out. (Set SMTP_* and it is required there too.)
+ * Under `npm run dev` with no email service, the code is shown on the verification page and printed in the terminal.
  */
 export function verificationRequired(): boolean {
-  const flag = process.env.REQUIRE_EMAIL_VERIFICATION;
-  if (flag === "false") return false;
+  if (process.env.REQUIRE_EMAIL_VERIFICATION === "false") return false;
   if (mailConfigured()) return true;
-  return flag === "true" && process.env.NODE_ENV === "development";
+  return process.env.NODE_ENV !== "production";
 }
+
+/** `next dev` with no email server: the code is handed back so the flow can be tried without email. */
+export const showCodeOnScreen = () => process.env.NODE_ENV === "development" && !mailConfigured();

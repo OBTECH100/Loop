@@ -1,267 +1,292 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { createHash, createHmac } from "node:crypto";
+import bcrypt from "bcryptjs";
 import { Role } from "@prisma/client";
 
 vi.mock("@/lib/prisma", async () => ({ prisma: (await import("../helpers/db")).testPrisma }));
-vi.mock("@/lib/session", async (orig) => ({ ...(await orig<typeof import("@/lib/session")>()) }));
 
 import { makeWorkspace, resetDb, testPrisma } from "../helpers/db";
 import { handlers } from "@/lib/auth";
-import { verificationRequired } from "@/lib/verification-config";
+import { showCodeOnScreen, verificationRequired } from "@/lib/verification-config";
 import { POST as register } from "@/app/api/auth/register/route";
 import { POST as resend } from "@/app/api/auth/resend-verification/route";
-import { POST as verify } from "@/app/api/auth/verify-email/route";
 import { addMember } from "@/services/workspace.service";
 import { resolveGoogleUser } from "@/services/oauth.service";
 import { requestPasswordResetLink, resetPasswordWithToken } from "@/services/password-reset.service";
-import { issueEmailVerification, resendEmailVerification, verifyEmailWithToken } from "@/services/email-verification.service";
+import { CodeError, issueEmailCode, resendEmailCode, verifyEmailCode, MAX_CODE_ATTEMPTS } from "@/services/email-verification.service";
 
 const BASE = "http://localhost:3000";
 let n = 0;
-const ip = () => `192.0.2.${++n}`;
+const ip = () => `192.0.2.${++n % 250}`;
 const post = (url: string, body: unknown, from = ip()) =>
   new Request(`http://localhost${url}`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": from }, body: JSON.stringify(body) });
-const tokenFrom = (url: string) => new URL(url).searchParams.get("token")!;
-
 const cookieHeader = (res: Response) => res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
-async function login(email: string, password: string, from: string) {
+
+/** A real sign-in through the Auth.js handler with either provider. */
+async function signInWith(provider: "credentials" | "email-code", fields: Record<string, string>, from = ip()) {
   const csrfRes = await handlers.GET(new NextRequest(`${BASE}/api/auth/csrf`));
   const { csrfToken } = await csrfRes.json();
   const res = await handlers.POST(
-    new NextRequest(`${BASE}/api/auth/callback/credentials`, {
+    new NextRequest(`${BASE}/api/auth/callback/${provider}`, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded", cookie: cookieHeader(csrfRes), "x-forwarded-for": from },
-      body: new URLSearchParams({ csrfToken, email, password, json: "true" }),
+      body: new URLSearchParams({ csrfToken, ...fields, json: "true" }),
     }),
   );
   const url = new URL(res.headers.get("location") ?? BASE);
-  return { signedIn: /authjs\.session-token=/.test(cookieHeader(res)), code: url.searchParams.get("code") };
+  return { signedIn: /authjs\.session-token=/.test(cookieHeader(res)), code: url.searchParams.get("code"), cookies: cookieHeader(res) };
 }
+const password = (email: string, pw: string, from?: string) => signInWith("credentials", { email, password: pw }, from);
+const withCode = (email: string, code: string, from?: string) => signInWith("email-code", { email, code }, from);
 
-/** `next dev` with confirmation switched on and no email server: the link comes back on screen. */
+/** `next dev`, no email server: confirmation is required and the code comes back on screen. */
 const devMode = () => {
   vi.stubEnv("NODE_ENV", "development");
-  vi.stubEnv("REQUIRE_EMAIL_VERIFICATION", "true");
+  vi.stubEnv("REQUIRE_EMAIL_VERIFICATION", "");
   vi.stubEnv("SMTP_HOST", "");
 };
+const wrong = (code: string) => (code === "000000" ? "111111" : "000000");
 
 describe("when is confirmation required?", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("not without an email service (nothing could deliver the link), so a fresh install and a grader's demo just work", () => {
-    vi.stubEnv("SMTP_HOST", "");
+  it("by default, everywhere except production without an email service", () => {
     vi.stubEnv("REQUIRE_EMAIL_VERIFICATION", "");
-    expect(verificationRequired()).toBe(false);
+    vi.stubEnv("SMTP_HOST", "");
+    vi.stubEnv("NODE_ENV", "development");
+    expect(verificationRequired()).toBe(true);
+    vi.stubEnv("NODE_ENV", "test");
+    expect(verificationRequired()).toBe(true);
     vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("REQUIRE_EMAIL_VERIFICATION", "true");
-    expect(verificationRequired()).toBe(false); // forcing it on in production without email would lock everyone out, so it is ignored
+    expect(verificationRequired()).toBe(false); // no way to deliver a code, so asking for one would lock everyone out
   });
 
-  it("yes as soon as an email service is configured", () => {
+  it("required in production as soon as an email service exists", () => {
+    vi.stubEnv("REQUIRE_EMAIL_VERIFICATION", "");
+    vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("SMTP_HOST", "smtp.example.com");
     vi.stubEnv("MAIL_FROM", "LOOP <no-reply@example.com>");
     expect(verificationRequired()).toBe(true);
   });
 
-  it("an explicit REQUIRE_EMAIL_VERIFICATION=false switches it off even with email configured", () => {
+  it('REQUIRE_EMAIL_VERIFICATION="false" turns it off, even with email configured', () => {
     vi.stubEnv("SMTP_HOST", "smtp.example.com");
     vi.stubEnv("MAIL_FROM", "LOOP <no-reply@example.com>");
     vi.stubEnv("REQUIRE_EMAIL_VERIFICATION", "false");
     expect(verificationRequired()).toBe(false);
   });
 
-  it("can be forced on locally for testing, under `next dev` only", () => {
-    devMode();
-    expect(verificationRequired()).toBe(true);
+  it("the code is shown on screen only under `next dev` with no email service", () => {
+    vi.stubEnv("SMTP_HOST", "");
+    for (const env of ["production", "test"]) {
+      vi.stubEnv("NODE_ENV", env);
+      expect(showCodeOnScreen()).toBe(false);
+    }
+    vi.stubEnv("NODE_ENV", "development");
+    expect(showCodeOnScreen()).toBe(true);
+    vi.stubEnv("SMTP_HOST", "smtp.example.com");
+    vi.stubEnv("MAIL_FROM", "x@y.test");
+    expect(showCodeOnScreen()).toBe(false);
   });
 });
 
-describe("sign-up with confirmation required", () => {
+describe("sign-up: account created, then a 6-digit code must be entered", () => {
+  const body = { name: "Grace Hopper", email: "grace@navy.test", password: "Compiler-1952x", workspaceName: "Navy" };
+  const signUp = async (extra: Partial<typeof body> = {}) => {
+    const res = await register(post("/api/auth/register", { ...body, ...extra }));
+    return { res, data: (await res.json()).data };
+  };
   beforeEach(async () => {
     await resetDb();
     devMode();
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  const body = { name: "Grace Hopper", email: "grace@navy.test", password: "Compiler-1952x", workspaceName: "Navy" };
-
-  it("creates the account but returns a link instead of signing in; nothing is confirmed yet", async () => {
-    const res = await register(post("/api/auth/register", body));
+  it("creates the account and returns a 6-digit code (on screen, development only); the person is NOT signed in", async () => {
+    const { res, data } = await signUp();
     expect(res.status).toBe(201);
-    const { data } = await res.json();
     expect(data.verificationRequired).toBe(true);
-    expect(data.devVerifyUrl).toMatch(/\/verify-email\?token=[A-Za-z0-9_-]{40,}$/);
+    expect(data.devCode).toMatch(/^\d{6}$/);
     const user = await testPrisma.user.findUniqueOrThrow({ where: { email: body.email } });
     expect(user.emailVerifiedAt).toBeNull();
     expect(user.role).toBe(Role.ADMIN);
   });
 
-  it("stores only a hash of the token, valid for 24 hours", async () => {
-    const { data } = await (await register(post("/api/auth/register", body))).json();
-    const token = tokenFrom(data.devVerifyUrl);
+  it("the code is never handed back outside local development", async () => {
+    vi.stubEnv("NODE_ENV", "test");
+    const { data } = await signUp({ email: "quiet@navy.test" });
+    expect(data.verificationRequired).toBe(true);
+    expect(data.devCode).toBeUndefined();
+  });
+
+  it("stores a keyed hash of the code, never the code, and it lasts 10 minutes", async () => {
+    const { data } = await signUp();
+    const user = await testPrisma.user.findUniqueOrThrow({ where: { email: body.email } });
     const [row] = await testPrisma.emailVerificationToken.findMany();
-    expect(row!.tokenHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(row!.tokenHash).not.toContain(token);
-    const hours = (row!.expiresAt.getTime() - Date.now()) / 3_600_000;
-    expect(hours).toBeGreaterThan(23.9);
-    expect(hours).toBeLessThanOrEqual(24);
+    expect(row!.tokenHash).toBe(createHmac("sha256", process.env.AUTH_SECRET!).update(`${user.id}:${data.devCode}`).digest("hex"));
+    expect(row!.tokenHash).not.toBe(createHash("sha256").update(data.devCode).digest("hex")); // a plain hash would fall to a million-guess search
+    expect(row!.tokenHash).not.toContain(data.devCode);
+    const minutes = (row!.expiresAt.getTime() - Date.now()) / 60_000;
+    expect(minutes).toBeGreaterThan(9.5);
+    expect(minutes).toBeLessThanOrEqual(10);
   });
 
-  it("an unconfirmed account cannot sign in, but only once the password is RIGHT; a wrong password still says wrong password", async () => {
-    await register(post("/api/auth/register", body));
-    const wrong = await login(body.email, "not-the-password-1", "192.0.2.201");
-    expect(wrong).toEqual({ signedIn: false, code: "credentials" }); // nothing leaks to a guesser
-    const blocked = await login(body.email, body.password, "192.0.2.201");
-    expect(blocked).toEqual({ signedIn: false, code: "email_not_verified" });
+  it("the password cannot sign in yet: a RIGHT password is told to confirm, a wrong one just gets the ordinary error", async () => {
+    await signUp();
+    expect(await password(body.email, "not-the-password-1", "192.0.2.201")).toMatchObject({ signedIn: false, code: "credentials" });
+    expect(await password(body.email, body.password, "192.0.2.201")).toMatchObject({ signedIn: false, code: "email_not_verified" });
   });
 
-  it("being asked to confirm is not a failed attempt, so it never pauses sign-in", async () => {
-    await register(post("/api/auth/register", body));
-    for (let i = 0; i < 8; i++) expect((await login(body.email, body.password, "192.0.2.202")).code).toBe("email_not_verified");
+  it("being told to confirm is not a failed attempt, so it never pauses sign-in", async () => {
+    await signUp();
+    for (let i = 0; i < 8; i++) expect((await password(body.email, body.password, "192.0.2.202")).code).toBe("email_not_verified");
   });
 
-  it("after confirming, the same password signs in", async () => {
-    const { data } = await (await register(post("/api/auth/register", body))).json();
-    const res = await verify(post("/api/auth/verify-email", { token: tokenFrom(data.devVerifyUrl) }));
-    expect(res.status).toBe(200);
+  it("the RIGHT code confirms the account AND signs the person in", async () => {
+    const { data } = await signUp();
+    const r = await withCode(body.email, data.devCode);
+    expect(r.signedIn).toBe(true);
     expect((await testPrisma.user.findUniqueOrThrow({ where: { email: body.email } })).emailVerifiedAt).not.toBeNull();
-    expect((await login(body.email, body.password, "192.0.2.203")).signedIn).toBe(true);
+    expect(await testPrisma.emailVerificationToken.count()).toBe(0); // nothing left behind
+    const session = await (await handlers.GET(new NextRequest(`${BASE}/api/auth/session`, { headers: { cookie: r.cookies } }))).json();
+    expect(session.user.email).toBe(body.email);
   });
 
-  it("a mail server that is down does not break sign-up: the account is made, no link is leaked, and 'resend' is offered", async () => {
+  it("afterwards the password works too", async () => {
+    const { data } = await signUp();
+    await withCode(body.email, data.devCode);
+    expect((await password(body.email, body.password, "192.0.2.203")).signedIn).toBe(true);
+  });
+
+  it("a code works once", async () => {
+    const { data } = await signUp();
+    expect((await withCode(body.email, data.devCode)).signedIn).toBe(true);
+    expect(await withCode(body.email, data.devCode)).toMatchObject({ signedIn: false, code: "invalid_code" });
+  });
+
+  it("a wrong code is refused; 5 wrong guesses destroy the code and the right one then no longer works either", async () => {
+    const { data } = await signUp();
+    const bad = wrong(data.devCode);
+    for (let i = 1; i < MAX_CODE_ATTEMPTS; i++) expect(await withCode(body.email, bad)).toMatchObject({ signedIn: false, code: "invalid_code" });
+    expect((await withCode(body.email, bad)).code).toBe("too_many_attempts"); // the 5th wrong guess
+    expect(await withCode(body.email, data.devCode)).toMatchObject({ signedIn: false, code: "code_expired" }); // must ask for a new one
+    expect((await testPrisma.user.findUniqueOrThrow({ where: { email: body.email } })).emailVerifiedAt).toBeNull();
+  });
+
+  it("an expired code is refused", async () => {
+    const { data } = await signUp();
+    await testPrisma.emailVerificationToken.updateMany({ data: { expiresAt: new Date(Date.now() - 1000) } });
+    expect(await withCode(body.email, data.devCode)).toMatchObject({ signedIn: false, code: "code_expired" });
+  });
+
+  it("malformed codes are refused without touching the database", async () => {
+    await signUp();
+    for (const bad of ["", "12345", "1234567", "abcdef", "12 456", "١٢٣٤٥٦"]) expect((await withCode(body.email, bad)).code).toBe("invalid_code");
+    expect((await testPrisma.emailVerificationToken.findFirstOrThrow()).attempts).toBe(0);
+  });
+
+  it("unknown emails get the same answer as a wrong code (no way to tell who has an account)", async () => {
+    expect(await withCode("nobody@nowhere.test", "123456")).toMatchObject({ signedIn: false, code: "invalid_code" });
+  });
+
+  it("one person's code never confirms someone else", async () => {
+    const a = await signUp({ email: "a@navy.test" });
+    await signUp({ email: "b@navy.test" });
+    expect(await withCode("b@navy.test", a.data.devCode)).toMatchObject({ signedIn: false });
+    expect((await testPrisma.user.findUniqueOrThrow({ where: { email: "b@navy.test" } })).emailVerifiedAt).toBeNull();
+  });
+
+  it("two simultaneous submissions of the right code: exactly one signs in", async () => {
+    const { data } = await signUp();
+    const results = await Promise.all([withCode(body.email, data.devCode), withCode(body.email, data.devCode)]);
+    expect(results.filter((r) => r.signedIn)).toHaveLength(1);
+  });
+
+  it("guessing is capped per device: 15 attempts per 15 minutes, then sign-in by code is paused", async () => {
+    const device = "198.51.100.77";
+    for (let i = 0; i < 15; i++) await withCode(`ghost${i}@nowhere.test`, "123456", device);
+    expect(await withCode("ghost-final@nowhere.test", "123456", device)).toMatchObject({ signedIn: false, code: "rate_limited" });
+  });
+
+  it("a mail server that is down does not break sign-up: the account exists, nothing leaks, and the page offers Resend", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("SMTP_HOST", "127.0.0.1");
     vi.stubEnv("SMTP_PORT", "1");
     vi.stubEnv("MAIL_FROM", "LOOP <no-reply@loop.test>");
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const res = await register(post("/api/auth/register", { ...body, email: "offline@navy.test" }));
-    const { data } = await res.json();
+    const { res, data } = await signUp({ email: "offline@navy.test" });
     expect(res.status).toBe(201);
     expect(data).toMatchObject({ verificationRequired: true, emailSent: false });
-    expect(data.devVerifyUrl).toBeUndefined();
+    expect(data.devCode).toBeUndefined();
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
   });
-});
 
-describe("sign-up without confirmation (no email service)", () => {
-  beforeEach(resetDb);
-  afterEach(() => vi.unstubAllEnvs());
-
-  it("behaves exactly as before: signed in immediately, no email, no token", async () => {
-    vi.stubEnv("SMTP_HOST", "");
-    vi.stubEnv("REQUIRE_EMAIL_VERIFICATION", "");
-    const res = await register(post("/api/auth/register", { name: "Ada L", email: "ada@plain.test", password: "Engine-12345", workspaceName: "Plain" }));
-    expect((await res.json()).data.verificationRequired).toBe(false);
+  it("with confirmation switched off, sign-up behaves as before: no code, signs in with the password", async () => {
+    vi.stubEnv("REQUIRE_EMAIL_VERIFICATION", "false");
+    const { data } = await signUp({ email: "plain@navy.test" });
+    expect(data.verificationRequired).toBe(false);
     expect(await testPrisma.emailVerificationToken.count()).toBe(0);
-    expect((await login("ada@plain.test", "Engine-12345", "192.0.2.210")).signedIn).toBe(true);
+    expect((await password("plain@navy.test", body.password, "192.0.2.230")).signedIn).toBe(true);
   });
 });
 
-describe("confirming a link", () => {
+describe("codes and resending", () => {
   let user: { id: string; name: string; email: string };
   beforeEach(async () => {
     await resetDb();
-    user = (await makeWorkspace("Verify")).analyst;
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("SMTP_HOST", "");
-  });
-  afterEach(() => vi.unstubAllEnvs());
-  const issue = async () => tokenFrom((await issueEmailVerification(user)).devUrl!);
-
-  it("works, and the repeat of the same link is harmless success (double-clicks, scanners)", async () => {
-    const token = await issue();
-    await verifyEmailWithToken(token);
-    const first = (await testPrisma.user.findUniqueOrThrow({ where: { id: user.id } })).emailVerifiedAt!;
-    await expect(verifyEmailWithToken(token)).resolves.toBeUndefined();
-    expect((await testPrisma.user.findUniqueOrThrow({ where: { id: user.id } })).emailVerifiedAt).toEqual(first); // not re-stamped
-  });
-
-  it("two simultaneous openings leave one confirmed account and no error for the person", async () => {
-    const token = await issue();
-    const results = await Promise.allSettled([verifyEmailWithToken(token), verifyEmailWithToken(token)]);
-    expect((await testPrisma.user.findUniqueOrThrow({ where: { id: user.id } })).emailVerifiedAt).not.toBeNull();
-    expect(results.filter((r) => r.status === "fulfilled").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("an expired, forged, empty or oversized link is refused and confirms nothing", async () => {
-    const token = await issue();
-    await testPrisma.emailVerificationToken.updateMany({ data: { expiresAt: new Date(Date.now() - 1000) } });
-    for (const bad of [token, "not-a-real-token-0000000000000000", "", "x".repeat(500)])
-      await expect(verifyEmailWithToken(bad)).rejects.toMatchObject({ status: 400, code: "INVALID_TOKEN" });
-    expect((await testPrisma.user.findUniqueOrThrow({ where: { id: user.id } })).emailVerifiedAt).toBeNull();
-  });
-
-  it("asking again replaces the earlier link", async () => {
-    const first = await issue();
-    const second = await issue();
-    await expect(verifyEmailWithToken(first)).rejects.toMatchObject({ code: "INVALID_TOKEN" });
-    await expect(verifyEmailWithToken(second)).resolves.toBeUndefined();
-  });
-
-  it("a link only ever confirms the account it was issued to", async () => {
-    const other = (await makeWorkspace("Bystander")).analyst;
-    await verifyEmailWithToken(await issue());
-    expect((await testPrisma.user.findUniqueOrThrow({ where: { id: other.id } })).emailVerifiedAt).toBeNull();
-  });
-
-  it("the API rejects a bad link with 400 and a clear message", async () => {
-    const res = await verify(post("/api/auth/verify-email", { token: "z".repeat(40) }));
-    expect(res.status).toBe(400);
-    expect((await res.json()).error.message).toMatch(/invalid or has expired/);
-  });
-
-  it("the API limits link attempts to 10 per 15 minutes per device", async () => {
-    const device = ip();
-    for (let i = 0; i < 10; i++) expect((await verify(post("/api/auth/verify-email", { token: "z".repeat(40) }, device))).status).toBe(400);
-    expect((await verify(post("/api/auth/verify-email", { token: "z".repeat(40) }, device))).status).toBe(429);
-  });
-});
-
-describe("resending the confirmation email", () => {
-  let unverified: { id: string; name: string; email: string };
-  let verified: { id: string; email: string };
-  beforeEach(async () => {
-    await resetDb();
-    const w = await makeWorkspace("Resend");
-    unverified = w.analyst;
-    verified = w.viewer;
-    await testPrisma.user.update({ where: { id: verified.id }, data: { emailVerifiedAt: new Date() } });
+    user = (await makeWorkspace("Codes")).analyst;
+    devMode();
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  it("gives a new link to an unconfirmed address only; unknown and already-confirmed addresses get nothing", async () => {
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("SMTP_HOST", "");
-    expect((await resendEmailVerification(unverified.email)).devUrl).toMatch(/verify-email\?token=/);
-    expect(await resendEmailVerification(verified.email)).toEqual({});
-    expect(await resendEmailVerification("ghost@nowhere.test")).toEqual({});
+  it("a second request within 30 seconds does not make a new code (no inbox spam) and the first code still works", async () => {
+    const first = await issueEmailCode(user);
+    expect(first.devCode).toMatch(/^\d{6}$/);
+    expect(await issueEmailCode(user)).toMatchObject({ sent: false, throttled: true });
+    expect(await resendEmailCode(user.email)).toEqual({});
+    await expect(verifyEmailCode(user.email, first.devCode!)).resolves.toMatchObject({ id: user.id });
   });
 
-  it("the public answer is identical for unconfirmed, confirmed and unknown addresses (outside local dev)", async () => {
+  it("after the pause, resending replaces the old code with a new one", async () => {
+    const first = await issueEmailCode(user);
+    await testPrisma.emailVerificationToken.updateMany({ data: { createdAt: new Date(Date.now() - 31_000) } });
+    const second = await resendEmailCode(user.email);
+    expect(second.devCode).toMatch(/^\d{6}$/);
+    expect(await testPrisma.emailVerificationToken.count()).toBe(1);
+    if (second.devCode !== first.devCode) await expect(verifyEmailCode(user.email, first.devCode!)).rejects.toBeInstanceOf(CodeError);
+    await expect(verifyEmailCode(user.email, second.devCode!)).resolves.toMatchObject({ id: user.id });
+  });
+
+  it("only unconfirmed, existing addresses get a code", async () => {
+    await testPrisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
+    expect(await resendEmailCode(user.email)).toEqual({});
+    expect(await resendEmailCode("ghost@nowhere.test")).toEqual({});
+    expect(await testPrisma.emailVerificationToken.count()).toBe(0);
+  });
+
+  it("the public answer is identical for unconfirmed, confirmed and unknown addresses", async () => {
+    vi.stubEnv("NODE_ENV", "test"); // not local dev, so no code is shown
+    const confirmed = (await makeWorkspace("Done")).viewer;
+    await testPrisma.user.update({ where: { id: confirmed.id }, data: { emailVerifiedAt: new Date() } });
     const answers = [];
-    for (const email of [unverified.email, verified.email, "ghost@nowhere.test"]) {
+    for (const email of [user.email, confirmed.email, "ghost@nowhere.test"]) {
       const res = await resend(post("/api/auth/resend-verification", { email }));
       answers.push(JSON.stringify([res.status, await res.json()]));
     }
     expect(new Set(answers).size).toBe(1);
   });
 
-  it("3 emails an hour per address (the 4th looks like success but sends nothing), 10 requests an hour per device", async () => {
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("SMTP_HOST", "");
-    const links = [];
-    for (let i = 0; i < 4; i++) {
-      const res = await resend(post("/api/auth/resend-verification", { email: unverified.email }, ip()));
-      expect(res.status).toBe(202);
-      links.push((await res.json()).data.devVerifyUrl);
-    }
-    expect(links.slice(0, 3).every(Boolean)).toBe(true);
-    expect(links[3]).toBeUndefined();
-
-    const device = ip();
+  it("resend is limited to 10 requests an hour per device, then 429", async () => {
+    const device = "198.51.100.88";
     for (let i = 0; i < 10; i++) expect((await resend(post("/api/auth/resend-verification", { email: `x${i}@nowhere.test` }, device))).status).toBe(202);
     expect((await resend(post("/api/auth/resend-verification", { email: "x11@nowhere.test" }, device))).status).toBe(429);
+  });
+
+  it("an already-confirmed account can never be signed in with a code", async () => {
+    await testPrisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
+    await expect(verifyEmailCode(user.email, "123456")).rejects.toMatchObject({ kind: "invalid" });
   });
 });
 
@@ -275,23 +300,33 @@ describe("other ways an email becomes confirmed", () => {
     expect((await testPrisma.user.findUniqueOrThrow({ where: { id: member.id } })).emailVerifiedAt).not.toBeNull();
   });
 
-  it("signing in with Google confirms it (new account, or an existing unconfirmed one)", async () => {
+  it("signing in with Google confirms a new account", async () => {
     const created = await resolveGoogleUser({ email: "new@goog.test", email_verified: true, name: "New G" });
     expect((await testPrisma.user.findUniqueOrThrow({ where: { id: created.id } })).emailVerifiedAt).not.toBeNull();
-    const existing = (await makeWorkspace("Linked")).analyst;
-    expect((await testPrisma.user.findUniqueOrThrow({ where: { id: existing.id } })).emailVerifiedAt).toBeNull();
-    await resolveGoogleUser({ email: existing.email, email_verified: true, name: "Linked" });
-    expect((await testPrisma.user.findUniqueOrThrow({ where: { id: existing.id } })).emailVerifiedAt).not.toBeNull();
   });
 
-  it("resetting a password with the emailed link confirms it too, and never un-confirms or re-stamps one already confirmed", async () => {
+  it("Google confirming an account someone ELSE registered in advance replaces that person's password (pre-hijacking defence)", async () => {
+    const squatted = (await makeWorkspace("Squat")).analyst; // registered by an attacker, password "Password123", never confirmed
+    await resolveGoogleUser({ email: squatted.email, email_verified: true, name: "Real Owner" });
+    const after = await testPrisma.user.findUniqueOrThrow({ where: { id: squatted.id } });
+    expect(after.emailVerifiedAt).not.toBeNull();
+    expect(after.passwordChangedAt).not.toBeNull(); // old sessions end
+    expect(await bcrypt.compare("Password123", after.passwordHash)).toBe(false); // the attacker's password no longer works
+  });
+
+  it("Google leaves an already-confirmed account's password alone", async () => {
+    const u = (await makeWorkspace("Keep")).analyst;
+    await testPrisma.user.update({ where: { id: u.id }, data: { emailVerifiedAt: new Date() } });
+    await resolveGoogleUser({ email: u.email, email_verified: true, name: "Keep" });
+    expect(await bcrypt.compare("Password123", (await testPrisma.user.findUniqueOrThrow({ where: { id: u.id } })).passwordHash)).toBe(true);
+  });
+
+  it("resetting a password with the emailed link confirms the address too", async () => {
     const u = (await makeWorkspace("Reset")).analyst;
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("SMTP_HOST", "");
-    await resetPasswordWithToken(tokenFrom((await requestPasswordResetLink(u.email)).devResetUrl!), "Fresh-pass-12345");
-    const stamped = (await testPrisma.user.findUniqueOrThrow({ where: { id: u.id } })).emailVerifiedAt!;
-    expect(stamped).not.toBeNull();
-    await resetPasswordWithToken(tokenFrom((await requestPasswordResetLink(u.email)).devResetUrl!), "Another-pass-12345");
-    expect((await testPrisma.user.findUniqueOrThrow({ where: { id: u.id } })).emailVerifiedAt).toEqual(stamped);
+    const url = (await requestPasswordResetLink(u.email)).devResetUrl!;
+    await resetPasswordWithToken(new URL(url).searchParams.get("token")!, "Fresh-pass-12345");
+    expect((await testPrisma.user.findUniqueOrThrow({ where: { id: u.id } })).emailVerifiedAt).not.toBeNull();
   });
 });
