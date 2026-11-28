@@ -6,7 +6,7 @@ import { Card, EmptyState, SectionCard } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button-styles";
 import { Badge, SentimentBadge } from "@/components/ui/badge";
 import { Kpi } from "@/components/analytics/kpi";
-import { SentimentChart, ThemesChart, VolumeChart } from "@/components/analytics/charts";
+import { SentimentChart, ThemesChart, VolumeChart } from "@/components/analytics/charts-lazy";
 import { DateRangePicker } from "@/components/ui/date-range";
 import { Greeting } from "@/components/dashboard/greeting";
 import { ChannelSelect } from "@/components/dashboard/channel-select";

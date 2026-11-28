@@ -22,6 +22,7 @@ import {
 import { CHANNEL_LABEL } from "@/lib/labels";
 import { SENTIMENT_COLORS } from "@/lib/chart-colors";
 import type { Channel } from "@prisma/client";
+import { channelLabel, sentimentLabel, sentimentOverTimeLabel, themeTrendLabel, themesLabel, volumeLabel, type SentimentData } from "@/components/analytics/chart-labels";
 
 const GRID = "rgb(var(--c-line))";
 const AXIS = { fontSize: 12, fill: "rgb(var(--c-ink-faint))" };
@@ -50,9 +51,8 @@ export function VolumeChart({
 }) {
   const router = useRouter();
   const animate = useAnimate();
-  const total = points.reduce((n, p) => n + p.count, 0);
   return (
-    <div role="img" aria-label={`Feedback volume per day: ${total} items over ${points.length} days`}>
+    <div role="img" aria-label={volumeLabel({ points })}>
       <ResponsiveContainer width="100%" height={height}>
         <AreaChart
           data={points}
@@ -94,8 +94,6 @@ export function VolumeChart({
   );
 }
 
-type SentimentData = { positive: number; neutral: number; negative: number; unclassified: number; total: number };
-
 export function SentimentChart({ data, linkSlices = true }: { data: SentimentData; linkSlices?: boolean }) {
   const router = useRouter();
   const animate = useAnimate();
@@ -111,7 +109,7 @@ export function SentimentChart({ data, linkSlices = true }: { data: SentimentDat
     <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-4">
       <div
         role="img"
-        aria-label={`Sentiment: ${slices.map((s) => `${s.name} ${s.value}`).join(", ")}`}
+        aria-label={sentimentLabel({ data })}
         className="relative h-[190px] w-[190px] shrink-0"
       >
         <ResponsiveContainer width="100%" height="100%">
@@ -173,7 +171,7 @@ export function ThemesChart({ themes }: { themes: { id: string; name: string; co
   const animate = useAnimate();
   const data = themes.map((t) => ({ id: t.id, name: t.name, negative: t.negative, other: t.count - t.negative }));
   return (
-    <div role="img" aria-label={`Top themes: ${themes.map((t) => `${t.name} ${t.count}`).join(", ")}`}>
+    <div role="img" aria-label={themesLabel({ themes })}>
       <ResponsiveContainer width="100%" height={Math.max(180, data.length * 38 + 30)}>
         <BarChart data={data} layout="vertical" margin={{ top: 0, right: 12, bottom: 0, left: 0 }} barCategoryGap={10}>
           <CartesianGrid stroke={GRID} horizontal={false} strokeDasharray="3 3" />
@@ -216,7 +214,7 @@ export function ThemesChart({ themes }: { themes: { id: string; name: string; co
 export function SentimentOverTimeChart({ points }: { points: { date: string; positive: number; neutral: number; negative: number }[] }) {
   const animate = useAnimate();
   return (
-    <div role="img" aria-label="Daily feedback split by sentiment">
+    <div role="img" aria-label={sentimentOverTimeLabel()}>
       <ResponsiveContainer width="100%" height={260}>
         <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
           <CartesianGrid stroke={GRID} vertical={false} strokeDasharray="3 3" />
@@ -247,7 +245,7 @@ export function ChannelChart({ channels }: { channels: { channel: Channel; count
   const animate = useAnimate();
   const data = channels.map((c) => ({ name: CHANNEL_LABEL[c.channel], negative: c.negative, other: c.count - c.negative }));
   return (
-    <div role="img" aria-label={`Feedback by channel: ${channels.map((c) => `${CHANNEL_LABEL[c.channel]} ${c.count}`).join(", ")}`}>
+    <div role="img" aria-label={channelLabel({ channels })}>
       <ResponsiveContainer width="100%" height={Math.max(180, data.length * 44 + 30)}>
         <BarChart data={data} layout="vertical" margin={{ top: 0, right: 12, bottom: 0, left: 0 }} barCategoryGap={12}>
           <CartesianGrid stroke={GRID} horizontal={false} strokeDasharray="3 3" />
@@ -272,9 +270,8 @@ export function ChannelChart({ channels }: { channels: { channel: Channel; count
 
 export function ThemeTrendChart({ points }: { points: { date: string; count: number; negative: number }[] }) {
   const animate = useAnimate();
-  const total = points.reduce((n, p) => n + p.count, 0);
   return (
-    <div role="img" aria-label={`Theme mentions per day: ${total} over ${points.length} days`}>
+    <div role="img" aria-label={themeTrendLabel({ points })}>
       <ResponsiveContainer width="100%" height={240}>
         <LineChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
           <CartesianGrid stroke={GRID} vertical={false} strokeDasharray="3 3" />

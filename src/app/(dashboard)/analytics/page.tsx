@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Kpi } from "@/components/analytics/kpi";
 import { AnalyticsFilters } from "@/components/analytics/analytics-filters";
 import { ActivityHeatmap } from "@/components/analytics/heatmap";
-import { ChannelChart, SentimentChart, SentimentOverTimeChart, ThemesChart, VolumeChart } from "@/components/analytics/charts";
+import { ChannelChart, SentimentChart, SentimentOverTimeChart, ThemesChart, VolumeChart } from "@/components/analytics/charts-lazy";
 import { requirePageContext } from "@/lib/guards";
 import { CHANNEL_LABEL } from "@/lib/labels";
 import { explorerQuerySchema } from "@/lib/validations/analytics";

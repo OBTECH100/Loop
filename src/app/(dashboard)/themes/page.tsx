@@ -4,7 +4,7 @@ import { Sparkles, Tags } from "lucide-react";
 import { Card, EmptyState, PageHeader, SectionCard } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Kpi } from "@/components/analytics/kpi";
-import { SentimentChart, ThemesChart } from "@/components/analytics/charts";
+import { SentimentChart, ThemesChart } from "@/components/analytics/charts-lazy";
 import { ThemeCard } from "@/components/themes/theme-card";
 import { ThemeMap } from "@/components/themes/theme-map";
 import { Stagger, StaggerItem } from "@/components/ui/motion";

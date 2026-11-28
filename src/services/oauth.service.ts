@@ -1,4 +1,4 @@
-import bcrypt from "bcryptjs";
+import { hashPassword } from "@/lib/password-hash";
 import { randomBytes } from "node:crypto";
 import { Prisma, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -29,7 +29,7 @@ export async function resolveGoogleUser(profile: GoogleProfile & { email: string
       // Google just proved the real owner of this address is here. The account was made while the address was unconfirmed,
       // so whoever created it may not be the owner (someone could have registered another person's email in advance).
       // Replace the password with an unknown one and end any session, so only the proven owner keeps access.
-      const unusable = await bcrypt.hash(randomBytes(32).toString("hex"), 12);
+      const unusable = await hashPassword(randomBytes(32).toString("hex"));
       await prisma.user.update({
         where: { id: existing.id },
         data: { emailVerifiedAt: new Date(), passwordHash: unusable, passwordChangedAt: new Date() },
@@ -39,7 +39,7 @@ export async function resolveGoogleUser(profile: GoogleProfile & { email: string
   }
 
   const name = (profile.name?.trim() || email.split("@")[0]!).slice(0, 80);
-  const passwordHash = await bcrypt.hash(randomBytes(32).toString("hex"), 12);
+  const passwordHash = await hashPassword(randomBytes(32).toString("hex"));
   const workspaceName = deriveWorkspaceName(name, email);
   try {
     const user = await prisma.$transaction(async (tx) => {

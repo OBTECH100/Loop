@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { Role } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -15,7 +16,7 @@ export interface AuthContext {
  * the database. The browser/JWT only proves *who* the user is; what they may do is always
  * current, so a demoted or removed member loses access on their very next request.
  */
-export async function getAuthContext(): Promise<AuthContext | null> {
+async function resolveAuthContext(): Promise<AuthContext | null> {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) return null;
@@ -29,3 +30,9 @@ export async function getAuthContext(): Promise<AuthContext | null> {
   if (user.passwordChangedAt && (session.authAt ?? 0) < Math.floor(user.passwordChangedAt.getTime() / 1000)) return null;
   return { userId: user.id, workspaceId: user.workspaceId, role: user.role, name: user.name, email: user.email };
 }
+
+/**
+ * The layout and the page both ask "who is this?" for the same request. React's cache() makes that one session decode and one
+ * database lookup per request instead of two. (Outside a rendering request, for example in tests, it simply runs every time.)
+ */
+export const getAuthContext: () => Promise<AuthContext | null> = typeof cache === "function" ? cache(resolveAuthContext) : resolveAuthContext;

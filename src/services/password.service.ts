@@ -1,11 +1,11 @@
 import bcrypt from "bcryptjs";
+import { hashPassword } from "@/lib/password-hash";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ApiError, notFound } from "@/lib/errors";
 import { generateTemporaryPassword } from "@/lib/temp-password";
 import type { AuthContext } from "@/lib/session";
 
-const BCRYPT_COST = 12;
 
 /**
  * Public. Anyone can ask; the caller learns nothing about whether the email exists, and a user can only ever have
@@ -38,7 +38,7 @@ export async function countOpenResetRequests(ctx: AuthContext) {
 /** Admin action: sets a new random password for the requester and closes the request. The password is returned once. */
 export async function resolveResetRequest(ctx: AuthContext, id: string) {
   const temporaryPassword = generateTemporaryPassword();
-  const passwordHash = await bcrypt.hash(temporaryPassword, BCRYPT_COST);
+  const passwordHash = await hashPassword(temporaryPassword);
   return prisma.$transaction(async (tx) => {
     // The workspace comes from the session, so another workspace's request looks exactly like a missing one.
     const req = await tx.passwordResetRequest.findFirst({
@@ -70,5 +70,5 @@ export async function changeOwnPassword(ctx: AuthContext, input: { currentPasswo
       currentPassword: ["Your current password is not correct."],
     });
   }
-  await prisma.user.update({ where: { id: ctx.userId }, data: { passwordHash: await bcrypt.hash(input.newPassword, BCRYPT_COST) } });
+  await prisma.user.update({ where: { id: ctx.userId }, data: { passwordHash: await hashPassword(input.newPassword) } });
 }

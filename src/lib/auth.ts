@@ -7,6 +7,7 @@ import { authConfig } from "@/lib/auth.config";
 import { loginSchema } from "@/lib/validations/auth";
 import { prisma } from "@/lib/prisma";
 import { clear, clientIp, hit, isBlocked, loginRules } from "@/lib/rate-limit";
+import { costsMoreThanNeeded, hashPassword } from "@/lib/password-hash";
 import { googleEnabled } from "@/lib/google-config";
 import { z } from "zod";
 import { verificationRequired } from "@/lib/verification-config";
@@ -87,6 +88,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         }
         await clear(rules[0]!); // a correct password wipes this person's failure count on this device
+        // An account made at a higher cost than this machine uses (older sign-up) is re-hashed once, so every later sign-in is quicker.
+        if (parsed.success && costsMoreThanNeeded(user.passwordHash)) {
+          await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(parsed.data.password) } });
+        }
         // Checked only AFTER the password is right, so this answer never reveals anything to someone guessing.
         if (verificationRequired() && !user.emailVerifiedAt) throw new EmailNotVerifiedSignin();
         return { id: user.id, name: user.name, email: user.email };

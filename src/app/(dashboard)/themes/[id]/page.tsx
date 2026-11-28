@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { Card, SectionCard } from "@/components/ui/card";
 import { Badge, SentimentBadge } from "@/components/ui/badge";
 import { Kpi } from "@/components/analytics/kpi";
-import { SentimentChart, ThemeTrendChart } from "@/components/analytics/charts";
+import { SentimentChart, ThemeTrendChart } from "@/components/analytics/charts-lazy";
 import { DateRangePicker } from "@/components/ui/date-range";
 import { ApiError } from "@/lib/errors";
 import { requirePageContext } from "@/lib/guards";

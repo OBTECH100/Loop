@@ -1,11 +1,11 @@
-import bcrypt from "bcryptjs";
+import { hashPassword } from "@/lib/password-hash";
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/lib/errors";
 import { describeMailError, mailConfigured, sendPasswordResetEmail } from "@/lib/mailer";
+import { isLocalRun } from "@/lib/runtime";
 import { requestPasswordReset } from "@/services/password.service";
 
-const BCRYPT_COST = 12;
 export const RESET_TOKEN_MINUTES = 60;
 
 /** Only this hash is stored, so a copy of the database contains no usable reset links. */
@@ -21,7 +21,7 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
  * port that differs from AUTH_URL (for example the app on 3001 because 3000 is busy) gives a link that cannot be reached.
  */
 export function appBaseUrl(requestOrigin?: string): string {
-  if (process.env.NODE_ENV === "development" && requestOrigin) {
+  if (isLocalRun() && requestOrigin) {
     try {
       const url = new URL(requestOrigin);
       if (LOCAL_HOSTS.has(url.hostname)) return url.origin;
@@ -67,8 +67,8 @@ export async function requestPasswordResetLink(email: string, requestOrigin?: st
   }
 
   await requestPasswordReset(email); // the admin can still help
-  // Only under `next dev`. Everywhere else (production, preview, tests) the answer is identical for every email.
-  if (process.env.NODE_ENV === "development") {
+  // Only on your own computer. Everywhere else (production, preview, tests) the answer is identical for every email.
+  if (isLocalRun()) {
     console.info(`[auth] No email service configured. Password reset link for ${email}:\n  ${url}`);
     return { devResetUrl: url };
   }
@@ -92,7 +92,7 @@ export async function isResetTokenValid(token: string): Promise<boolean> {
 export async function resetPasswordWithToken(token: string, newPassword: string): Promise<void> {
   const row = token && token.length <= 200 ? await prisma.passwordResetToken.findUnique({ where: { tokenHash: hashToken(token) }, select: { id: true, userId: true } }) : null;
   if (!row) throw invalidLink();
-  const passwordHash = await bcrypt.hash(newPassword, BCRYPT_COST);
+  const passwordHash = await hashPassword(newPassword);
   const now = new Date();
   await prisma.$transaction(async (tx) => {
     const claimed = await tx.passwordResetToken.updateMany({ where: { id: row.id, usedAt: null, expiresAt: { gt: now } }, data: { usedAt: now } });

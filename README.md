@@ -84,6 +84,28 @@ npm run dev                     # regenerates the Prisma client first, then http
 
 **Signing in:** open `/login` and use a demo account below, or create your own at `/register`. Registering creates a workspace and makes you its Admin. Visiting a protected page while signed out sends you to `/login` and brings you back to that page after you sign in. After pulling this update run `npm install` and `npm run db:deploy` (it adds the reset-token, rate-limit and email-verification tables), then `npx prisma generate` with the dev server stopped. Re-running `npm run db:seed` recreates the demo users, so a browser that was signed in before the reseed simply sees the sign-in screen again; sign in once more.
 
+## Speed: dev mode vs fast mode
+
+**Why `npm run dev` feels slow:** in development Next.js compiles each page the first time you open it (the first compile also builds the framework itself, Tailwind, the animation library and the charts). That is 10 to 30 seconds per new page on a typical Windows laptop, and it starts over every time you restart the server. Once a page has compiled it is quick. The app itself is fast: with 5,000 feedback items loaded, every page answers in 30 to 90 ms in production mode.
+
+**For the speed you want when using or demoing LOOP, run production mode on your own machine:**
+
+```bash
+npm run fast        # one-time: builds everything (1 to 2 minutes), then starts at http://localhost:3000
+npm run serve       # later, to start again instantly without rebuilding (add  -- -p 3001  for another port)
+```
+
+Nothing compiles while you click around, so every page and button responds immediately. Run `npm run fast` again after you change code. Use `npm run dev` only while editing code (it reloads on save).
+
+Running `fast` on your own computer still behaves like development where it matters: with no email server configured the verification code is shown on the sign-up screen and in the terminal. (It is detected by `AUTH_URL` pointing at localhost; on a real deployment it never is.)
+
+**What else was done for speed:** charts load after the page (dashboard, analytics and themes pages ship about 45% less JavaScript, and the charts keep their screen-reader summaries from the first byte); the signed-in user is looked up once per request instead of twice; and on your own computer passwords use bcrypt cost 10 instead of 12 (real deployments keep 12; set `BCRYPT_COST` to change it). An older account is re-hashed once on its next sign-in.
+
+**On Windows, three things make a big difference:**
+1. Keep the project **outside OneDrive-synced folders** (for example `C:\dev\project-loop`, not `Desktop`). OneDrive syncing `node_modules` and `.next` slows everything.
+2. Exclude the project folder from Windows Defender (PowerShell **as administrator**): `Add-MpPreference -ExclusionPath "C:\dev\project-loop"`. Real-time scanning of thousands of small files is the main cause of slow compiles.
+3. Use a current Node LTS (20 or 22) and keep Docker Desktop running, since the database lives there.
+
 ## Authentication & security
 
 | Flow | How it works |

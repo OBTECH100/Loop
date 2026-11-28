@@ -5,6 +5,8 @@
   "scripts": {
     "predev": "prisma generate",
     "dev": "next dev",
+    "fast": "prisma generate && next build && next start",
+    "serve": "next start",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",

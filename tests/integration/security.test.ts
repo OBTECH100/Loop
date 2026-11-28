@@ -176,6 +176,7 @@ describe("password reset by emailed link (real database)", () => {
     expect(known.devResetUrl).toMatch(/^http:\/\/localhost:3001\/reset-password\?token=[A-Za-z0-9_-]{40,}$/);
     expect(await requestPasswordResetLink("ghost@nowhere.test")).toEqual({});
     vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("AUTH_URL", "https://loop.example.com"); // a real deployment, not someone's own computer
     expect(await requestPasswordResetLink(w.analyst.email)).toEqual({}); // production never hands the link back
   });
 
@@ -297,6 +298,7 @@ describe("password reset by emailed link (real database)", () => {
     vi.stubEnv("SMTP_PORT", "1"); // nothing listens here
     vi.stubEnv("MAIL_FROM", "LOOP <no-reply@loop.test>");
     vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("AUTH_URL", "https://loop.example.com");
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await requestPasswordResetLink(w.analyst.email)).toEqual({});
     expect(await testPrisma.passwordResetRequest.count({ where: { userId: w.analyst.id, resolvedAt: null } })).toBe(1);
