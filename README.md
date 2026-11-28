@@ -79,7 +79,7 @@ cp .env.example .env            # then set AUTH_SECRET:  openssl rand -base64 32
 docker compose up -d            # PostgreSQL + pgvector on localhost:5433 (matches .env.example)
 npm run db:deploy               # applies prisma/migrations (creates tables, pgvector, indexes)
 npm run db:seed                 # demo workspace + 3 users + sample feedback
-npm run dev                     # http://localhost:3000  (if you use another port, set AUTH_URL to match)
+npm run dev                     # regenerates the Prisma client first, then http://localhost:3000  (if you use another port, set AUTH_URL to match)
 ```
 
 **Signing in:** open `/login` and use a demo account below, or create your own at `/register`. Registering creates a workspace and makes you its Admin. Visiting a protected page while signed out sends you to `/login` and brings you back to that page after you sign in. After pulling this update run `npm install` and `npm run db:deploy` (it adds the reset-token, rate-limit and email-verification tables), then `npx prisma generate` with the dev server stopped. Re-running `npm run db:seed` recreates the demo users, so a browser that was signed in before the reseed simply sees the sign-in screen again; sign in once more.
