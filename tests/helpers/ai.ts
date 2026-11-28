@@ -1,4 +1,5 @@
 import { MockEmbedder, MockJsonLlm } from "@/lib/ai/mock";
+import { classifyRequest } from "@/lib/ai/prompts";
 import type { AIRuntime, JsonLlm, JsonLlmRequest } from "@/lib/ai/types";
 
 export const mockRuntime = (over: Partial<AIRuntime> = {}): AIRuntime => ({
@@ -38,3 +39,6 @@ export const goodClassification = (over: Record<string, unknown> = {}) => ({
   explanation: "Test classification.",
   ...over,
 });
+
+/** A real classification prompt, for tests that call the provider directly. */
+export const classifyPrompt = (content: string) => classifyRequest({ content, channel: "SUPPORT_TICKET", existingThemes: [] });

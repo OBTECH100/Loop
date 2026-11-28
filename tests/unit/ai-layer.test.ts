@@ -278,7 +278,7 @@ describe("OpenAI-compatible client details (fake fetch)", () => {
     expect(redact("key AIzaSyDUMMYDUMMYDUMMY1234 here")).toBe("key [redacted] here");
   });
 
-  it("reads Retry-After (seconds) and retry-after-ms, and the retry helper waits at least that long (capped at 15 s)", async () => {
+  it("reads Retry-After (seconds) and retry-after-ms; the retry helper waits that long, up to 15 s, and fails fast beyond it", async () => {
     const run = async (headers: Record<string, string>) => {
       const res = () => new Response(JSON.stringify({ error: { message: "Rate limit reached" } }), { status: 429, headers });
       return (await new OpenAIJsonLlm({ apiKey: KEY, model: "gpt-4o-mini", fetchImpl: fakeFetch(res) as unknown as typeof fetch }).completeJson(req).catch((e) => e)) as AIProviderError;
@@ -288,8 +288,17 @@ describe("OpenAI-compatible client details (fake fetch)", () => {
     expect((await run({})).retryAfterMs).toBeUndefined();
     const waits: number[] = [];
     let n = 0;
-    await withRetry(async () => { if (++n < 3) throw new AIProviderError("slow down", true, 429, n === 1 ? 2000 : 90_000); return "ok"; }, { sleep: async (ms) => void waits.push(ms) });
-    expect(waits).toEqual([2000, 15_000]);
+    const ask = (ms: number) => withRetry(async () => { if (++n < 3) throw new AIProviderError("slow down", true, 429, ms); return "ok"; }, { sleep: async (w) => void waits.push(w) });
+    await expect(ask(2000)).resolves.toBe("ok");
+    expect(waits).toEqual([2000, 2000]); // honours what the provider asked (more than the 400/800 ms default)
+    n = 0; waits.length = 0;
+    await ask(15_000);
+    expect(waits).toEqual([15_000, 15_000]); // exactly at the cap is still waited out
+    // asked to wait longer than we will inside one request (e.g. a daily quota): fail immediately, do not burn the time budget
+    n = 0; waits.length = 0;
+    await expect(ask(3_600_000)).rejects.toThrow("slow down");
+    expect(waits).toEqual([]);
+    expect(n).toBe(1);
   });
 
   it("totals reported usage, and treats a truncated answer as an error", async () => {

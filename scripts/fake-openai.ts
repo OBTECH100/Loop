@@ -29,6 +29,8 @@ export interface Recorded {
 }
 
 const llm = new MockJsonLlm();
+/** Chat models this fake knows. Anything else is a 404, as with the real API. */
+const GEMINI_CHAT_MODELS = new Set(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest"]);
 
 const mask = (key: string) => (key.length > 12 ? `${key.slice(0, 7)}***${key.slice(-4)}` : "***");
 const approxTokens = (s: string) => Math.ceil(s.length / 4);
@@ -118,7 +120,7 @@ export async function startFakeServer(opts: { flavor: Flavor; port?: number } = 
         return fail(res, 400, `Unsupported value: 'temperature' does not support ${String(body.temperature)} with this model. Only the default (1) value is supported.`, {}, "unsupported_value");
       }
       if (flavor === "gemini") {
-        if (!model.startsWith("gemini")) return fail(res, 404, `models/${model} is not found for API version v1beta, or is not supported for generateContent.`);
+        if (!GEMINI_CHAT_MODELS.has(model)) return fail(res, 404, `models/${model} is not found for API version v1beta, or is not supported for generateContent.`);
         if (!model.includes("lite")) {
           return fail(res, 429, `You exceeded your current quota, please check your plan and billing details. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: ${model}`, { "retry-after": "3600" });
         }
