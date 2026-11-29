@@ -18,3 +18,6 @@ export const answerSchema = z.object({
 export type AnswerOutput = z.infer<typeof answerSchema>;
 
 export const themeDescriptionSchema = z.object({ description: z.string().trim().min(5).max(240) });
+
+// The report narrative schema lives with the report code; re-exported here for the live AI check.
+export { narrativeSchema as narrativeSchemaForCheck } from "@/lib/reports/schema";
