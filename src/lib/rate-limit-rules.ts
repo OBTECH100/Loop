@@ -17,7 +17,7 @@ export const REGISTER_IP: Rule = { name: "register-ip", limit: 5, windowSeconds:
 
 /** Per signed-in user. These protect AI spend and the database. */
 export const ASK: Rule = { name: "ask", limit: 20, windowSeconds: 10 * MIN };
-export const CLASSIFY_BATCH: Rule = { name: "classify-batch", limit: 30, windowSeconds: HOUR };
+export const CLASSIFY_BATCH: Rule = { name: "classify-batch", limit: 120, windowSeconds: HOUR }; // batches are small on free tiers, so a full queue takes many calls
 export const CLUSTER: Rule = { name: "cluster", limit: 10, windowSeconds: HOUR };
 export const EMBEDDINGS: Rule = { name: "embeddings", limit: 30, windowSeconds: HOUR };
 export const RECLASSIFY: Rule = { name: "reclassify", limit: 60, windowSeconds: HOUR };

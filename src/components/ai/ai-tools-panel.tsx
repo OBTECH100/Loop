@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { FormAlert } from "@/components/ui/field";
 import { apiFetch } from "@/lib/client-api";
+import { classifyUntilDone, describeLoop } from "@/lib/classify-loop";
 
 type Job = "classify" | "embeddings" | "cluster";
 
@@ -18,14 +19,18 @@ export function AiToolsPanel({ pending, unindexed, canRun }: { pending: number; 
     setMsg(null);
     try {
       if (job === "classify") {
-        const r = await apiFetch<{ classified: number; failed: number; needsReview: number; remaining: number }>("/api/ai/classify", {
-          method: "POST",
-          body: { limit: 25 },
-        });
-        setMsg({ tone: "success", text: `Classified ${r.classified}; ${r.failed + r.needsReview} failed; ${r.remaining} still waiting.` });
+        const final = await classifyUntilDone({ remaining: pending, onProgress: (p) => setMsg({ tone: "success", text: describeLoop(p, false) }) });
+        setMsg({ tone: final.rateLimited ? "error" : "success", text: describeLoop(final, true) });
       } else if (job === "embeddings") {
-        const r = await apiFetch<{ embedded: number; remaining: number }>("/api/ai/embeddings", { method: "POST", body: { limit: 100 } });
-        setMsg({ tone: "success", text: `Indexed ${r.embedded} items; ${r.remaining} still to index.` });
+        let embedded = 0;
+        let remaining = unindexed ?? 0;
+        for (let round = 0; round < 8; round++) {
+          const r = await apiFetch<{ embedded: number; remaining: number }>("/api/ai/embeddings", { method: "POST", body: { limit: 100 } });
+          embedded += r.embedded;
+          remaining = r.remaining;
+          if (r.embedded === 0 || remaining === 0) break;
+        }
+        setMsg({ tone: "success", text: `Indexed ${embedded} items; ${remaining} still to index.` });
       } else {
         const r = await apiFetch<{ assigned: number; described: number; pruned: number; descriptionFailures: string[] }>(
           "/api/ai/cluster",
@@ -45,7 +50,7 @@ export function AiToolsPanel({ pending, unindexed, canRun }: { pending: number; 
   }
 
   const rows: [Job, string, string][] = [
-    ["classify", "Classify waiting feedback", `${pending} waiting. Up to 25 per run.`],
+    ["classify", "Classify waiting feedback", `${pending} waiting. Works through them in small batches.`],
     [
       "embeddings",
       "Generate missing embeddings",

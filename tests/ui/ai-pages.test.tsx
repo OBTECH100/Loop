@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { asUser, authMock, jsonReq, params } from "../helpers/http";
 
@@ -18,6 +18,8 @@ vi.mock("next/navigation", () => ({
 import { makeWorkspace, resetDb, testPrisma } from "../helpers/db";
 import { DEMO_USERS, seedDemoWorkspace } from "../../prisma/seed-demo";
 import { feedbackHash } from "@/lib/server-utils";
+import { mockRuntime } from "../helpers/ai";
+import { setAIRuntimeForTests } from "@/lib/ai";
 import ThemesPage from "@/app/(dashboard)/themes/page";
 import ThemeDetailPage from "@/app/(dashboard)/themes/[id]/page";
 import AskLoopPage from "@/app/(dashboard)/ask-loop/page";
@@ -163,5 +165,33 @@ describe("settings AI panel", () => {
     const v = await render(SettingsPage());
     expect(v).toContain("Only admins and analysts can run these.");
     expect(v).not.toMatch(/>Run</);
+  });
+});
+
+
+describe("provider notices", () => {
+  const FREE = "Gemini free tier: Google may use prompts and responses to improve its products. Use demo or simulated data only, not real customer feedback.";
+  const withGemini = (over: object = {}) => setAIRuntimeForTests(mockRuntime({ provider: "gemini", isLive: true, llmModel: "gemini-3.5-flash-lite", maxBatch: 4, dataNotice: FREE, ...over }));
+  afterAll(() => setAIRuntimeForTests(null));
+
+  it("a Gemini free-tier user sees the data-use warning (and no 'Demo AI' banner) on Ask LOOP and Settings", async () => {
+    withGemini();
+    await as("ANALYST");
+    for (const html of [await render(AskLoopPage()), await render(SettingsPage())]) {
+      expect(html).toContain("Google may use prompts and responses to improve its products");
+      expect(html).toContain("demo or simulated data only");
+      expect(html).not.toContain("Demo AI");
+    }
+    expect(await render(SettingsPage())).toContain("Provider: <strong>gemini</strong>");
+  });
+
+  it("a paid Gemini key shows no warning at all, and the offline mock still says Demo AI", async () => {
+    withGemini({ dataNotice: undefined });
+    await as("VIEWER");
+    const paid = await render(AskLoopPage());
+    expect(paid).not.toContain("Google may use");
+    expect(paid).not.toContain("Demo AI");
+    setAIRuntimeForTests(null);
+    expect(await render(AskLoopPage())).toContain("Demo AI");
   });
 });

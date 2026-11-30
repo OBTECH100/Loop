@@ -4,15 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { apiFetch } from "@/lib/client-api";
-
-interface BatchResult {
-  processed: number;
-  classified: number;
-  failed: number;
-  needsReview: number;
-  remaining: number;
-}
+import { classifyUntilDone, describeLoop } from "@/lib/classify-loop";
 
 /** Runs the classification queue in rounds from the browser until it is empty, stalls, or errors. */
 export function ClassifyBanner({ pending, needsReview }: { pending: number; needsReview: number }) {
@@ -25,21 +17,9 @@ export function ClassifyBanner({ pending, needsReview }: { pending: number; need
     setBusy(true);
     setError(null);
     setMsg(null);
-    let done = 0,
-      failed = 0,
-      remaining = pending;
     try {
-      for (let round = 0; round < 12 && remaining > 0; round++) {
-        const r = await apiFetch<BatchResult>("/api/ai/classify", { method: "POST", body: { limit: 10 } });
-        done += r.classified;
-        failed += r.failed + r.needsReview;
-        remaining = r.remaining;
-        setMsg(`Classified ${done}${failed ? `, ${failed} failed` : ""}. ${remaining} left in the queue…`);
-        if (r.processed === 0) break;
-      }
-      setMsg(
-        `Classified ${done}${failed ? `; ${failed} failed and will be retried or flagged for review` : ""}.${remaining ? ` ${remaining} still waiting.` : ""}`,
-      );
+      const final = await classifyUntilDone({ remaining: pending, onProgress: (p) => setMsg(describeLoop(p, false)) });
+      setMsg(describeLoop(final, true));
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Classification failed.");
