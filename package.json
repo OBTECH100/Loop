@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "predev": "prisma generate",
+    "predev": "node scripts/clean-stale.mjs && prisma generate",
     "dev": "next dev",
-    "fast": "prisma generate && next build && next start",
-    "serve": "next start",
+    "fast": "node scripts/clean-stale.mjs && prisma generate && next build && node scripts/serve.mjs",
+    "serve": "node scripts/serve.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",

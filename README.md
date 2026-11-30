@@ -92,8 +92,10 @@ npm run dev                     # regenerates the Prisma client first, then http
 
 ```bash
 npm run fast        # one-time: builds everything (1 to 2 minutes), then starts at http://localhost:3000
-npm run serve       # later, to start again instantly without rebuilding (add  -- -p 3001  for another port)
+npm run serve       # later, to start again instantly without rebuilding
 ```
+
+Port 3000 busy? Add `PORT=3001` to `.env` (and set `AUTH_URL="http://localhost:3001"`); the command also tells you this itself if the port is taken. Updating from an older zip? Unzipping over an old folder never deletes files the new version dropped; `npm run dev` and `npm run fast` clean those leftovers up automatically.
 
 Nothing compiles while you click around, so every page and button responds immediately. Run `npm run fast` again after you change code. Use `npm run dev` only while editing code (it reloads on save).
 
