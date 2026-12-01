@@ -21,7 +21,7 @@ All four phases are built. This table is deliberately specific about evidence, b
 | The running product | **30 browser scenarios** (login, charts, search, import, classification, Ask LOOP, reports, PDF download, print view, roles, tenant isolation, logout, login lockout, API 429, CSP enforcement, mobile and tablet layouts) passed in real Chromium, 3 runs in a row. See `e2e/` | Only Chromium, only Linux. An intermittent failure seen along the way turned out to be a real UX bug (fixed), not test flakiness |
 | Visual quality | Screenshots and the PDF were reviewed by eye and several defects fixed | Safari, Firefox, real phones |
 | Security | Tests assert 401/403/404 behaviour, cross-workspace isolation (in the API, the database and raw SQL), secret hygiene and security headers. Each guard was also **broken on purpose to prove its test fails** | No external penetration test |
-| AI features | Run end to end on an **offline mock provider**. OpenAI and Anthropic code is tested against a faked HTTP layer | **Live OpenAI/Anthropic calls have never been made.** Prompts, default models and similarity thresholds are untuned |
+| AI features | Run end to end on an **offline mock provider**. The OpenAI-compatible client (used for **OpenAI and Gemini**) is also run end to end over real HTTP against a fake server that enforces the documented API rules (see `scripts/fake-openai.ts`). `npm run ai:check` verifies a real key in about a minute | **No live OpenAI, Gemini or Anthropic call has ever been made from here.** The fake is my reading of the docs, not the real service Prompts, default models and similarity thresholds are untuned |
 | Database migration | Applied to PostgreSQL 16 + pgvector 0.6 and exercised by every test | Hand-written (Prisma's schema engine was unavailable). Run the drift check in [Database](#database) once |
 | Deployment (Vercel, Neon) | Documented in [DEPLOYMENT.md](DEPLOYMENT.md) | **Never deployed.** The demo video has not been recorded |
 
@@ -134,8 +134,12 @@ npm run dev                       # http://localhost:3000
 | `DATABASE_URL` | yes | PostgreSQL connection string (direct, non-pooled recommended) |
 | `AUTH_SECRET` | yes | Signs session cookies. 32+ random bytes |
 | `AUTH_URL` | prod | Public URL, e.g. `https://loop.example.com` (not needed on Vercel) |
-| `AI_PROVIDER` | no | `mock` (default), `openai` or `anthropic`. A live provider is used only if named **and** its key is set |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | if `openai` | Default model `gpt-4o-mini` |
+| `AI_PROVIDER` | no | `mock` (default), `gemini`, `openai` or `anthropic`. A live provider is used only if named **and** its key is set |
+| `GEMINI_API_KEY` | if `gemini` | Free key from [Google AI Studio](https://aistudio.google.com/apikey) |
+| `GEMINI_MODEL`, `GEMINI_EMBEDDING_MODEL` | no | Defaults `gemini-3.5-flash-lite` and `gemini-embedding-001`. **Keep a Flash-Lite chat model on the free tier** |
+| `GEMINI_CHAT_RPM`, `GEMINI_EMBED_RPM` | no | Requests per minute LOOP sends (defaults 8 and 30; 0 = unlimited for a paid key) |
+| `GEMINI_TIER`, `GEMINI_REASONING_EFFORT` | no | `free` (default) shows the data-use warning; `paid` hides it. Reasoning effort is optional |
+| `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` | if `openai` | Default model `gpt-4o-mini`. The base URL (https or localhost only) allows a compatible gateway |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | if `anthropic` | Default `claude-haiku-5-5` |
 | `EMBEDDING_MODEL` | no | Default `text-embedding-3-small`. **Must output 1536 dimensions** |
 | `EMBEDDING_PROVIDER` | if `anthropic` | `openai` or `mock`. Anthropic has no embeddings API |
@@ -168,6 +172,7 @@ The seed is deterministic (seeded random generator): 12 hand-written plus 132 ge
 | `npm run dev` / `build` / `start` | Develop, build, serve |
 | `npm run typecheck` · `lint` · `format` | Quality gates |
 | `npm test` | All automated tests (needs a `*_test` database, see below) |
+| `npm run ai:check` | Live check of every AI feature against the provider in `.env` (about a minute; free on Gemini's free tier) |
 | `npm run e2e` | Browser smoke test against a running, seeded instance |
 | `npm run db:deploy` · `db:migrate` · `db:seed` · `db:reset` | Migrations and seed |
 
@@ -188,6 +193,7 @@ PowerShell: `$env:DATABASE_URL="..."; npx prisma migrate deploy; $env:TEST_DATAB
 | `tests/integration` | Auth flow with real cookies, RBAC, CSV import, search and filters, bulk actions, analytics against hand-calculated fixtures, classification failure handling, theme assignment, vector search, Ask LOOP grounding, reports, seed |
 | `tests/security` | Role and workspace isolation through the API, secret hygiene, client/server boundary, every API route authenticated, static tenant-scoping check, security headers |
 | `tests/ui` | Server-rendered pages with real data and role differences |
+| `tests/integration/ai-over-http.test.ts` | The AI layer over real HTTP against `scripts/fake-openai.ts` (OpenAI and Gemini flavours): full pipeline, rate limits, errors, throttling |
 | `tests/perf` | 5,000 rows in one workspace: inbox, search, dashboard queries and a full report. All run in well under a second |
 
 **Browser smoke test** (`e2e/smoke.mjs`): `npm run db:seed && npm run build && npm start`, then in another terminal `npx playwright-core install chromium` (once) and `BASE_URL=http://localhost:3000 npm run e2e`. It creates data (feedback, a report, a team member), so use it on the demo database only.
@@ -255,7 +261,27 @@ A workspace always keeps at least one admin, and you cannot remove yourself.
 
 ## AI implementation
 
-**Providers.** The default `mock` is an offline stand-in (keyword rules and word-vector embeddings), not an AI model. It lets the whole product run and be tested with no keys, and the UI says so wherever it is active. Confirm the real provider with your mentor, then set `AI_PROVIDER`.
+**Providers.** The default `mock` is an offline stand-in (keyword rules and word-vector embeddings), not an AI model. It lets the whole product run and be tested with no keys, and the UI says so wherever it is active.
+
+| `AI_PROVIDER` | Chat | Embeddings | Cost |
+|---|---|---|---|
+| `mock` | keyword rules | offline word vectors | free, not a real model |
+| `gemini` | `GEMINI_MODEL` via Google's OpenAI-compatible API | `gemini-embedding-001`, asked for 1536 dims and normalised | **free tier** (small, see limits) or paid |
+| `openai` | `OPENAI_MODEL` | `text-embedding-3-small` (or `-large`, asked for 1536 dims) | paid; OpenAI has no free API tier |
+| `anthropic` | `ANTHROPIC_MODEL` | none: set `EMBEDDING_PROVIDER` to `openai`, `gemini` or `mock` | paid |
+
+A live provider is used only when named in `AI_PROVIDER` **and** its key is present; otherwise LOOP refuses to start AI work (HTTP 503) instead of silently falling back. OpenAI and Gemini share one client (the OpenAI chat-completions and embeddings format), with the model-specific rules handled for you: `temperature` is sent only to models that accept it, embeddings are requested at 1536 dimensions, `Retry-After` is honoured (and an hour-long one fails fast instead of being waited out), and provider error messages are shown with any key-like text redacted.
+
+**Using Gemini (free), step by step**
+1. Create a key in [Google AI Studio](https://aistudio.google.com/apikey).
+2. In `.env`: `AI_PROVIDER="gemini"` and `GEMINI_API_KEY="..."`. Keep the default `-lite` model. Restart the app.
+3. Run `npm run ai:check`. It lists the models your key can use, runs seven small checks and reports **pass / warning / failure** with plain explanations and token usage. Fix any failure before continuing.
+4. In the app: **Settings → Generate missing embeddings**. The seeded demo data was embedded with the offline mock, so Ask LOOP says "not indexed" until this is done. It takes one or two requests.
+5. New feedback is now classified by Gemini. The seeded labels stay as seed data. "Classify now" works through the queue in small batches and tells you plainly if the provider's rate limit is reached.
+
+The app shows a notice on the free tier that Google may use prompts to improve its products. **Use the demo or simulated data, not real customer feedback.** Set `GEMINI_TIER="paid"` for a paid key.
+
+**Using OpenAI.** Set `AI_PROVIDER="openai"` and `OPENAI_API_KEY`, then `npm run ai:check`. A few dollars of prepaid credit is enough for development; set a monthly spending limit in the OpenAI dashboard.
 
 **Classification.** New feedback is `PENDING`. A manually added item is classified immediately (best effort; the AI failing never blocks saving). Imported items wait in a queue, drained by the **Classify now** banner or the scheduled worker. The model returns JSON that is validated with Zod; nothing from an invalid response is saved. The item is embedded and linked to themes, and everything is written in **one transaction**. Transient errors retry with backoff; after 3 failed attempts an item becomes `NEEDS_REVIEW` until someone retries it. Two workers can never process the same item twice.
 
@@ -314,7 +340,8 @@ See **[DEPLOYMENT.md](DEPLOYMENT.md)** for Neon/Supabase and Vercel steps, envir
 
 ## Known limitations
 
-- **Live AI is unverified** (see [status](#status-and-what-is-verified)). Models, prompts and thresholds are starting points.
+- **Live AI is unverified** (see [status](#status-and-what-is-verified)). Models, prompts and thresholds are starting points. Run `npm run ai:check` with your key.
+- **Gemini's free tier is small and changes without notice.** Limits are per project and per model, a recent measurement found about 10 to 15 requests a minute and 500 a day on Flash-Lite models, and only about 20 a day on regular Flash. LOOP spaces its requests, keeps batches small, never counts a provider rate limit as a failed attempt (items just stay queued), and stops a batch at the first 429. The throttle is per server process, so several serverless instances can still exceed a limit. On the free tier Google may use prompts to improve its products, so use demo data only.
 - **Address-based rate limits trust `X-Forwarded-For`.** On Vercel the platform sets it. Anywhere else, put LOOP behind a proxy that overwrites it, or a client can forge it to dodge the per-address limits (the per-email limits still apply). With no proxy at all (local dev) every client looks like one address, so 30 failed logins lock everyone out for 15 minutes.
 - The CSP is verified in Chromium only. Adding third-party scripts, fonts or images means extending `src/lib/csp.ts`.
 - No email invitations, email verification or password reset. Admins create members with a temporary password.

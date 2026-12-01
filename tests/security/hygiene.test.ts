@@ -29,6 +29,7 @@ describe("secret hygiene", () => {
     const patterns: [RegExp, string][] = [
       [/\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{24,}/, "OpenAI/Anthropic style key"],
       [/\bAKIA[0-9A-Z]{16}\b/, "AWS access key"],
+      [/\bAIza[0-9A-Za-z_-]{30,}/, "Google API key"],
       [/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/, "private key"],
       [/\bgh[pousr]_[A-Za-z0-9]{30,}/, "GitHub token"],
       [
@@ -42,7 +43,7 @@ describe("secret hygiene", () => {
 
   it(".env.example contains no filled-in secrets and .env files are git-ignored", () => {
     const env = read(join(ROOT, ".env.example"));
-    for (const key of ["AUTH_SECRET", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "CRON_SECRET"])
+    for (const key of ["AUTH_SECRET", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "CRON_SECRET"])
       expect(env, key).toMatch(new RegExp(`^${key}=""\\s*$`, "m"));
     expect(env).toMatch(/^AI_PROVIDER="mock"/m); // the safe default
     const ignore = read(join(ROOT, ".gitignore"));

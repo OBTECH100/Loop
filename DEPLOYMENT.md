@@ -7,7 +7,7 @@
 - A GitHub repository containing this project (see [CONTRIBUTING.md](CONTRIBUTING.md)). `.env` must **not** be committed. It is git-ignored.
 - A hosted PostgreSQL with the **pgvector** extension: [Neon](https://neon.tech) or [Supabase](https://supabase.com) (both free tiers work).
 - A [Vercel](https://vercel.com) account.
-- The AI provider your mentor confirmed (or stay on `AI_PROVIDER=mock` for a demo).
+- An AI provider key: a free [Gemini](https://aistudio.google.com/apikey) key (recommended for a demo), OpenAI (paid), or stay on `AI_PROVIDER=mock`. See "AI provider" below.
 
 ## 2. Database
 
@@ -40,9 +40,10 @@
    |---|---|
    | `DATABASE_URL` | the connection string from §2 |
    | `AUTH_SECRET` | `openssl rand -base64 32` (a new value; never reuse a dev one) |
-   | `AI_PROVIDER` | `mock`, `openai` or `anthropic` |
+   | `AI_PROVIDER` | `mock`, `gemini`, `openai` or `anthropic` |
+   | `GEMINI_API_KEY` | if `gemini`. Also `GEMINI_MODEL` (keep a `-lite` model on the free tier), `GEMINI_CHAT_RPM`, `GEMINI_TIER` (see `.env.example`) |
    | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | only for the provider you use |
-   | `EMBEDDING_PROVIDER` | `openai` if `AI_PROVIDER=anthropic` |
+   | `EMBEDDING_PROVIDER` | `openai` or `gemini` if `AI_PROVIDER=anthropic` |
    | `CRON_SECRET` | 16+ random characters (see §5) |
    | `AUTH_URL` | only if you use a custom domain and login misbehaves: `https://your-domain` |
 
@@ -52,6 +53,13 @@
 ## 4. Function time limits
 
 The AI routes (`/api/ai/*`, report generation, `/api/cron/classify`) declare `maxDuration = 60` seconds. Check what your Vercel plan allows. If it is lower, requests that do a lot of work may time out. Reduce the batch sizes the UI sends (`limit` on `/api/ai/classify`, 1 to 25) or upgrade. Manual classification of one item and normal pages are quick.
+
+## 4b. AI provider
+
+- **Gemini free (suggested for a demo).** Limits are per project and per model, small, and change without notice; a recent measurement found about 10 to 15 requests a minute and 500 a day on Flash-Lite models, and about 20 a day on regular Flash. Keep a `-lite` chat model. LOOP spaces its requests (`GEMINI_CHAT_RPM`, default 8), classifies in batches of about 4 per request, stops a batch at the first rate limit or after 45 seconds, and leaves anything it did not reach queued. The throttle is per server process: several serverless instances running at once can still exceed a limit, which is why a 429 never counts against an item. Google may use free-tier prompts to improve its products, so **use demo or simulated data only**.
+- **OpenAI.** No free tier; prepaid billing. Set a monthly spending limit in the OpenAI dashboard.
+- **Verify before relying on it:** with the production variables in a local `.env`, run `npm run ai:check`. It exercises every AI feature with a handful of tiny requests and explains any failure (wrong key, wrong model name, exhausted quota, bad output shape).
+- **After switching providers** (for example from the demo seed's mock embeddings): Settings → **Generate missing embeddings**, or Ask LOOP will say the feedback is not indexed.
 
 ## 5. Scheduled worker
 
@@ -102,6 +110,8 @@ Give Preview a **separate database** (Neon branches make this cheap) and its own
 | "Too many connections" | Use the pooled URL for the app (§2) |
 | Login loops / `UntrustedHost` | Set `AUTH_URL` to the exact public URL; keep `AUTH_SECRET` identical across deployments |
 | AI endpoints return 503 `AI_NOT_CONFIGURED` | The provider is named but its key is missing (or Anthropic lacks `EMBEDDING_PROVIDER`) |
+| AI calls answer 429 `AI_RATE_LIMITED`, or "Classify now" says the rate limit was reached | The provider's own quota (free tiers are small). Wait, lower `GEMINI_CHAT_RPM`, or use a paid key. Queued items are not lost |
+| `HTTP 404 ... model ... not found` in a classification error | Wrong model name. `npm run ai:check` lists the models your key can use |
 | Ask LOOP says "not indexed" | Embeddings come from a different model than the active provider. Run **Generate missing embeddings** |
 | `/api/cron/classify` answers 503 | `CRON_SECRET` not set (or shorter than 16 characters) |
 | Everyone is locked out of login ("Too many failed attempts") | Clients share one address (the proxy is not forwarding `X-Forwarded-For`), or an attack is in progress. Wait 15 minutes, or clear counters: `DELETE FROM "RateLimit";` |

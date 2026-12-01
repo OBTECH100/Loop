@@ -9,6 +9,8 @@ Target length **4:30**. Speak at about 150 words a minute. Every click below was
 - [ ] Logged out. Keep the three demo logins handy (README).
 - [ ] Have `docs/demo/demo-import.csv` ready to pick in the file dialog.
 - [ ] Decide your provider. With the offline mock a "Demo AI" notice is shown; say so rather than hide it.
+- [ ] **If you use Gemini's free tier:** run `npm run ai:check` first and fix any failure; then **Settings → Generate missing embeddings** (the seed was embedded with the mock). Do a dry run: the free tier allows only a few requests a minute, so avoid asking five questions in ten seconds. The amber "Gemini free tier" notice will be visible on some pages. Say that you are using demo data on purpose.
+- [ ] With a live provider the new feedback you type is classified by the real model, so its sentiment and themes may differ from the seed's. That is fine; say "this one was classified by Gemini just now".
 - [ ] Rehearse the typed feedback: *The invoice PDF export crashes every time on my iPad, very frustrating and slow*
 
 ## Timeline
