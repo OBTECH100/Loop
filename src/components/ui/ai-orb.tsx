@@ -12,7 +12,7 @@ export function AiOrb({ size = 32, thinking = false, className }: { size?: numbe
     <span className={cn("relative inline-block shrink-0", className)} style={{ width: size, height: size }} aria-hidden="true">
       <motion.span
         className="absolute inset-0 rounded-full"
-        style={{ background: "conic-gradient(from 0deg, #8B5CF6, #315BEA, #16A37A, #8B5CF6)" }}
+        style={{ background: "conic-gradient(from 0deg, #8B5CF6, #0E7490, #16A37A, #8B5CF6)" }}
         animate={{ rotate: 360 }}
         transition={{ duration: thinking ? 2.2 : 9, ease: "linear", repeat: Infinity }}
       />

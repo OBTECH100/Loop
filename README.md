@@ -17,7 +17,7 @@ Nothing in this repo has been deployed to Vercel, and no live AI provider has be
 
 ## Interface
 
-The whole UI was redesigned (navy `#101828`, blue `#315BEA`, Geist, purple only for AI). Every page below runs on real data from the existing API and services.
+The whole UI was redesigned (navy `#101828`, deep teal `#0E7490`, Geist, purple only for AI). Every page below runs on real data from the existing API and services.
 
 | Route | What it is |
 |---|---|
@@ -27,8 +27,10 @@ The whole UI was redesigned (navy `#101828`, blue `#315BEA`, Geist, purple only 
 | `/inbox` | URL-driven search and filters, sortable table (sorts the current page), row selection and bulk actions, slide-over detail panel, Add / Import CSV / Simulate dialogs |
 | `/themes`, `/themes/[id]` | Theme cards with sentiment split and trend, frequency chart, per-theme trend, related feedback |
 | `/analytics` | Range, channel, sentiment and theme filters; volume, sentiment over time, channels, themes, complaints, positives, date comparison |
-| `/ask-loop` | Chat UI with history, suggestions, evidence cards, copy, rating, follow-ups |
+| `/ask-loop` | Chat UI with history, suggestions, evidence cards, copy, rating, follow-ups. Preview mode (keyword summaries) by default; set `AI_PROVIDER="gemini"` + `GEMINI_API_KEY` (free tier) or `AI_PROVIDER="anthropic"` + `ANTHROPIC_API_KEY` to have an AI model write the answers from the retrieved feedback (20 answers per user per 10 minutes; falls back to the preview answer if the model fails) |
 | `/reports`, `/reports/[id]` | Generate, save, view, delete, history, Export PDF (browser print to PDF) |
+| `/notifications` | Notification centre: spike, sentiment-shift, review and admin alerts calculated from real data, with mark-as-read and per-type muting (saved in this browser only) |
+| `/sources` | Review sources: type an app's name, pick a country, and its Apple App Store reviews are imported into the inbox. "Check now" pulls new ones; a scheduled job can do it automatically (see below) |
 | `/admin` | Admin only: team members, roles, invite, remove |
 | `/settings` | Workspace name, account info |
 
@@ -49,6 +51,14 @@ The whole UI was redesigned (navy `#101828`, blue `#315BEA`, Geist, purple only 
 - **Ask LOOP orb:** the assistant has an animated orb that spins faster while it is searching.
 - **Inbox power use:** selecting rows raises a floating action bar. In the detail panel, step through the rows with the arrow keys or J and K.
 - **Phones:** a bottom tab bar for Dashboard, Inbox, Ask LOOP and Themes, with everything else behind "More".
+
+### App Store reviews (near real time)
+
+`/sources` uses Apple's public endpoints (no key needed): the iTunes Search API to find an app by name, and the per-country customer-review feed for its most recent reviews (about 500 on the first import, then the newest 150 on each check). Reviews land in the inbox on the **App Store review** channel with the reviewer, star rating and app name in the label. Sentiment is set provisionally from the stars (4-5 positive, 3 neutral, 1-2 negative) and stays queued for AI classification. The same review is never stored twice, because the existing dedupe hash covers it. Each country storefront has its own reviews, so connect the app once per country you care about.
+
+**Automatic checks.** Set `CRON_SECRET` (a long random value) and have a scheduler call `GET /api/cron/sync-reviews` with the header `Authorization: Bearer <CRON_SECRET>` every 15 to 30 minutes. On Vercel, add `{ "crons": [{ "path": "/api/cron/sync-reviews", "schedule": "*/30 * * * *" }] }` to `vercel.json` (sub-daily schedules need a paid Vercel plan; otherwise use any free cron service). Without `CRON_SECRET` the job answers 401 and does nothing.
+
+**Google Play is not connected.** Google has no public API for reading another app's reviews (the Play Developer API only covers apps you own, with a service account). Scraping Play pages is unofficial, breaks without notice and is against Google's terms, so it is not included. The `ReviewStore` enum already reserves `PLAY_STORE`.
 
 ### What is real and what is a preview
 

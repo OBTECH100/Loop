@@ -1,4 +1,4 @@
-import { BarChart3, FileText, Inbox, LayoutDashboard, type LucideIcon, Settings, ShieldCheck, Sparkles, Tags } from "lucide-react";
+import { BarChart3, Bell, FileText, Inbox, LayoutDashboard, type LucideIcon, Settings, Smartphone, ShieldCheck, Sparkles, Tags } from "lucide-react";
 import type { Permission } from "@/lib/permissions";
 
 export interface NavItem {
@@ -12,10 +12,12 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/inbox", label: "Feedback Inbox", icon: Inbox },
+  { href: "/sources", label: "Review sources", icon: Smartphone },
   { href: "/themes", label: "Themes", icon: Tags },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/ask-loop", label: "Ask LOOP", icon: Sparkles, ai: true },
   { href: "/reports", label: "Reports", icon: FileText },
+  { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/admin", label: "Administration", icon: ShieldCheck, permission: "members:manage" },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

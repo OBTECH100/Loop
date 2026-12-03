@@ -21,7 +21,7 @@ export const Button = forwardRef<HTMLButtonElement, Props>(function Button(
     <motion.button
       ref={ref}
       type={type}
-      whileTap={disabled || loading ? undefined : { scale: 0.97 }}
+      whileTap={disabled || loading ? undefined : { scale: 0.98 }}
       transition={{ duration: 0.1 }}
       disabled={disabled || loading}
       aria-busy={loading || undefined}

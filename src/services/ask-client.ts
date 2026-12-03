@@ -6,9 +6,9 @@ export type AskEvidence = Evidence;
 export type AskResponse = AskPreview;
 
 /**
- * Single seam for the assistant. Today it calls the preview endpoint (keyword retrieval over real
- * feedback, no AI model). When the AI release ships, only the endpoint behind this call changes.
+ * Single seam for the assistant. It calls /api/ask: keyword retrieval over real feedback, with an AI-written
+ * answer when the server has an AI provider configured (otherwise the plain preview answer).
  */
 export function askLoop(question: string): Promise<AskResponse> {
-  return apiFetch<AskResponse>("/api/ask/preview", { method: "POST", body: { question } });
+  return apiFetch<AskResponse>("/api/ask", { method: "POST", body: { question } });
 }

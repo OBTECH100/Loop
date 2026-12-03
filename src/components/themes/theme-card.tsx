@@ -2,7 +2,6 @@ import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Minus, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { SpotlightGlow } from "@/components/ui/spotlight";
 
 export interface ThemeCardData {
   id: string;
@@ -27,9 +26,8 @@ export function ThemeCard({ t }: { t: ThemeCardData }) {
   return (
     <Link
       href={`/themes/${t.id}`}
-      className="group group/spot relative flex h-full flex-col overflow-hidden rounded-xl border border-surface-line bg-surface-card p-5 shadow-card transition-all hover:-translate-y-0.5 hover:border-brand-500/40 hover:shadow-pop"
+      className="group group/spot relative flex h-full flex-col overflow-hidden rounded-xl border border-surface-line bg-surface-card p-5 shadow-card transition-colors hover:border-brand-500/40 hover:bg-surface-sunken/40"
     >
-      <SpotlightGlow />
       <div className="flex items-start justify-between gap-2">
         <h3 className="font-semibold text-ink group-hover:text-brand-700">{t.name}</h3>
         <div className="flex shrink-0 gap-1">

@@ -10,22 +10,22 @@
     --c-navy-700: 34 53 82;
     --c-navy-300: 148 163 184;
     --c-navy-200: 203 213 225;
-    --c-surface: 248 250 252;
+    --c-surface: 247 248 250;
     --c-card: 255 255 255;
-    --c-line: 229 231 235;
+    --c-line: 226 232 240;
     --c-sunken: 241 245 249;
     --c-ink: 17 24 39;
     --c-ink-soft: 71 85 105;
     --c-ink-faint: 93 108 131;
-    --c-brand-50: 238 242 255;
-    --c-brand-100: 224 231 255;
-    --c-brand-500: 75 115 240;
-    --c-brand-600: 49 91 234;
-    --c-brand-700: 39 72 196;
+    --c-brand-50: 236 254 255;
+    --c-brand-100: 207 250 254;
+    --c-brand-500: 8 145 178;
+    --c-brand-600: 14 116 144;
+    --c-brand-700: 21 94 117;
     /* Solid fills that carry white text. Unlike brand-600 (which is lightened in dark mode so it reads as text),
        these stay dark enough for white text in BOTH themes. */
-    --c-brand-solid: 49 91 234;
-    --c-brand-solid-hover: 39 72 196;
+    --c-brand-solid: 14 116 144;
+    --c-brand-solid-hover: 21 94 117;
     --c-ai-solid: 109 63 209;
     --c-negative-solid: 192 52 52;
     --c-positive-solid: 14 122 91;
@@ -57,13 +57,13 @@
     --c-ink: 232 236 244;
     --c-ink-soft: 178 190 209;
     --c-ink-faint: 138 152 176;
-    --c-brand-50: 22 38 74;
-    --c-brand-100: 29 50 99;
-    --c-brand-500: 107 140 245;
-    --c-brand-600: 91 130 245;
-    --c-brand-700: 165 187 255;
-    --c-brand-solid: 49 91 234;
-    --c-brand-solid-hover: 63 105 240;
+    --c-brand-50: 12 45 56;
+    --c-brand-100: 14 62 78;
+    --c-brand-500: 34 170 204;
+    --c-brand-600: 56 189 220;
+    --c-brand-700: 165 232 247;
+    --c-brand-solid: 14 116 144;
+    --c-brand-solid-hover: 17 122 151;
     --c-ai-solid: 109 63 209;
     --c-negative-solid: 192 52 52;
     --c-positive-solid: 14 122 91;
@@ -88,6 +88,12 @@
   body {
     @apply bg-surface text-ink antialiased;
     font-feature-settings: "cv11", "ss01";
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand-600;
@@ -120,7 +126,7 @@
   }
   .scroll-thin {
     scrollbar-width: thin;
-    scrollbar-color: #cbd5e1 transparent;
+    scrollbar-color: rgb(var(--c-ink-faint) / 0.4) transparent;
   }
 }
 

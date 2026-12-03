@@ -3,7 +3,7 @@ import { ThemeToggle } from "@/components/ui/theme";
 import { LoopMark } from "@/components/ui/wordmark";
 
 /**
- * Accent colour for the auth screens only. "blue" is the LOOP brand colour used across the app; "green" matches an
+ * Accent colour for the auth screens only. "blue" is the default brand colour (now a deep teal) used across the app; "green" matches an
  * earlier reference design. This is the one line to change.
  */
 const ACCENT: "blue" | "green" = "blue";

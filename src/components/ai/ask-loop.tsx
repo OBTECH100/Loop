@@ -41,7 +41,7 @@ const SUGGESTED = [
 ];
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-export function AskLoop({ canAsk }: { canAsk: boolean }) {
+export function AskLoop({ canAsk, aiEnabled = false }: { canAsk: boolean; aiEnabled?: boolean }) {
   const { toast } = useToast();
   const reduce = useReducedMotion();
   const [convs, setConvs] = useState<Conversation[]>([]);
@@ -228,7 +228,7 @@ export function AskLoop({ canAsk }: { canAsk: boolean }) {
             <h2 className="text-sm font-semibold text-ink">Ask LOOP</h2>
             <p className="text-xs text-ink-soft">Evidence-based answers from your customer feedback</p>
           </div>
-          <Badge className="bg-neutral-50 text-neutral-700">Preview</Badge>
+          {aiEnabled ? <Badge className="bg-ai-50 text-ai-700">AI</Badge> : <Badge className="bg-neutral-50 text-neutral-700">Preview</Badge>}
           <button
             onClick={() => setHistoryOpen(true)}
             aria-label="Open conversation history"
@@ -240,14 +240,21 @@ export function AskLoop({ canAsk }: { canAsk: boolean }) {
 
         <div className="flex items-start gap-2 border-b border-neutral-500/20 bg-neutral-50 px-4 py-2 text-xs text-neutral-700" role="note">
           <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-          <p>
-            <strong>Preview mode.</strong>{" "}
-            <span className="sm:hidden">No AI model yet: answers are keyword summaries of your real feedback.</span>
-            <span className="hidden sm:inline">
-              No AI model is connected yet. Answers are plain summaries of keyword matches in your real feedback, and every evidence card is
-              a real record. Generated answers arrive with the AI release.
-            </span>
-          </p>
+          {aiEnabled ? (
+            <p>
+              <strong>AI answers.</strong> An AI model writes each answer from your real feedback. It can make mistakes, so check the evidence
+              cards, which are real records.
+            </p>
+          ) : (
+            <p>
+              <strong>Preview mode.</strong>{" "}
+              <span className="sm:hidden">No AI model yet: answers are keyword summaries of your real feedback.</span>
+              <span className="hidden sm:inline">
+                No AI model is connected yet. Answers are plain summaries of keyword matches in your real feedback, and every evidence card is
+                a real record. Generated answers arrive with the AI release.
+              </span>
+            </p>
+          )}
         </div>
 
         <div ref={scroller} className="scroll-thin flex flex-1 flex-col gap-5 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite">

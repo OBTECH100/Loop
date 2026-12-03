@@ -21,7 +21,7 @@ const BUBBLES = [
   { label: "Negative", color: "#E05252", x: "22%", delay: 5, dur: 21 },
   { label: "Neutral", color: "#E9A23B", x: "78%", delay: 2, dur: 19 },
   { label: "Positive", color: "#16A37A", x: "90%", delay: 9, dur: 23 },
-  { label: "Billing", color: "#4B73F0", x: "66%", delay: 12, dur: 20 },
+  { label: "Billing", color: "#0891B2", x: "66%", delay: 12, dur: 20 },
   { label: "Onboarding", color: "#8B5CF6", x: "35%", delay: 7, dur: 22 },
 ];
 
@@ -77,7 +77,7 @@ export function AuthBackdrop() {
       >
         <defs>
           <linearGradient id="authring" x1="0" y1="0" x2="1" y2="1">
-            <stop stopColor="#4B73F0" />
+            <stop stopColor="#0891B2" />
             <stop offset="1" stopColor="#8B5CF6" />
           </linearGradient>
         </defs>

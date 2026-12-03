@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils";
 export function LoopMark({ size = 24, className, tone = "brand" }: { size?: number; className?: string; tone?: "brand" | "white" }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
-      <path d="M19.88 10.61A8 8 0 1 1 12 4" stroke={tone === "white" ? "#fff" : "#3B63F0"} strokeWidth="4.4" strokeLinecap="round" />
-      <circle cx="17.14" cy="5.87" r="2.1" fill={tone === "white" ? "#fff" : "#8FB0FF"} fillOpacity={tone === "white" ? 0.75 : 1} />
+      <path d="M19.88 10.61A8 8 0 1 1 12 4" stroke={tone === "white" ? "#fff" : "#0891B2"} strokeWidth="4.4" strokeLinecap="round" />
+      <circle cx="17.14" cy="5.87" r="2.1" fill={tone === "white" ? "#fff" : "#67E8F9"} fillOpacity={tone === "white" ? 0.75 : 1} />
     </svg>
   );
 }

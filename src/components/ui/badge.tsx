@@ -2,7 +2,7 @@ import type { FeedbackStatus, Role, Sentiment } from "@prisma/client";
 import { cn } from "@/lib/utils";
 import { ROLE_LABEL, SENTIMENT_LABEL, STATUS_LABEL } from "@/lib/labels";
 
-const base = "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium";
+const base = "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-surface-line/60";
 
 export const Badge = ({ className, ...p }: React.HTMLAttributes<HTMLSpanElement>) => (
   <span className={cn(base, "bg-surface-sunken text-ink-soft", className)} {...p} />

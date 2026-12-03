@@ -4,13 +4,13 @@ export function LoopIllustration({ className }: { className?: string }) {
     <svg viewBox="0 0 160 120" className={className} role="img" aria-label="" aria-hidden="true">
       <defs>
         <linearGradient id="li-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#4B73F0" />
+          <stop offset="0%" stopColor="#0891B2" />
           <stop offset="100%" stopColor="#8B5CF6" />
         </linearGradient>
       </defs>
       <circle cx="80" cy="60" r="34" fill="none" stroke="rgb(var(--c-line))" strokeWidth="2" strokeDasharray="3 6" />
       <path d="M114 60a34 34 0 1 1-10-24" fill="none" stroke="url(#li-g)" strokeWidth="5" strokeLinecap="round" />
-      <circle cx="104" cy="36" r="6" fill="#4B73F0" />
+      <circle cx="104" cy="36" r="6" fill="#0891B2" />
       <g className="animate-float">
         <rect x="14" y="22" width="38" height="20" rx="8" fill="rgb(var(--c-card))" stroke="rgb(var(--c-line))" />
         <rect x="21" y="29" width="18" height="3" rx="1.5" fill="rgb(var(--c-ink-faint))" />

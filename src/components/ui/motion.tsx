@@ -69,7 +69,7 @@ export function CountUp({ text, className }: { text: string; className?: string 
 }
 
 /** Tiny trend line that draws itself in. */
-export function Sparkline({ values, color = "#315BEA", className }: { values: number[]; color?: string; className?: string }) {
+export function Sparkline({ values, color = "#0E7490", className }: { values: number[]; color?: string; className?: string }) {
   if (values.length < 2 || Math.max(...values) === 0) return null;
   const max = Math.max(...values);
   const pts = values.map((v, i) => [(i / (values.length - 1)) * 100, 28 - (v / max) * 24 - 2] as const);

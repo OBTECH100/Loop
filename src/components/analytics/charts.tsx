@@ -65,8 +65,8 @@ export function VolumeChart({
         >
           <defs>
             <linearGradient id="vol" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#4B73F0" stopOpacity={0.22} />
-              <stop offset="100%" stopColor="#4B73F0" stopOpacity={0.01} />
+              <stop offset="0%" stopColor="#0891B2" stopOpacity={0.22} />
+              <stop offset="100%" stopColor="#0891B2" stopOpacity={0.01} />
             </linearGradient>
           </defs>
           <CartesianGrid stroke={GRID} vertical={false} strokeDasharray="3 3" />

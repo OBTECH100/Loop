@@ -42,12 +42,11 @@ export default function LandingPage() {
 
       <main>
         <section className="relative">
-          {/* Soft moving colour behind the hero. Decorative only. */}
+          {/* A quiet dotted grid that fades out. Decorative only. */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-            <div className="absolute -left-24 -top-24 h-[28rem] w-[28rem] animate-drift rounded-full bg-brand-500/20 blur-3xl" />
-            <div className="absolute -right-24 top-10 h-[26rem] w-[26rem] animate-drift rounded-full bg-ai-500/15 blur-3xl [animation-delay:-6s]" />
+            <div className="absolute inset-x-0 top-0 h-80 bg-gradient-to-b from-brand-50/70 to-transparent" />
             <div
-              className="absolute inset-0 opacity-[0.5] [mask-image:radial-gradient(60%_50%_at_50%_0%,black,transparent)]"
+              className="absolute inset-0 opacity-[0.55] [mask-image:radial-gradient(60%_50%_at_50%_0%,black,transparent)]"
               style={{ backgroundImage: "radial-gradient(rgb(var(--c-line)) 1px, transparent 1px)", backgroundSize: "22px 22px" }}
             />
           </div>
@@ -55,24 +54,19 @@ export default function LandingPage() {
           <div className="relative mx-auto max-w-6xl px-5 pb-24 pt-16 sm:pt-24">
             <Reveal className="mx-auto max-w-3xl text-center">
               <p className="mx-auto mb-5 inline-flex items-center gap-2 rounded-full border border-surface-line bg-surface-card/80 px-3 py-1 text-xs font-medium text-ink-soft shadow-sm backdrop-blur">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-pulse-ring rounded-full bg-ai-500" />
-                  <span className="relative h-2 w-2 rounded-full bg-ai-500" />
-                </span>
+                <span className="h-2 w-2 rounded-full bg-ai-500" />
                 AI-powered customer feedback intelligence
               </p>
               <h1 className="text-4xl font-semibold leading-[1.06] tracking-tight text-ink sm:text-6xl">
                 Turn customer feedback into your next{" "}
-                <span className="bg-gradient-to-r from-brand-600 via-ai-500 to-brand-500 bg-clip-text text-transparent">
-                  big opportunity.
-                </span>
+                <span className="text-brand-600">big opportunity.</span>
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-lg text-ink-soft">
                 Project LOOP helps businesses understand customer sentiment, discover emerging themes and make smarter decisions using
                 AI-powered feedback intelligence.
               </p>
               <div className="mt-9 flex flex-wrap justify-center gap-3">
-                <Link href="/register" className={`${buttonClass("primary", "lg")} group shadow-glow`}>
+                <Link href="/register" className={`${buttonClass("primary", "lg")} group`}>
                   Get started <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                 </Link>
                 <a href="#features" className={buttonClass("secondary", "lg")}>
@@ -127,10 +121,11 @@ export default function LandingPage() {
 
         <section className="px-5 pb-24">
           <Reveal className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-navy-900 px-8 py-16 text-center">
-            <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-              <div className="absolute -left-10 -top-16 h-64 w-64 animate-drift rounded-full bg-brand-600/40 blur-3xl" />
-              <div className="absolute -bottom-16 right-0 h-64 w-64 animate-drift rounded-full bg-ai-500/30 blur-3xl [animation-delay:-8s]" />
-            </div>
+            <div
+              className="pointer-events-none absolute inset-0 opacity-30 [mask-image:radial-gradient(70%_70%_at_50%_0%,black,transparent)]"
+              style={{ backgroundImage: "radial-gradient(rgba(255,255,255,0.35) 1px, transparent 1px)", backgroundSize: "22px 22px" }}
+              aria-hidden="true"
+            />
             <div className="relative">
               <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">Close the loop on customer feedback</h2>
               <p className="mx-auto mt-3 max-w-xl text-navy-200">

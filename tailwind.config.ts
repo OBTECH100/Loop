@@ -75,9 +75,9 @@ const config: Config = {
         mono: ["var(--font-geist-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       boxShadow: {
-        card: "0 1px 2px rgba(16,24,40,0.04), 0 1px 3px rgba(16,24,40,0.06)",
-        glow: "0 0 0 1px rgb(var(--c-brand-600) / 0.25), 0 12px 40px -12px rgb(var(--c-brand-600) / 0.35)",
-        pop: "0 12px 32px -8px rgba(16,24,40,0.18), 0 2px 6px rgba(16,24,40,0.06)",
+        card: "0 1px 2px rgba(16,24,40,0.04)",
+        glow: "0 1px 2px rgba(16,24,40,0.08), 0 4px 12px -4px rgb(var(--c-brand-600) / 0.35)",
+        pop: "0 8px 24px -6px rgba(16,24,40,0.14), 0 2px 4px rgba(16,24,40,0.05)",
       },
       keyframes: {
         shimmer: { "100%": { transform: "translateX(100%)" } },

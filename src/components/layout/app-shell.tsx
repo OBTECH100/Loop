@@ -13,6 +13,7 @@ import { ThemeToggle } from "@/components/ui/theme";
 import { CommandPalette } from "@/components/layout/command-palette";
 import { RouteProgress } from "@/components/layout/route-progress";
 import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
+import { useNotificationPrefs } from "@/components/notifications/use-notification-prefs";
 import { cn } from "@/lib/utils";
 import { ROLE_LABEL } from "@/lib/labels";
 import { can } from "@/lib/permissions";
@@ -316,17 +317,16 @@ function NavLink({ item, collapsed, active }: { item: NavItem; collapsed: boolea
       className={cn(
         "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
         collapsed && "justify-center px-0",
-        active ? "text-white" : "text-navy-200 hover:bg-navy-800/70 hover:text-white",
+        active ? "text-white" : "text-navy-200 hover:bg-white/5 hover:text-white",
       )}
     >
       {active && (
         <motion.span
           layoutId="nav-active"
-          className="absolute inset-0 rounded-lg bg-navy-700"
+          className="absolute inset-0 rounded-lg bg-white/10"
           transition={{ type: "spring", stiffness: 500, damping: 40 }}
         />
       )}
-      {active && <span className="absolute -left-3 top-2 h-5 w-1 rounded-r-full bg-brand-500" aria-hidden="true" />}
       <Icon size={18} aria-hidden="true" className={cn("relative", item.ai && !active && "text-ai-500")} />
       {collapsed ? <span className="sr-only">{item.label}</span> : <span className="relative">{item.label}</span>}
       {!collapsed && item.ai && (
@@ -363,12 +363,16 @@ function Header({
               : p,
   }));
   const title = crumbs[0]?.label ?? "LOOP";
-  const alerts = signals.spikes.length + (signals.newCount > 0 ? 1 : 0) + (signals.resetRequests > 0 ? 1 : 0);
+  const { muted } = useNotificationPrefs();
+  const showSpikes = !muted.includes("spike");
+  const showReview = !muted.includes("review") && signals.newCount > 0;
+  const showAdmin = !muted.includes("admin") && signals.resetRequests > 0;
+  const alerts = (showSpikes ? signals.spikes.length : 0) + (showReview ? 1 : 0) + (showAdmin ? 1 : 0);
 
   return (
     <header
       data-app-chrome
-      className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-surface-line bg-surface-card/80 px-4 backdrop-blur-md sm:px-6 lg:px-8"
+      className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-surface-line bg-surface-card/90 px-4 backdrop-blur-md sm:px-6 lg:px-8"
     >
       <button onClick={onMenu} aria-label="Open menu" className="rounded-lg p-2 text-ink-soft hover:bg-surface-sunken lg:hidden">
         <Menu size={20} />
@@ -427,8 +431,7 @@ function Header({
               <Bell size={19} />
               {alerts > 0 && (
                 <span className="absolute right-1.5 top-1.5 flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-negative-500 opacity-60" />
-                  <span className="relative h-2 w-2 rounded-full bg-negative-500 ring-2 ring-surface-card" />
+                                    <span className="relative h-2 w-2 rounded-full bg-negative-500 ring-2 ring-surface-card" />
                 </span>
               )}
             </button>
@@ -441,7 +444,7 @@ function Header({
                 <p className="px-2.5 py-4 text-sm text-ink-soft">You are all caught up.</p>
               ) : (
                 <ul>
-                  {signals.newCount > 0 && (
+                  {showReview && (
                     <li>
                       <Link href="/inbox?status=NEW" onClick={close} className={menuItemClass}>
                         <span className="h-2 w-2 shrink-0 rounded-full bg-brand-600" aria-hidden="true" />
@@ -451,7 +454,7 @@ function Header({
                       </Link>
                     </li>
                   )}
-                  {signals.resetRequests > 0 && (
+                  {showAdmin && (
                     <li>
                       <Link href="/admin" onClick={close} className={menuItemClass}>
                         <span className="h-2 w-2 shrink-0 rounded-full bg-neutral-500" aria-hidden="true" />
@@ -461,7 +464,7 @@ function Header({
                       </Link>
                     </li>
                   )}
-                  {signals.spikes.map((s) => (
+                  {(showSpikes ? signals.spikes : []).map((s) => (
                     <li key={s.id}>
                       <Link href={`/themes/${s.id}`} onClick={close} className={menuItemClass}>
                         <span className="h-2 w-2 shrink-0 rounded-full bg-negative-500" aria-hidden="true" />
@@ -473,6 +476,9 @@ function Header({
                   ))}
                 </ul>
               )}
+              <Link href="/notifications" onClick={close} className={cn(menuItemClass, "mt-1 justify-center border-t border-surface-line text-brand-700")}>
+                View all notifications
+              </Link>
             </div>
           )}
         </Popover>

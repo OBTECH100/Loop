@@ -49,7 +49,7 @@ export function PasswordStrength({ value }: { value: string }) {
   const bonus = (value.length >= 14 ? 1 : 0) + (/[^A-Za-z0-9]/.test(value) && /[A-Z]/.test(value) ? 1 : 0);
   const score = value ? Math.min(4, met + bonus - (met < 3 ? 0 : 0)) : 0;
   const label = !value ? "" : met < 3 ? "Too weak" : score >= 4 ? "Strong" : score === 3 ? "Good" : "Okay";
-  const color = met < 3 ? "#E05252" : score >= 4 ? "#16A37A" : score === 3 ? "#315BEA" : "#E9A23B";
+  const color = met < 3 ? "#E05252" : score >= 4 ? "#16A37A" : score === 3 ? "#0E7490" : "#E9A23B";
   return (
     <div aria-live="polite" className="mt-2 space-y-2">
       <div className="flex items-center gap-1.5">

@@ -54,15 +54,15 @@ export function ProductPreview({ compact = false }: { compact?: boolean }) {
                 <svg viewBox="0 0 300 120" className="h-24 w-full" preserveAspectRatio="none" aria-hidden="true">
                   <defs>
                     <linearGradient id="pv" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#315BEA" stopOpacity="0.28" />
-                      <stop offset="100%" stopColor="#315BEA" stopOpacity="0" />
+                      <stop offset="0%" stopColor="#0E7490" stopOpacity="0.28" />
+                      <stop offset="100%" stopColor="#0E7490" stopOpacity="0" />
                     </linearGradient>
                   </defs>
                   <polygon points={`0,120 ${pts} 300,120`} fill="url(#pv)" />
                   <polyline
                     points={pts}
                     fill="none"
-                    stroke="#4B73F0"
+                    stroke="#0891B2"
                     strokeWidth="2"
                     strokeLinejoin="round"
                     pathLength="1"

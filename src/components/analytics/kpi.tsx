@@ -2,7 +2,6 @@ import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Minus, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AnimatedValue, Sparkline } from "@/components/ui/motion";
-import { SpotlightGlow } from "@/components/ui/spotlight";
 
 /** `goodWhen` says which direction is good news, so a rise in negative feedback is shown in red. */
 export function Kpi({
@@ -42,7 +41,6 @@ export function Kpi({
 
   const body = (
     <>
-      <SpotlightGlow />
       <div className="flex items-start justify-between">
         <p className="text-sm text-ink-soft">{label}</p>
         {Icon && (
@@ -69,7 +67,7 @@ export function Kpi({
       {spark && (
         <Sparkline
           values={spark}
-          color={tone === "negative" ? "#E05252" : tone === "ai" ? "#8B5CF6" : "#315BEA"}
+          color={tone === "negative" ? "#E05252" : tone === "ai" ? "#8B5CF6" : "#0E7490"}
           className="mt-3 h-7 w-full"
         />
       )}
@@ -77,7 +75,7 @@ export function Kpi({
   );
   const cls = "group/spot relative block overflow-hidden rounded-xl border border-surface-line bg-surface-card p-4 shadow-card sm:p-5";
   return href ? (
-    <Link href={href} className={cn(cls, "transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-500/40 hover:shadow-pop")}>
+    <Link href={href} className={cn(cls, "transition-colors duration-150 hover:border-brand-500/40 hover:bg-surface-sunken/40")}>
       {body}
     </Link>
   ) : (
