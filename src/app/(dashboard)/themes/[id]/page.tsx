@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Sparkles } from "lucide-react";
 import { Card, SectionCard } from "@/components/ui/card";
 import { Badge, SentimentBadge } from "@/components/ui/badge";
 import { Kpi } from "@/components/analytics/kpi";
 import { SentimentChart, ThemeTrendChart } from "@/components/analytics/charts-lazy";
+import { buttonClass } from "@/components/ui/button-styles";
 import { DateRangePicker } from "@/components/ui/date-range";
 import { ApiError } from "@/lib/errors";
 import { requirePageContext } from "@/lib/guards";
@@ -56,7 +57,15 @@ export default async function ThemeDetailPage({
           </div>
           <p className="mt-1 max-w-prose text-sm text-ink-soft">{d.theme.description ?? "No description yet."}</p>
         </div>
-        <DateRangePicker range={query.range} from={flat.from as string | undefined} to={flat.to as string | undefined} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/ask-loop?q=${encodeURIComponent(`Why are customers talking about ${d.theme.name}, and what should we do about it?`)}`}
+            className={buttonClass("secondary", "sm")}
+          >
+            <Sparkles size={14} aria-hidden="true" /> Ask LOOP about this
+          </Link>
+          <DateRangePicker range={query.range} from={flat.from as string | undefined} to={flat.to as string | undefined} />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

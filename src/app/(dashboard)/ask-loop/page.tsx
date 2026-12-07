@@ -7,7 +7,8 @@ import { aiEnabled } from "@/lib/ai";
 export const metadata: Metadata = { title: "Ask LOOP" };
 export const dynamic = "force-dynamic";
 
-export default async function AskLoopPage() {
+export default async function AskLoopPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
   const ctx = await requirePageContext("ai:ask");
-  return <AskLoop canAsk={can(ctx.role, "ai:ask")} aiEnabled={aiEnabled()} />;
+  const q = Array.isArray(searchParams.q) ? searchParams.q[0] : searchParams.q;
+  return <AskLoop canAsk={can(ctx.role, "ai:ask")} aiEnabled={aiEnabled()} initialQuestion={q?.trim().slice(0, 300) || undefined} />;
 }

@@ -108,6 +108,21 @@ export function FeedbackPanel({
     };
   }, [id]);
 
+  async function reclassify() {
+    if (!detail) return;
+    setSaving(true);
+    try {
+      await apiFetch("/api/feedback/classify", { method: "POST", body: { ids: [detail.id] } });
+      setDetail(await apiFetch<Detail>(`/api/feedback/${detail.id}`));
+      toast({ tone: "success", title: "Classified with AI" });
+      router.refresh();
+    } catch (e) {
+      toast({ tone: "error", title: "Could not classify", description: e instanceof Error ? e.message : undefined });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function setStatus(status: FeedbackStatus) {
     if (!detail) return;
     setSaving(true);
@@ -211,9 +226,9 @@ export function FeedbackPanel({
                 {detail.explanation && <p className="text-ink-soft">{detail.explanation}</p>}
               </div>
             ) : (
-              <p className="mt-2 text-sm text-ink-soft">This item has not been classified. Classification is part of the AI release.</p>
+              <p className="mt-2 text-sm text-ink-soft">This item has not been classified yet. Use the button below to label it with AI.</p>
             )}
-            <Button variant="secondary" size="sm" className="mt-3" disabled title="Reclassification arrives with the AI release">
+            <Button variant="secondary" size="sm" className="mt-3" disabled={saving} onClick={reclassify} title="Label this item again with AI">
               <RefreshCw size={13} aria-hidden="true" /> Reclassify
             </Button>
           </section>

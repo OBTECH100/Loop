@@ -41,7 +41,7 @@ const SUGGESTED = [
 ];
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-export function AskLoop({ canAsk, aiEnabled = false }: { canAsk: boolean; aiEnabled?: boolean }) {
+export function AskLoop({ canAsk, aiEnabled = false, initialQuestion }: { canAsk: boolean; aiEnabled?: boolean; initialQuestion?: string }) {
   const { toast } = useToast();
   const reduce = useReducedMotion();
   const [convs, setConvs] = useState<Conversation[]>([]);
@@ -146,6 +146,14 @@ export function AskLoop({ canAsk, aiEnabled = false }: { canAsk: boolean; aiEnab
     },
     [activeId, busy, canAsk, convs, patch, reduce],
   );
+
+  // A link from another page (for example "Ask LOOP about this theme") arrives with the question already written.
+  const autoAsked = useRef(false);
+  useEffect(() => {
+    if (!initialQuestion || autoAsked.current || !canAsk) return;
+    autoAsked.current = true;
+    void send(initialQuestion);
+  }, [initialQuestion, canAsk, send]);
 
   const copy = async (m: Message) => {
     try {

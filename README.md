@@ -29,6 +29,7 @@ The whole UI was redesigned (navy `#101828`, deep teal `#0E7490`, Geist, purple 
 | `/analytics` | Range, channel, sentiment and theme filters; volume, sentiment over time, channels, themes, complaints, positives, date comparison |
 | `/ask-loop` | Chat UI with history, suggestions, evidence cards, copy, rating, follow-ups. Preview mode (keyword summaries) by default; set `AI_PROVIDER="gemini"` + `GEMINI_API_KEY` (free tier) or `AI_PROVIDER="anthropic"` + `ANTHROPIC_API_KEY` to have an AI model write the answers from the retrieved feedback (20 answers per user per 10 minutes; falls back to the preview answer if the model fails) |
 | `/reports`, `/reports/[id]` | Generate, save, view, delete, history, Export PDF (browser print to PDF) |
+| Inbox → **Classify with AI** | With an AI provider set, one click labels unclassified feedback with a sentiment, score, up to 3 themes and a one-line reason (`POST /api/feedback/classify`, analysts and admins). The Reclassify button on an item re-labels just that item. Themes, Analytics, Notifications and Ask LOOP all use these labels. |
 | `/notifications` | Notification centre: spike, sentiment-shift, review and admin alerts calculated from real data, with mark-as-read and per-type muting (saved in this browser only) |
 | `/sources` | Review sources: type an app's name, pick a country, and its Apple App Store reviews are imported into the inbox. "Check now" pulls new ones; a scheduled job can do it automatically (see below) |
 | `/admin` | Admin only: team members, roles, invite, remove |

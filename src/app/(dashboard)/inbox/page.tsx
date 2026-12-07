@@ -5,12 +5,15 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button-styles";
 import { AddFeedbackForm } from "@/components/inbox/add-feedback-form";
+import { ClassifyButton } from "@/components/inbox/classify-button";
 import { ImportPanel } from "@/components/inbox/import-panel";
 import { InboxFilters } from "@/components/inbox/inbox-filters";
 import { InboxList } from "@/components/inbox/inbox-list";
+import { aiEnabled } from "@/lib/ai";
 import { requirePageContext } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { listFeedbackQuerySchema } from "@/lib/validations/feedback";
+import { countPendingClassification } from "@/services/classify.service";
 import { listFeedback, listThemeOptions } from "@/services/feedback.service";
 
 export const metadata: Metadata = { title: "Feedback Inbox" };
@@ -29,6 +32,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
   const query = parsed.success ? parsed.data : listFeedbackQuerySchema.parse({});
   const [result, themes] = await Promise.all([listFeedback(ctx, query), listThemeOptions(ctx)]);
   const canWrite = can(ctx.role, "feedback:write");
+  const pending = can(ctx.role, "feedback:classify") && aiEnabled() ? await countPendingClassification(ctx) : 0;
 
   const active = {
     q: query.q,
@@ -51,6 +55,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
         action={
           canWrite ? (
             <>
+              {pending > 0 && <ClassifyButton pending={pending} />}
               <ImportPanel />
               <AddFeedbackForm />
             </>

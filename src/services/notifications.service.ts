@@ -1,6 +1,8 @@
 import type { AuthContext } from "@/lib/session";
 import { analyticsQuerySchema } from "@/lib/validations/analytics";
 import { getOverview } from "@/services/analytics.service";
+import { aiEnabled } from "@/lib/ai";
+import { countPendingClassification } from "@/services/classify.service";
 import { getShellSignals } from "@/services/shell.service";
 import type { AppAlert } from "@/lib/notifications";
 
@@ -51,6 +53,20 @@ export async function getNotifications(ctx: AuthContext): Promise<AppAlert[]> {
       body: "New feedback is waiting in the inbox.",
       href: "/inbox?status=NEW",
     });
+  }
+
+  if (aiEnabled()) {
+    const pending = await countPendingClassification(ctx);
+    if (pending > 0) {
+      alerts.push({
+        id: `classify:${pending}`,
+        kind: "classify",
+        severity: "info",
+        title: `${pending.toLocaleString()} ${pending === 1 ? "item is" : "items are"} not classified yet`,
+        body: "Classify them with AI so themes, analytics and Ask LOOP have sentiment to work with.",
+        href: "/inbox",
+      });
+    }
   }
 
   if (signals.resetRequests > 0) {

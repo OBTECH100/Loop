@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { BarChart3, Bell, BellOff, Check, Inbox, ShieldCheck, Tags, type LucideIcon } from "lucide-react";
+import { BarChart3, Bell, BellOff, Check, Inbox, ShieldCheck, Sparkles, Tags, type LucideIcon } from "lucide-react";
 import { Card, EmptyState } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { ALERT_KINDS, ALERT_KIND_LABEL, type AlertKind, type AlertSeverity, type AppAlert } from "@/lib/notifications";
 import { useNotificationPrefs } from "@/components/notifications/use-notification-prefs";
 
-const KIND_ICON: Record<AlertKind, LucideIcon> = { review: Inbox, spike: Tags, sentiment: BarChart3, admin: ShieldCheck };
+const KIND_ICON: Record<AlertKind, LucideIcon> = { review: Inbox, spike: Tags, sentiment: BarChart3, classify: Sparkles, admin: ShieldCheck };
 const SEVERITY_STYLE: Record<AlertSeverity, { icon: string; label: string }> = {
   critical: { icon: "bg-negative-50 text-negative-700", label: "Needs attention" },
   warning: { icon: "bg-neutral-50 text-neutral-700", label: "Worth a look" },

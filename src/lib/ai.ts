@@ -31,19 +31,19 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
   }
 }
 
-async function viaGemini(system: string, user: string, maxTokens: number): Promise<string> {
+async function viaGemini(system: string, user: string, maxTokens: number, json: boolean): Promise<string> {
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
-  const json = (await post(
+  const out = (await post(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     { "x-goog-api-key": process.env.GEMINI_API_KEY!.trim() },
     {
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: "user", parts: [{ text: user }] }],
       // Newer Gemini models spend part of this budget on internal thinking, so it is generous.
-      generationConfig: { maxOutputTokens: Math.max(maxTokens, 1500), temperature: 0.3 },
+      generationConfig: { maxOutputTokens: Math.max(maxTokens, 1500), temperature: json ? 0.1 : 0.3, ...(json ? { responseMimeType: "application/json" } : {}) },
     },
   )) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  return (json.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
+  return (out.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
 }
 
 async function viaAnthropic(system: string, user: string, maxTokens: number): Promise<string> {
@@ -60,9 +60,9 @@ async function viaAnthropic(system: string, user: string, maxTokens: number): Pr
   return (json.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
 }
 
-export async function generateText(opts: { system: string; user: string; maxTokens?: number }): Promise<string> {
+export async function generateText(opts: { system: string; user: string; maxTokens?: number; json?: boolean }): Promise<string> {
   const provider = activeProvider();
   if (!provider) throw new Error("No AI provider is configured");
   const maxTokens = opts.maxTokens ?? 700;
-  return provider === "gemini" ? viaGemini(opts.system, opts.user, maxTokens) : viaAnthropic(opts.system, opts.user, maxTokens);
+  return provider === "gemini" ? viaGemini(opts.system, opts.user, maxTokens, Boolean(opts.json)) : viaAnthropic(opts.system, opts.user, maxTokens);
 }
