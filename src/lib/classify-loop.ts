@@ -30,8 +30,9 @@ export function humanDuration(seconds: number): string {
 export function describeLoop(s: LoopSummary, finished: boolean): string {
   const base = `Classified ${s.classified}${s.failed ? `; ${s.failed} failed and will be retried or flagged for review` : ""}`;
   if (s.rateLimited) {
+    const lead = s.classified === 0 ? `Nothing could be classified yet${s.failed ? `; ${s.failed} failed` : ""}` : base;
     const wait = s.retryAfterSeconds ? ` Try again in about ${humanDuration(s.retryAfterSeconds)}.` : " Try again in a little while.";
-    return `${base}. The AI provider's rate limit was reached (free tiers allow only a few requests per minute and per day), so ${s.remaining} ${s.remaining === 1 ? "item is" : "items are"} still waiting.${wait}`;
+    return `${lead}. The AI provider's rate limit was reached (free tiers allow only a few requests per minute and per day), so ${s.remaining} ${s.remaining === 1 ? "item is" : "items are"} still waiting.${wait}`;
   }
   return finished ? `${base}.${s.remaining ? ` ${s.remaining} still waiting.` : ""}` : `${base}. ${s.remaining} left in the queue…`;
 }
@@ -40,7 +41,11 @@ export function describeLoop(s: LoopSummary, finished: boolean): string {
  * Calls the classify endpoint repeatedly (each call does a small, time-boxed batch) until the queue is empty, the
  * provider rate-limits us, nothing more can be processed, or `maxRounds` is reached.
  */
-export async function classifyUntilDone(opts: { remaining: number; maxRounds?: number; onProgress?: (s: LoopSummary) => void }): Promise<LoopSummary> {
+export async function classifyUntilDone(opts: {
+  remaining: number;
+  maxRounds?: number;
+  onProgress?: (s: LoopSummary) => void;
+}): Promise<LoopSummary> {
   const sum: LoopSummary = { classified: 0, failed: 0, remaining: opts.remaining, rateLimited: false, retryAfterSeconds: null };
   for (let round = 0; round < (opts.maxRounds ?? 12) && sum.remaining > 0; round++) {
     const r = await apiFetch<BatchResult>("/api/ai/classify", { method: "POST", body: { limit: 25 } });

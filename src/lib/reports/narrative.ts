@@ -8,7 +8,11 @@ export { fmtDay };
  * The single definition of "the facts" for a report. The model is shown exactly this, and verification allows only
  * numbers found in it. `firstDay`/`lastDay` are the human-readable inclusive dates (the stored `end` is exclusive).
  */
-export function buildFacts(period: { start: string; end: string; days: number }, previousPeriod: { start: string; end: string }, stats: ReportStats) {
+export function buildFacts(
+  period: { start: string; end: string; days: number },
+  previousPeriod: { start: string; end: string },
+  stats: ReportStats,
+) {
   // Database ids are left out on purpose: the model does not need them, and random id strings contain digit runs that
   // would make an invented number look "present in the facts".
   const topThemes = stats.topThemes.map((t) => {
@@ -16,7 +20,13 @@ export function buildFacts(period: { start: string; end: string; days: number },
     void _id;
     return rest;
   });
-  return { period, previousPeriod, firstDay: period.start.slice(0, 10), lastDay: new Date(new Date(period.end).getTime() - 1).toISOString().slice(0, 10), stats: { ...stats, topThemes } };
+  return {
+    period,
+    previousPeriod,
+    firstDay: period.start.slice(0, 10),
+    lastDay: new Date(new Date(period.end).getTime() - 1).toISOString().slice(0, 10),
+    stats: { ...stats, topThemes },
+  };
 }
 
 const mentions = (n: number) => `${n} ${n === 1 ? "mention" : "mentions"}`;

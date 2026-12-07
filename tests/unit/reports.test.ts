@@ -82,13 +82,23 @@ describe("verifyNarrative: a model cannot slip in anything that is not in the da
 
 describe("facts given to the model and the verifier", () => {
   it("never contain database ids, so digits inside an id cannot make an invented number look legitimate", () => {
-    const withIds = sampleStats({ topThemes: [{ ...stats.topThemes[0], id: "cm83x83y83z0083" }, { ...stats.topThemes[1], id: "cmq83a" }] });
+    const withIds = sampleStats({
+      topThemes: [
+        { ...stats.topThemes[0], id: "cm83x83y83z0083" },
+        { ...stats.topThemes[1], id: "cmq83a" },
+      ],
+    });
     const facts = buildFacts(samplePeriod, { start: "2026-01-15T00:00:00.000Z", end: "2026-02-14T00:00:00.000Z" }, withIds);
     const json = JSON.stringify(facts);
     expect(json).not.toContain("cm83x83y83z0083");
     expect(json).not.toMatch(/"id"/);
     const invented = narrativeSchema.parse({ ...good(), executiveSummary: "Feedback grew by 83% this period, with 60% of it negative." });
-    const verdict = verifyNarrative(invented, { factsJson: json, themeNames: withIds.topThemes.map((t) => t.name), featureAreas: ["Billing"], quoteTexts: [] });
+    const verdict = verifyNarrative(invented, {
+      factsJson: json,
+      themeNames: withIds.topThemes.map((t) => t.name),
+      featureAreas: ["Billing"],
+      quoteTexts: [],
+    });
     expect(verdict).toMatchObject({ ok: false, reason: expect.stringContaining("83") });
   });
 });

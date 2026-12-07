@@ -168,10 +168,13 @@ describe("settings AI panel", () => {
   });
 });
 
-
 describe("provider notices", () => {
-  const FREE = "Gemini free tier: Google may use prompts and responses to improve its products. Use demo or simulated data only, not real customer feedback.";
-  const withGemini = (over: object = {}) => setAIRuntimeForTests(mockRuntime({ provider: "gemini", isLive: true, llmModel: "gemini-3.5-flash-lite", maxBatch: 4, dataNotice: FREE, ...over }));
+  const FREE =
+    "Gemini free tier: Google may use prompts and responses to improve its products. Use demo or simulated data only, not real customer feedback.";
+  const withGemini = (over: object = {}) =>
+    setAIRuntimeForTests(
+      mockRuntime({ provider: "gemini", isLive: true, llmModel: "gemini-3.5-flash-lite", maxBatch: 4, dataNotice: FREE, ...over }),
+    );
   afterAll(() => setAIRuntimeForTests(null));
 
   it("a Gemini free-tier user sees the data-use warning (and no 'Demo AI' banner) on Ask LOOP and Settings", async () => {

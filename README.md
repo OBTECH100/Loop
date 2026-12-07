@@ -17,8 +17,8 @@ All four phases are built. This table is deliberately specific about evidence, b
 | Area | Evidence | Not verified |
 |---|---|---|
 | Type safety, lint, production build | `tsc --noEmit`, `next lint` and `next build` all pass | |
-| Logic, security, data isolation | **278 automated tests** (80 unit, 138 integration, 33 security, 23 page-render, 4 performance) run against real PostgreSQL 16 + pgvector | Run through Prisma's WASM engine in the authoring sandbox. Please run `npm test` once on a normal machine |
-| The running product | **30 browser scenarios** (login, charts, search, import, classification, Ask LOOP, reports, PDF download, print view, roles, tenant isolation, logout, login lockout, API 429, CSP enforcement, mobile and tablet layouts) passed in real Chromium, 3 runs in a row. See `e2e/` | Only Chromium, only Linux. An intermittent failure seen along the way turned out to be a real UX bug (fixed), not test flakiness |
+| Logic, security, data isolation | **349 automated tests** (116 unit, 171 integration, 33 security, 25 page-render, 4 performance) run against real PostgreSQL 16 + pgvector | Run through Prisma's WASM engine in the authoring sandbox. Please run `npm test` once on a normal machine |
+| The running product | **30 browser scenarios** on the mock provider (login, charts, search, import, classification, Ask LOOP, reports, PDF download, print view, roles, tenant isolation, logout, login lockout, API 429, CSP enforcement, mobile and tablet layouts; 3 consecutive passing runs), **31** with `AI_PROVIDER=gemini` against the fake Gemini server (adds the data-use notice and the regenerate-embeddings flow), and **6** free-tier-limit scenarios (what the user sees when the provider's quota is used up), all in real Chromium. See `e2e/` | Only Chromium, only Linux. An intermittent failure seen along the way turned out to be a real UX bug (fixed), not test flakiness |
 | Visual quality | Screenshots and the PDF were reviewed by eye and several defects fixed | Safari, Firefox, real phones |
 | Security | Tests assert 401/403/404 behaviour, cross-workspace isolation (in the API, the database and raw SQL), secret hygiene and security headers. Each guard was also **broken on purpose to prove its test fails** | No external penetration test |
 | AI features | Run end to end on an **offline mock provider**. The OpenAI-compatible client (used for **OpenAI and Gemini**) is also run end to end over real HTTP against a fake server that enforces the documented API rules (see `scripts/fake-openai.ts`). `npm run ai:check` verifies a real key in about a minute | **No live OpenAI, Gemini or Anthropic call has ever been made from here.** The fake is my reading of the docs, not the real service Prompts, default models and similarity thresholds are untuned |
@@ -172,6 +172,7 @@ The seed is deterministic (seeded random generator): 12 hand-written plus 132 ge
 | `npm run dev` / `build` / `start` | Develop, build, serve |
 | `npm run typecheck` · `lint` · `format` | Quality gates |
 | `npm test` | All automated tests (needs a `*_test` database, see below) |
+| `npm run e2e:limits` | Browser test of the free-tier rate-limit experience (needs the fake provider, see the file header) |
 | `npm run ai:check` | Live check of every AI feature against the provider in `.env` (about a minute; free on Gemini's free tier) |
 | `npm run e2e` | Browser smoke test against a running, seeded instance |
 | `npm run db:deploy` · `db:migrate` · `db:seed` · `db:reset` | Migrations and seed |
@@ -197,6 +198,8 @@ PowerShell: `$env:DATABASE_URL="..."; npx prisma migrate deploy; $env:TEST_DATAB
 | `tests/perf` | 5,000 rows in one workspace: inbox, search, dashboard queries and a full report. All run in well under a second |
 
 **Browser smoke test** (`e2e/smoke.mjs`): `npm run db:seed && npm run build && npm start`, then in another terminal `npx playwright-core install chromium` (once) and `BASE_URL=http://localhost:3000 npm run e2e`. It creates data (feedback, a report, a team member), so use it on the demo database only.
+
+**Browser tests with a live provider.** The same suite runs against any configured provider: `PROVIDER=gemini BASE_URL=... npm run e2e` (it then also checks the free-tier data notice and regenerates the seed's embeddings through Settings). To test the free-tier limit experience without a real key, run `npx tsx scripts/fake-openai.ts gemini 4021` and start the app with `GEMINI_BASE_URL=http://127.0.0.1:4021/v1beta/openai`, a `GEMINI_API_KEY` starting with `AIza`, and `GEMINI_MODEL=gemini-3.6-flash` (the fake rate-limits non-Lite models like Google's free tier), then `npm run e2e:limits`.
 
 ## API reference
 

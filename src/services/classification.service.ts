@@ -100,8 +100,16 @@ export async function classifyOne(workspaceId: string, feedbackId: string, opts:
     if (err instanceof AIProviderError && err.status === 429) {
       // A rate limit or exhausted quota says nothing about THIS item, so it must not count as a failed attempt (otherwise
       // a burst on a free tier would push healthy items into NEEDS_REVIEW). Give the attempt back; the item stays queued.
-      await prisma.feedback.updateMany({ where: { id: row.id, workspaceId, classificationAttempts: attempts }, data: { classificationAttempts: row.classificationAttempts } });
-      return { id: row.id, outcome: "rate_limited", error: describeFailure(err), retryAfterSeconds: err.retryAfterMs ? Math.ceil(err.retryAfterMs / 1000) : undefined };
+      await prisma.feedback.updateMany({
+        where: { id: row.id, workspaceId, classificationAttempts: attempts },
+        data: { classificationAttempts: row.classificationAttempts },
+      });
+      return {
+        id: row.id,
+        outcome: "rate_limited",
+        error: describeFailure(err),
+        retryAfterSeconds: err.retryAfterMs ? Math.ceil(err.retryAfterMs / 1000) : undefined,
+      };
     }
     const message = describeFailure(err);
     const status = attempts >= MAX_ATTEMPTS ? ClassificationStatus.NEEDS_REVIEW : ClassificationStatus.FAILED;

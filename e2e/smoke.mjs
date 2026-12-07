@@ -14,6 +14,10 @@ import { join } from "node:path";
  * Needs the demo users from the README. Not for production data.
  */
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+// Which AI provider the app under test runs: "mock" (default), or a live one such as "gemini" / "openai". With a live provider
+// the seeded embeddings (made by the mock) must be regenerated first; the suite does that through the Settings page.
+const PROVIDER = process.env.PROVIDER ?? "mock";
+const LIVE = PROVIDER !== "mock";
 // Rate limits are keyed by client address. Give each run its own so repeated runs cannot lock each other out
 // (in production the hosting proxy sets this header; here the test plays that role).
 const CLIENT_IP = `203.0.113.${1 + Math.floor(Math.random() * 250)}`;
@@ -133,6 +137,27 @@ await step("admin logs in and sees the dashboard with real KPIs and rendered cha
   await shot(page, "02-dashboard", true);
 });
 
+if (LIVE) {
+  await step("live provider: data-use notice, Ask LOOP says 'not indexed' until embeddings are regenerated, then the button fixes it", async () => {
+    await page.goto(`${BASE}/settings`);
+    await page.waitForSelector("text=Provider:");
+    const settingsText = (await page.textContent("main")).replace(/\s+/g, " ");
+    assert(new RegExp(`Provider:\\s*${PROVIDER}`).test(settingsText), `provider line: ${settingsText.slice(0, 200)}`);
+    assert(!/Demo AI/.test(settingsText), "the Demo AI banner is shown for a live provider");
+    if (PROVIDER === "gemini" && process.env.EXPECT_FREE_TIER_NOTICE !== "0") assert(/Google may use prompts and responses to improve its products/.test(settingsText), "free-tier data notice missing");
+    await page.goto(`${BASE}/ask-loop`);
+    await page.waitForLoadState("networkidle");
+    await page.fill("#ask-input", "Why does the PDF export crash?");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("text=has not been indexed for search yet", { timeout: 30000 });
+    await page.goto(`${BASE}/settings`);
+    await page.waitForLoadState("networkidle");
+    await page.locator("li", { hasText: "Generate missing embeddings" }).locator("button").click();
+    await page.waitForSelector("text=/Indexed \\d+ items; 0 still to index/", { timeout: 60000 });
+    await page.goto(`${BASE}/dashboard`); // the next step starts from the dashboard
+  });
+}
+
 await step("dashboard filters work (channel + custom period) without errors", async () => {
   await page.selectOption('select[name="channel"]', "NPS_SURVEY");
   await Promise.all([page.waitForURL(/channel=NPS_SURVEY/), page.click('button:has-text("Apply")')]);
@@ -226,6 +251,7 @@ await step("Ask LOOP: grounded answer with citations, sources link to real recor
   await page.fill("#ask-input", "Why does the PDF export crash?");
   await page.keyboard.press("Enter");
   await page.waitForSelector("text=Answer from", { timeout: 30000 });
+  assert(LIVE ? !/demo AI/.test(await page.textContent("main")) : /demo AI/.test(await page.textContent("main")), "the demo-AI label is wrong for this provider");
   await page.waitForSelector("text=Sources cited");
   const cites = await page.locator("a[href^='#src-']").count();
   assert(cites >= 1, "no citation links");
@@ -256,6 +282,9 @@ await step("reports: generate, view all ten sections, download a real PDF", asyn
     assert((await page.locator(`h2:has-text("${t}")`).count()) === 1, `missing section ${t}`);
   }
   assert((await page.locator("blockquote").count()) >= 3, "no quotations");
+  const reportText = await page.textContent("main");
+  if (LIVE) assert(/Summary written by AI, checked against the figures/.test(reportText) && !/Demo AI/.test(reportText), "a live provider's report should be labelled as AI-written and verified");
+  else assert(/Demo AI/.test(reportText), "the mock report should say Demo AI");
   await shot(page, "08-report", true);
   const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), page.click('a:has-text("Download PDF")')]);
   const path = await dl.path();
@@ -285,7 +314,7 @@ await step("settings: AI panel shows the demo provider; admin adds a team member
   await page.click('nav a:has-text("Settings")');
   await page.waitForURL("**/settings");
   await page.waitForSelector("text=Provider:");
-  assert(/Provider:\s*mock/.test((await page.textContent("main")).replace(/\s+/g, " ")), "provider line missing");
+  assert(new RegExp(`Provider:\\s*${PROVIDER}`).test((await page.textContent("main")).replace(/\s+/g, " ")), "provider line missing");
   await page.fill("#m-name", "Eve Newhire");
   await page.fill("#m-email", "eve@e2e.test");
   await page.selectOption("#m-role", "VIEWER");
@@ -328,7 +357,8 @@ await step("viewer can read reports and download the PDF, and Ask LOOP works", a
   const pdf = await vpage.request.get(`${BASE}/api/reports/${id}/export`);
   assert(pdf.status() === 200 && pdf.headers()["content-type"] === "application/pdf", `pdf status ${pdf.status()}`);
   await vpage.goto(`${BASE}/ask-loop`);
-  await vpage.fill("#ask-input", "What do users think about onboarding?");
+  // The fake provider's embeddings match on shared words, so a live run asks about the same words the seed comments use.
+  await vpage.fill("#ask-input", LIVE ? "Why does the PDF export crash?" : "What do users think about onboarding?");
   await vpage.keyboard.press("Enter");
   await vpage.waitForSelector("text=Answer from", { timeout: 30000 });
 });

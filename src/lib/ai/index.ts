@@ -39,11 +39,13 @@ const envSchema = z.object({
 function safeBaseUrl(url: string | undefined, name: string): string | undefined {
   if (!url) return undefined;
   const clean = url.replace(/\/+$/, "");
-  if (!/^https:\/\//.test(clean) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(clean)) throw new AIConfigError(`${name} must use https (http is allowed only for localhost).`);
+  if (!/^https:\/\//.test(clean) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(clean))
+    throw new AIConfigError(`${name} must use https (http is allowed only for localhost).`);
   return clean;
 }
 
-const FREE_TIER_NOTICE = "Gemini free tier: Google may use prompts and responses to improve its products. Use demo or simulated data only, not real customer feedback.";
+const FREE_TIER_NOTICE =
+  "Gemini free tier: Google may use prompts and responses to improve its products. Use demo or simulated data only, not real customer feedback.";
 
 /**
  * Builds the provider from environment variables. Defaults to the offline mock so nothing live is ever enabled by
@@ -69,15 +71,23 @@ export function buildAIRuntime(env: Record<string, string | undefined> = process
     }
     if (!c.GEMINI_API_KEY) throw new AIConfigError("GEMINI_API_KEY is required for Gemini embeddings.");
     return new OpenAIEmbedder({
-      apiKey: c.GEMINI_API_KEY, model: c.GEMINI_EMBEDDING_MODEL, baseUrl: geminiBase, themeSimilarity: theme,
+      apiKey: c.GEMINI_API_KEY,
+      model: c.GEMINI_EMBEDDING_MODEL,
+      baseUrl: geminiBase,
+      themeSimilarity: theme,
       sendDimensions: true, // ask for 1536 so the vector fits the database column
       normalize: true, // Gemini only normalises its full-size vectors; unit length keeps similarities well behaved
       throttle: new Throttle(c.GEMINI_EMBED_RPM),
     });
   };
   const defaultEmbedder = (): Embedder => {
-    const choice = c.EMBEDDING_PROVIDER ?? (c.AI_PROVIDER === "openai" ? "openai" : c.AI_PROVIDER === "gemini" ? "gemini" : c.OPENAI_API_KEY ? "openai" : undefined);
-    if (!choice) throw new AIConfigError("Anthropic has no embeddings API. Set EMBEDDING_PROVIDER=openai (with OPENAI_API_KEY), gemini (with GEMINI_API_KEY), or mock for development only.");
+    const choice =
+      c.EMBEDDING_PROVIDER ??
+      (c.AI_PROVIDER === "openai" ? "openai" : c.AI_PROVIDER === "gemini" ? "gemini" : c.OPENAI_API_KEY ? "openai" : undefined);
+    if (!choice)
+      throw new AIConfigError(
+        "Anthropic has no embeddings API. Set EMBEDDING_PROVIDER=openai (with OPENAI_API_KEY), gemini (with GEMINI_API_KEY), or mock for development only.",
+      );
     return embedderFor(choice);
   };
 
@@ -90,20 +100,37 @@ export function buildAIRuntime(env: Record<string, string | undefined> = process
   if (c.AI_PROVIDER === "gemini") {
     if (!c.GEMINI_API_KEY) throw new AIConfigError("AI_PROVIDER=gemini requires GEMINI_API_KEY (create one in Google AI Studio).");
     const llm = new OpenAIJsonLlm({
-      apiKey: c.GEMINI_API_KEY, model: c.GEMINI_MODEL, baseUrl: geminiBase, name: "gemini", sendTemperature: true,
-      reasoningEffort: c.GEMINI_REASONING_EFFORT, throttle: new Throttle(c.GEMINI_CHAT_RPM),
+      apiKey: c.GEMINI_API_KEY,
+      model: c.GEMINI_MODEL,
+      baseUrl: geminiBase,
+      name: "gemini",
+      sendTemperature: true,
+      reasoningEffort: c.GEMINI_REASONING_EFFORT,
+      throttle: new Throttle(c.GEMINI_CHAT_RPM),
     });
     // Each item costs one chat call, so keep a request's batch small enough to finish inside the host's time limit.
     const maxBatch = c.GEMINI_CHAT_RPM > 0 ? Math.min(25, Math.max(1, Math.floor(c.GEMINI_CHAT_RPM * 0.6))) : 25;
     return {
-      provider: "gemini", isLive: true, maxBatch, llmModel: c.GEMINI_MODEL, llm, embedder: defaultEmbedder(),
+      provider: "gemini",
+      isLive: true,
+      maxBatch,
+      llmModel: c.GEMINI_MODEL,
+      llm,
+      embedder: defaultEmbedder(),
       dataNotice: c.GEMINI_TIER === "free" ? FREE_TIER_NOTICE : undefined,
     };
   }
 
   if (!c.ANTHROPIC_API_KEY) throw new AIConfigError("AI_PROVIDER=anthropic requires ANTHROPIC_API_KEY.");
   const embedder = defaultEmbedder();
-  return { provider: "anthropic", isLive: true, maxBatch: 25, llmModel: c.ANTHROPIC_MODEL, llm: new AnthropicJsonLlm({ apiKey: c.ANTHROPIC_API_KEY, model: c.ANTHROPIC_MODEL }), embedder };
+  return {
+    provider: "anthropic",
+    isLive: true,
+    maxBatch: 25,
+    llmModel: c.ANTHROPIC_MODEL,
+    llm: new AnthropicJsonLlm({ apiKey: c.ANTHROPIC_API_KEY, model: c.ANTHROPIC_MODEL }),
+    embedder,
+  };
 }
 
 let cached: AIRuntime | null = null;
@@ -128,8 +155,14 @@ export function getAIStatus() {
   try {
     const r = getAIRuntime();
     return {
-      configured: true as const, provider: r.provider, live: r.isLive, llmModel: r.llmModel, embeddingModel: r.embedder.model,
-      embeddingsLive: r.embedder.isLive, maxBatch: r.maxBatch, dataNotice: r.dataNotice,
+      configured: true as const,
+      provider: r.provider,
+      live: r.isLive,
+      llmModel: r.llmModel,
+      embeddingModel: r.embedder.model,
+      embeddingsLive: r.embedder.isLive,
+      maxBatch: r.maxBatch,
+      dataNotice: r.dataNotice,
     };
   } catch (err) {
     return { configured: false as const, error: err instanceof AIConfigError ? err.message : "AI configuration error." };

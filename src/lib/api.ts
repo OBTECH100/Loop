@@ -30,7 +30,13 @@ export function errorResponse(err: unknown): NextResponse {
     // The message was already stripped of key-like text. 429 means the provider's rate limit or quota, not our fault.
     if (err.status === 429) {
       return NextResponse.json(
-        { error: { code: "AI_RATE_LIMITED", message: "The AI provider is rate-limiting requests right now (free tiers allow only a few per minute and per day). Please try again shortly." } },
+        {
+          error: {
+            code: "AI_RATE_LIMITED",
+            message:
+              "The AI provider is rate-limiting requests right now (free tiers allow only a few per minute and per day). Please try again shortly.",
+          },
+        },
         { status: 429, headers: err.retryAfterMs ? { "Retry-After": String(Math.ceil(err.retryAfterMs / 1000)) } : undefined },
       );
     }

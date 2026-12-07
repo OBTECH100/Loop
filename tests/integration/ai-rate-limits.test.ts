@@ -30,22 +30,45 @@ afterEach(() => setAIRuntimeForTests(null));
 
 describe("a provider rate limit (HTTP 429) is not the item's fault", () => {
   it("hands the attempt back, leaves the item queued, saves nothing, and reports how long to wait", async () => {
-    setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => { throw quota(2000); }).llm }));
+    setAIRuntimeForTests(
+      mockRuntime({
+        llm: scriptedLlm(() => {
+          throw quota(2000);
+        }).llm,
+      }),
+    );
     const f = await makeFeedback(A.ws.id, "Waiting while the provider's quota is used up");
     const res = await classifyOne(A.ws.id, f.id);
     expect(res).toMatchObject({ outcome: "rate_limited", retryAfterSeconds: 2 });
-    expect(await row(f.id)).toMatchObject({ classificationStatus: "PENDING", classificationAttempts: 0, classificationError: null, sentiment: null });
+    expect(await row(f.id)).toMatchObject({
+      classificationStatus: "PENDING",
+      classificationAttempts: 0,
+      classificationError: null,
+      sentiment: null,
+    });
     expect(await embeddingCount()).toBe(0);
     expect(await testPrisma.feedbackTheme.count()).toBe(0);
   });
 
   it("never pushes a healthy item into NEEDS_REVIEW, however many times the limit is hit (unlike a real failure)", async () => {
     const f = await makeFeedback(A.ws.id, "Healthy item that keeps meeting a full quota");
-    setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => { throw quota(); }).llm }));
+    setAIRuntimeForTests(
+      mockRuntime({
+        llm: scriptedLlm(() => {
+          throw quota();
+        }).llm,
+      }),
+    );
     for (let i = 0; i < MAX_ATTEMPTS + 2; i++) expect((await classifyOne(A.ws.id, f.id)).outcome).toBe("rate_limited");
     expect(await row(f.id)).toMatchObject({ classificationStatus: "PENDING", classificationAttempts: 0 });
     const g = await makeFeedback(A.ws.id, "Item that genuinely fails at the provider");
-    setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => { throw new AIProviderError("The AI provider returned HTTP 400: bad request", false, 400); }).llm }));
+    setAIRuntimeForTests(
+      mockRuntime({
+        llm: scriptedLlm(() => {
+          throw new AIProviderError("The AI provider returned HTTP 400: bad request", false, 400);
+        }).llm,
+      }),
+    );
     for (let i = 0; i < MAX_ATTEMPTS; i++) await classifyOne(A.ws.id, g.id);
     expect((await row(g.id)).classificationStatus).toBe("NEEDS_REVIEW"); // real failures still count
     setAIRuntimeForTests(mockRuntime({ llm: new MockJsonLlm() }));
@@ -54,17 +77,33 @@ describe("a provider rate limit (HTTP 429) is not the item's fault", () => {
 
   it("a forced retry of an item that needs review leaves it exactly as it was when the limit is hit", async () => {
     const f = await makeFeedback(A.ws.id, "Needs a human, and the provider is busy");
-    await testPrisma.feedback.update({ where: { id: f.id }, data: { classificationStatus: "NEEDS_REVIEW", classificationAttempts: MAX_ATTEMPTS, classificationError: "earlier failure" } });
-    setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => { throw quota(); }).llm }));
+    await testPrisma.feedback.update({
+      where: { id: f.id },
+      data: { classificationStatus: "NEEDS_REVIEW", classificationAttempts: MAX_ATTEMPTS, classificationError: "earlier failure" },
+    });
+    setAIRuntimeForTests(
+      mockRuntime({
+        llm: scriptedLlm(() => {
+          throw quota();
+        }).llm,
+      }),
+    );
     expect((await classifyOne(A.ws.id, f.id, { force: true })).outcome).toBe("rate_limited");
-    expect(await row(f.id)).toMatchObject({ classificationStatus: "NEEDS_REVIEW", classificationAttempts: MAX_ATTEMPTS, classificationError: "earlier failure" });
+    expect(await row(f.id)).toMatchObject({
+      classificationStatus: "NEEDS_REVIEW",
+      classificationAttempts: MAX_ATTEMPTS,
+      classificationError: "earlier failure",
+    });
   });
 });
 
 describe("batches respect the provider's limits", () => {
   it("stop at the first rate limit instead of hammering the provider; earlier successes are kept", async () => {
     const inner = new MockJsonLlm();
-    const { llm, calls } = scriptedLlm((req, n) => { if (n >= 3) throw quota(5000); return inner.completeJson(req); });
+    const { llm, calls } = scriptedLlm((req, n) => {
+      if (n >= 3) throw quota(5000);
+      return inner.completeJson(req);
+    });
     setAIRuntimeForTests(mockRuntime({ maxBatch: 5, llm }));
     for (let i = 0; i < 6; i++) await makeFeedback(A.ws.id, `Queue item ${i} about exports crashing`);
     const res = await classifyPending(A.ws.id, 10);
@@ -75,9 +114,16 @@ describe("batches respect the provider's limits", () => {
   });
 
   it("never take more than the provider's batch size, and send one request at a time to a rate-limited provider", async () => {
-    let inFlight = 0, peak = 0;
+    let inFlight = 0,
+      peak = 0;
     const inner = new MockJsonLlm();
-    const llm = scriptedLlm(async (req) => { inFlight++; peak = Math.max(peak, inFlight); await new Promise((r) => setTimeout(r, 15)); inFlight--; return inner.completeJson(req); }).llm;
+    const llm = scriptedLlm(async (req) => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await new Promise((r) => setTimeout(r, 15));
+      inFlight--;
+      return inner.completeJson(req);
+    }).llm;
     setAIRuntimeForTests(mockRuntime({ maxBatch: 3, llm }));
     for (let i = 0; i < 8; i++) await makeFeedback(A.ws.id, `Batch limit item ${i} about billing`);
     const res = await classifyPending(A.ws.id, 25);
@@ -88,7 +134,15 @@ describe("batches respect the provider's limits", () => {
 
   it("stop starting new items once the time budget is spent, and say why", async () => {
     const inner = new MockJsonLlm();
-    setAIRuntimeForTests(mockRuntime({ maxBatch: 5, llm: scriptedLlm(async (req) => { await new Promise((r) => setTimeout(r, 90)); return inner.completeJson(req); }).llm }));
+    setAIRuntimeForTests(
+      mockRuntime({
+        maxBatch: 5,
+        llm: scriptedLlm(async (req) => {
+          await new Promise((r) => setTimeout(r, 90));
+          return inner.completeJson(req);
+        }).llm,
+      }),
+    );
     for (let i = 0; i < 5; i++) await makeFeedback(A.ws.id, `Slow provider item ${i} about export`);
     const res = await classifyPending(A.ws.id, 5, { timeBudgetMs: 120 });
     expect(res.stoppedEarly).toBe("time");
@@ -99,7 +153,13 @@ describe("batches respect the provider's limits", () => {
   });
 
   it("the classify endpoint reports the rate limit so the UI can stop and explain", async () => {
-    setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => { throw quota(7000); }).llm }));
+    setAIRuntimeForTests(
+      mockRuntime({
+        llm: scriptedLlm(() => {
+          throw quota(7000);
+        }).llm,
+      }),
+    );
     await makeFeedback(A.ws.id, "Pending item for the endpoint test");
     asUser(A.analyst.id);
     const res = await classifyBatchRoute.POST(jsonReq("POST", {}));
@@ -111,12 +171,19 @@ describe("batches respect the provider's limits", () => {
 
 describe("provider errors reach the user as clear API responses", () => {
   const seedIndex = async () => {
-    for (const t of ["The PDF export crashes every time", "Exporting reports to PDF fails with a timeout"]) await classifyOne(A.ws.id, (await makeFeedback(A.ws.id, t)).id);
+    for (const t of ["The PDF export crashes every time", "Exporting reports to PDF fails with a timeout"])
+      await classifyOne(A.ws.id, (await makeFeedback(A.ws.id, t)).id);
   };
 
   it("Ask LOOP: a provider rate limit becomes a 429 with Retry-After (not a 500)", async () => {
     await seedIndex();
-    setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => { throw quota(5000); }).llm }));
+    setAIRuntimeForTests(
+      mockRuntime({
+        llm: scriptedLlm(() => {
+          throw quota(5000);
+        }).llm,
+      }),
+    );
     asUser(A.analyst.id);
     const res = await askRoute.POST(jsonReq("POST", { question: "Why does the PDF export crash?" }));
     expect(res.status).toBe(429);
@@ -128,7 +195,13 @@ describe("provider errors reach the user as clear API responses", () => {
 
   it("Ask LOOP: any other provider failure becomes a 502 that says why, without leaking secrets", async () => {
     await seedIndex();
-    setAIRuntimeForTests(mockRuntime({ llm: scriptedLlm(() => { throw new AIProviderError("The AI provider returned HTTP 404: models/gemini-9 is not found for API version v1beta", false, 404); }).llm }));
+    setAIRuntimeForTests(
+      mockRuntime({
+        llm: scriptedLlm(() => {
+          throw new AIProviderError("The AI provider returned HTTP 404: models/gemini-9 is not found for API version v1beta", false, 404);
+        }).llm,
+      }),
+    );
     asUser(A.viewer.id);
     const res = await askRoute.POST(jsonReq("POST", { question: "Why does the PDF export crash?" }));
     const body = await res.json();

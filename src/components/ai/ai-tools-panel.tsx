@@ -19,7 +19,10 @@ export function AiToolsPanel({ pending, unindexed, canRun }: { pending: number; 
     setMsg(null);
     try {
       if (job === "classify") {
-        const final = await classifyUntilDone({ remaining: pending, onProgress: (p) => setMsg({ tone: "success", text: describeLoop(p, false) }) });
+        const final = await classifyUntilDone({
+          remaining: pending,
+          onProgress: (p) => setMsg({ tone: "success", text: describeLoop(p, false) }),
+        });
         setMsg({ tone: final.rateLimited ? "error" : "success", text: describeLoop(final, true) });
       } else if (job === "embeddings") {
         let embedded = 0;

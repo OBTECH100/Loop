@@ -58,7 +58,10 @@ export class OpenAIJsonLlm implements JsonLlm {
       },
       this.cfg.timeoutMs,
       [this.cfg.apiKey],
-    )) as { choices?: { message?: { content?: string }; finish_reason?: string }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+    )) as {
+      choices?: { message?: { content?: string }; finish_reason?: string }[];
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+    };
     this.usage.requests += 1;
     this.usage.promptTokens += json.usage?.prompt_tokens ?? 0;
     this.usage.completionTokens += json.usage?.completion_tokens ?? 0;
@@ -91,14 +94,19 @@ export class OpenAIEmbedder implements Embedder {
         this.cfg.fetchImpl ?? fetch,
         `${this.cfg.baseUrl ?? OPENAI_BASE_URL}/embeddings`,
         { authorization: `Bearer ${this.cfg.apiKey}` },
-        { model: this.cfg.model, input: batch, ...((this.cfg.sendDimensions ?? supportsDimensions(this.cfg.model)) ? { dimensions: EMBEDDING_DIMS } : {}) },
+        {
+          model: this.cfg.model,
+          input: batch,
+          ...((this.cfg.sendDimensions ?? supportsDimensions(this.cfg.model)) ? { dimensions: EMBEDDING_DIMS } : {}),
+        },
         this.cfg.timeoutMs,
         [this.cfg.apiKey],
       )) as { data?: { index: number; embedding: number[] }[]; usage?: { prompt_tokens?: number; total_tokens?: number } };
       this.usage.requests += 1;
       this.usage.promptTokens += json.usage?.prompt_tokens ?? json.usage?.total_tokens ?? 0;
       const data = json.data;
-      if (!Array.isArray(data) || data.length !== batch.length) throw new AIProviderError("The embeddings response did not match the request.", false);
+      if (!Array.isArray(data) || data.length !== batch.length)
+        throw new AIProviderError("The embeddings response did not match the request.", false);
       for (const d of [...data].sort((a, b) => a.index - b.index)) {
         if (!Array.isArray(d.embedding) || d.embedding.length !== EMBEDDING_DIMS) {
           throw new AIProviderError(
@@ -115,6 +123,15 @@ export class OpenAIEmbedder implements Embedder {
 
 /** Lists the model ids the key can use (OpenAI-compatible `GET /models`). Used by `npm run ai:check` to help pick a name. */
 export async function listModels(cfg: { apiKey: string; baseUrl?: string; fetchImpl?: FetchLike }): Promise<string[]> {
-  const json = (await getJson(cfg.fetchImpl ?? fetch, `${cfg.baseUrl ?? OPENAI_BASE_URL}/models`, { authorization: `Bearer ${cfg.apiKey}` }, 30_000, [cfg.apiKey])) as { data?: { id?: string }[] };
-  return (json.data ?? []).map((m) => String(m.id ?? "").replace(/^models\//, "")).filter(Boolean).sort();
+  const json = (await getJson(
+    cfg.fetchImpl ?? fetch,
+    `${cfg.baseUrl ?? OPENAI_BASE_URL}/models`,
+    { authorization: `Bearer ${cfg.apiKey}` },
+    30_000,
+    [cfg.apiKey],
+  )) as { data?: { id?: string }[] };
+  return (json.data ?? [])
+    .map((m) => String(m.id ?? "").replace(/^models\//, ""))
+    .filter(Boolean)
+    .sort();
 }

@@ -17,7 +17,8 @@
     "db:reset": "prisma migrate reset",
     "postinstall": "prisma generate",
     "e2e": "node e2e/smoke.mjs",
-    "ai:check": "tsx scripts/ai-check.ts"
+    "ai:check": "tsx scripts/ai-check.ts",
+    "e2e:limits": "node e2e/free-tier-limits.mjs"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

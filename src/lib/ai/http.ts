@@ -13,7 +13,12 @@ export function redact(text: string, secrets: string[] = []): string {
 function errorDetail(body: unknown, secrets: string[]): string | undefined {
   const first = Array.isArray(body) ? body[0] : body; // Google's compatibility layer sometimes wraps the error in an array
   const err = (first as { error?: unknown } | null)?.error;
-  const raw = typeof err === "string" ? err : typeof (err as { message?: unknown } | null)?.message === "string" ? (err as { message: string }).message : undefined;
+  const raw =
+    typeof err === "string"
+      ? err
+      : typeof (err as { message?: unknown } | null)?.message === "string"
+        ? (err as { message: string }).message
+        : undefined;
   if (!raw) return undefined;
   return redact(raw, secrets).replace(/\s+/g, " ").trim().slice(0, 240) || undefined;
 }
@@ -59,7 +64,12 @@ async function requestJson(
     const retryable = res.status === 408 || res.status === 409 || res.status === 429 || res.status >= 500;
     const detail = errorDetail(await res.json().catch(() => null), secrets);
     const hint = res.status === 401 || res.status === 403 ? " Check the API key." : "";
-    throw new AIProviderError(`The AI provider returned HTTP ${res.status}${detail ? `: ${detail}` : "."}${hint}`, retryable, res.status, retryAfterMs(res.headers));
+    throw new AIProviderError(
+      `The AI provider returned HTTP ${res.status}${detail ? `: ${detail}` : "."}${hint}`,
+      retryable,
+      res.status,
+      retryAfterMs(res.headers),
+    );
   }
   try {
     return await res.json();
@@ -68,8 +78,14 @@ async function requestJson(
   }
 }
 
-export const postJson = (fetchImpl: FetchLike, url: string, headers: Record<string, string>, body: unknown, timeoutMs = 30_000, secrets: string[] = []) =>
-  requestJson(fetchImpl, "POST", url, headers, body, timeoutMs, secrets);
+export const postJson = (
+  fetchImpl: FetchLike,
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+  timeoutMs = 30_000,
+  secrets: string[] = [],
+) => requestJson(fetchImpl, "POST", url, headers, body, timeoutMs, secrets);
 
 export const getJson = (fetchImpl: FetchLike, url: string, headers: Record<string, string>, timeoutMs = 30_000, secrets: string[] = []) =>
   requestJson(fetchImpl, "GET", url, headers, undefined, timeoutMs, secrets);
