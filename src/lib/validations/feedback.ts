@@ -35,6 +35,8 @@ export const listFeedbackQuerySchema = z.object({
   status: z.nativeEnum(FeedbackStatus).optional(),
   sentiment: z.nativeEnum(Sentiment).optional(),
   theme: z.string().min(1).max(64).optional(),
+  /** Exact customer label (case-insensitive). The Customers page links here. */
+  customer: z.string().trim().min(1).max(120).optional(),
   from: dateOnly.optional(), // inclusive
   to: dateOnly.optional(), // inclusive (whole day)
 });

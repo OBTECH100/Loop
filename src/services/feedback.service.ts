@@ -49,22 +49,28 @@ async function searchFeedbackIds(workspaceId: string, q: string): Promise<string
   return rows.map((r) => r.id);
 }
 
-export async function listFeedback(ctx: AuthContext, query: ListFeedbackQuery) {
+/** The WHERE clause for an inbox query. Shared by the list and the CSV export so they can never disagree. */
+async function buildWhere(ctx: AuthContext, query: ListFeedbackQuery): Promise<Prisma.FeedbackWhereInput> {
   const ids = query.q ? await searchFeedbackIds(ctx.workspaceId, query.q) : null;
   const submittedAt: Prisma.DateTimeFilter | undefined =
     query.from || query.to
       ? { ...(query.from && { gte: query.from }), ...(query.to && { lt: new Date(query.to.getTime() + 86_400_000) }) }
       : undefined;
-  const where: Prisma.FeedbackWhereInput = {
+  return {
     workspaceId: ctx.workspaceId,
     ...(ids && { id: { in: ids } }),
     ...(query.channel && { channel: query.channel }),
     ...(query.status && { status: query.status }),
     ...(query.sentiment && { sentiment: query.sentiment }),
+    ...(query.customer && { customerLabel: { equals: query.customer, mode: "insensitive" as const } }),
     ...(submittedAt && { submittedAt }),
     // theme id is matched together with workspaceId, so a foreign theme id simply matches nothing
     ...(query.theme && { themes: { some: { themeId: query.theme, workspaceId: ctx.workspaceId } } }),
   };
+}
+
+export async function listFeedback(ctx: AuthContext, query: ListFeedbackQuery) {
+  const where = { ...(await buildWhere(ctx, query)), workspaceId: ctx.workspaceId }; // workspace pinned again, belt and braces
   const [items, total] = await Promise.all([
     prisma.feedback.findMany({
       where,
@@ -82,6 +88,15 @@ export async function listFeedback(ctx: AuthContext, query: ListFeedbackQuery) {
     total,
     totalPages: Math.max(1, Math.ceil(total / query.pageSize)),
   };
+}
+
+export const MAX_EXPORT_ROWS = 5000;
+
+/** Every feedback item matching the filters (ignoring paging), newest first, capped at MAX_EXPORT_ROWS. */
+export async function exportFeedback(ctx: AuthContext, query: ListFeedbackQuery) {
+  const where = { ...(await buildWhere(ctx, query)), workspaceId: ctx.workspaceId };
+  const rows = await prisma.feedback.findMany({ where, select: feedbackSelect, orderBy: [{ submittedAt: "desc" }, { id: "desc" }], take: MAX_EXPORT_ROWS + 1 });
+  return { items: rows.slice(0, MAX_EXPORT_ROWS).map((i) => mask(ctx, i)), truncated: rows.length > MAX_EXPORT_ROWS };
 }
 
 export async function listThemeOptions(ctx: AuthContext) {

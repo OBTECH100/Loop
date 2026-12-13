@@ -40,6 +40,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
     status: query.status,
     sentiment: query.sentiment,
     theme: query.theme,
+    customer: query.customer,
     from: iso(query.from),
     to: iso(query.to),
   };
@@ -126,6 +127,15 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
           )}
         </div>
       </form>
+      {query.customer && (
+        <p className="mb-3 text-sm text-ink-soft">
+          Showing feedback from <strong className="text-ink">{query.customer}</strong>.{" "}
+          <Link href="/inbox" className="font-medium text-brand-600 hover:underline">
+            Show everyone
+          </Link>
+        </p>
+      )}
+
 
       <Card>
         {result.items.length === 0 ? (
@@ -156,6 +166,13 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
             <p className="text-ink-soft">
               Page {result.page} of {result.totalPages} · {result.total.toLocaleString()} {result.total === 1 ? "item" : "items"}
             </p>
+            <a
+              href={`/api/feedback/export?${new URLSearchParams(Object.entries(active).filter(([, v]) => v) as [string, string][]).toString()}`}
+              download
+              className="text-sm font-medium text-brand-600 hover:underline"
+            >
+              Export {result.total.toLocaleString()} as CSV
+            </a>
             <div className="flex gap-2">
               {result.page > 1 && (
                 <Link href={href(result.page - 1)}>

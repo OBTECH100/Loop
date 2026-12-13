@@ -149,6 +149,22 @@ describe("inbox page", () => {
     expect(await render(InboxPage({ searchParams: { page: String(pages + 5) } }))).toContain(`Page ${pages + 5} of ${pages}`); // out-of-range page degrades gracefully
   });
 
+  it("shows the customer filter chip and an export link that carries the active filters", async () => {
+    await as("ANALYST");
+    const ws = await demoWorkspaceId();
+    const expected = await testPrisma.feedback.count({ where: { workspaceId: ws, customerLabel: { equals: "Brightside Dental", mode: "insensitive" } } });
+    expect(expected).toBeGreaterThan(0);
+    const html = await render(InboxPage({ searchParams: { customer: "Brightside Dental", sentiment: "NEGATIVE" } }));
+    expect(html).toContain("Showing feedback from");
+    expect(html).toContain("Brightside Dental");
+    expect(html).toContain("Show everyone");
+    expect(html).toMatch(/href="\/api\/feedback\/export\?[^"]*customer=Brightside\+Dental/);
+    expect(html).toMatch(/href="\/api\/feedback\/export\?[^"]*sentiment=NEGATIVE/);
+    expect(html).toMatch(/Export \d+ as CSV/);
+    const plain = await render(InboxPage({ searchParams: {} }));
+    expect(plain).not.toContain("Showing feedback from");
+  });
+
   it("ignores junk filters, and shows nothing from another workspace", async () => {
     await as("ANALYST");
     expect(await render(InboxPage({ searchParams: { channel: "FAX", page: "-3" } }))).toContain("Some filters were not valid");
