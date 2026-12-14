@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { FileText, Inbox, LayoutDashboard, LogOut, Menu, Settings, Sparkles, Tags, X } from "lucide-react";
+import { FileText, Inbox, LayoutDashboard, LogOut, Menu, Settings, Sparkles, Tags, Users, X } from "lucide-react";
 import { Wordmark } from "@/components/ui/wordmark";
 import { cn } from "@/lib/utils";
 import { ROLE_LABEL } from "@/lib/labels";
@@ -15,6 +15,7 @@ const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/inbox", label: "Feedback inbox", icon: Inbox },
   { href: "/themes", label: "Themes", icon: Tags },
+  { href: "/customers", label: "Customers", icon: Users },
   { href: "/ask-loop", label: "Ask LOOP", icon: Sparkles },
   { href: "/reports", label: "Reports", icon: FileText },
   { href: "/settings", label: "Settings", icon: Settings },

@@ -21,6 +21,7 @@ import DashboardPage from "@/app/(dashboard)/dashboard/page";
 import InboxPage from "@/app/(dashboard)/inbox/page";
 import FeedbackDetailPage from "@/app/(dashboard)/inbox/[id]/page";
 import SettingsPage from "@/app/(dashboard)/settings/page";
+import CustomersPage from "@/app/(dashboard)/customers/page";
 
 const render = async (page: Promise<React.ReactElement>) => renderToStaticMarkup(await page);
 const as = async (role: "ADMIN" | "ANALYST" | "VIEWER") => {
@@ -198,5 +199,25 @@ describe("settings page", () => {
     const a = await render(SettingsPage());
     expect(a).not.toContain("Add a team member");
     expect(a).toContain("Only admins can change this");
+  });
+});
+
+
+describe("customers page", () => {
+  it("lists customers with health badges and links that open the inbox filtered to that customer", async () => {
+    await as("VIEWER");
+    const html = await render(CustomersPage({ searchParams: {} }));
+    const distinct = (await testPrisma.$queryRaw<{ n: number }[]>`SELECT count(DISTINCT lower(btrim("customerLabel")))::int AS n FROM "Feedback" WHERE "workspaceId" = ${await demoWorkspaceId()} AND "customerLabel" IS NOT NULL`)[0].n;
+    expect(html).toMatch(new RegExp(`text-2xl[^>]*>${distinct}<`)); // the summary count comes from the database
+    expect(html).toContain("/inbox?customer=Brightside%20Dental");
+    expect(html).toContain("Generic label"); // "iOS user" and friends
+    expect(html).toMatch(/title="[^"]*in the last 30 days[^"]*"/); // each health badge explains itself
+  });
+
+  it("an empty workspace gets an empty state; signed-out users are redirected", async () => {
+    asUser(outsider.id);
+    expect(await render(CustomersPage({ searchParams: {} }))).toContain("No customers yet");
+    asUser(null);
+    await expect(CustomersPage({ searchParams: {} })).rejects.toThrow("NEXT_REDIRECT:/login");
   });
 });
