@@ -22,7 +22,10 @@ describe("csvCell", () => {
     expect(csvCell("a\0b")).toBe('"ab"');
   });
   it("toCsv adds a UTF-8 BOM for Excel, CRLF line ends, and round-trips through a real parser", () => {
-    const rows = [["1", 'He said "hi", then\nleft', "Zoë 日本語", -0.5, null], ["2", "=1+1", "x", 0, "ok"]];
+    const rows = [
+      ["1", 'He said "hi", then\nleft', "Zoë 日本語", -0.5, null],
+      ["2", "=1+1", "x", 0, "ok"],
+    ];
     const csv = toCsv(["id", "content", "who", "score", "note"], rows);
     expect(csv.startsWith("\uFEFF")).toBe(true);
     expect(csv.endsWith("\r\n")).toBe(true);

@@ -136,7 +136,6 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
         </p>
       )}
 
-
       <Card>
         {result.items.length === 0 ? (
           <EmptyState

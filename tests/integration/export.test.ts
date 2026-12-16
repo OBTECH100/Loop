@@ -13,7 +13,8 @@ import { EXPORT } from "@/lib/rate-limit-rules";
 
 type World = Awaited<ReturnType<typeof makeWorkspace>>;
 let A: World, B: World;
-const get = (route: { GET: (r: Request) => Promise<Response> }, qs = "") => route.GET(jsonReq("GET", undefined, `http://localhost/api/feedback${qs ? `?${qs}` : ""}`));
+const get = (route: { GET: (r: Request) => Promise<Response> }, qs = "") =>
+  route.GET(jsonReq("GET", undefined, `http://localhost/api/feedback${qs ? `?${qs}` : ""}`));
 const parseCsv = async (res: Response) => {
   const bytes = new Uint8Array(await res.arrayBuffer());
   const hasBom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf; // what Excel looks for; res.text() would hide it
@@ -24,7 +25,16 @@ const parseCsv = async (res: Response) => {
 
 async function mk(ws: string, content: string, o: Record<string, unknown> = {}) {
   const submittedAt = (o.submittedAt as Date) ?? new Date();
-  return testPrisma.feedback.create({ data: { workspaceId: ws, content, channel: "SUPPORT_TICKET", submittedAt, contentHash: feedbackHash(content, String(o.channel ?? "SUPPORT_TICKET"), String(o.customerLabel ?? ""), submittedAt), ...o } });
+  return testPrisma.feedback.create({
+    data: {
+      workspaceId: ws,
+      content,
+      channel: "SUPPORT_TICKET",
+      submittedAt,
+      contentHash: feedbackHash(content, String(o.channel ?? "SUPPORT_TICKET"), String(o.customerLabel ?? ""), submittedAt),
+      ...o,
+    },
+  });
 }
 
 beforeEach(async () => {
@@ -37,7 +47,13 @@ beforeEach(async () => {
 describe("CSV export", () => {
   it("downloads a well-formed file: headers, filename, no-store, row count, and content that survives commas, quotes and line breaks", async () => {
     const tricky = 'He said "this export is broken", then\nleft the call';
-    await mk(A.ws.id, tricky, { customerLabel: "Zoë 日本語, Inc.", sentiment: "NEGATIVE", sentimentScore: -0.8, featureArea: "Reports", classificationStatus: "CLASSIFIED" });
+    await mk(A.ws.id, tricky, {
+      customerLabel: "Zoë 日本語, Inc.",
+      sentiment: "NEGATIVE",
+      sentimentScore: -0.8,
+      featureArea: "Reports",
+      classificationStatus: "CLASSIFIED",
+    });
     await mk(A.ws.id, "Plain second item", {});
     asUser(A.analyst.id);
     const res = await get(exportRoute);
@@ -49,7 +65,19 @@ describe("CSV export", () => {
     expect(res.headers.get("x-loop-truncated")).toBe("false");
     const { header, rows, hasBom } = await parseCsv(res);
     expect(hasBom).toBe(true);
-    expect(header).toEqual(["id", "received", "channel", "customer", "sentiment", "sentiment_score", "feature_area", "themes", "status", "classification", "content"]);
+    expect(header).toEqual([
+      "id",
+      "received",
+      "channel",
+      "customer",
+      "sentiment",
+      "sentiment_score",
+      "feature_area",
+      "themes",
+      "status",
+      "classification",
+      "content",
+    ]);
     expect(rows).toHaveLength(2);
     const row = rows.find((r) => r[10].startsWith("He said"))!;
     expect(row[10]).toBe(tricky);
@@ -63,7 +91,16 @@ describe("CSV export", () => {
     await mk(A.ws.id, "Exporting to PDF fails with a timeout", { sentiment: "NEGATIVE", channel: "SUPPORT_TICKET" });
     await mk(A.ws.id, "Love the onboarding checklist", { sentiment: "POSITIVE", channel: "NPS_SURVEY", status: "REVIEWED" });
     asUser(A.analyst.id);
-    for (const qs of ["", "sentiment=NEGATIVE", "channel=NPS_SURVEY", "status=REVIEWED", "q=export", `theme=${t.id}`, "sentiment=NEGATIVE&channel=APP_STORE_REVIEW", "q=%22onboarding%20checklist%22"]) {
+    for (const qs of [
+      "",
+      "sentiment=NEGATIVE",
+      "channel=NPS_SURVEY",
+      "status=REVIEWED",
+      "q=export",
+      `theme=${t.id}`,
+      "sentiment=NEGATIVE&channel=APP_STORE_REVIEW",
+      "q=%22onboarding%20checklist%22",
+    ]) {
       const list = await (await get(feedbackRoute, `${qs}${qs ? "&" : ""}pageSize=100`)).json();
       const csv = await parseCsv(await get(exportRoute, qs));
       expect(csv.rows.map((r) => r[0]).sort(), qs).toEqual(list.data.items.map((i: { id: string }) => i.id).sort());
@@ -73,7 +110,8 @@ describe("CSV export", () => {
   });
 
   it("ignores paging parameters: the whole matching set is exported, not one page", async () => {
-    for (let i = 0; i < 25; i++) await mk(A.ws.id, `Paging sample number ${i} about exports`, { submittedAt: new Date(Date.now() - i * 60_000) });
+    for (let i = 0; i < 25; i++)
+      await mk(A.ws.id, `Paging sample number ${i} about exports`, { submittedAt: new Date(Date.now() - i * 60_000) });
     asUser(A.analyst.id);
     expect((await parseCsv(await get(exportRoute, "page=2&pageSize=5"))).rows).toHaveLength(25);
   });
@@ -105,7 +143,11 @@ describe("CSV export", () => {
   });
 
   it("neutralises spreadsheet formulas in customer text and labels (CSV injection)", async () => {
-    await mk(A.ws.id, '=HYPERLINK("http://evil.example/steal","Click for refund")', { customerLabel: "-cmd|' /C calc'!A0", sentiment: "NEGATIVE", sentimentScore: -0.9 });
+    await mk(A.ws.id, '=HYPERLINK("http://evil.example/steal","Click for refund")', {
+      customerLabel: "-cmd|' /C calc'!A0",
+      sentiment: "NEGATIVE",
+      sentimentScore: -0.9,
+    });
     await mk(A.ws.id, "+1+1 is how I rate it", { customerLabel: "@attacker" });
     asUser(A.analyst.id);
     const { rows } = await parseCsv(await get(exportRoute));

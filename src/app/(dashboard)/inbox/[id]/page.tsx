@@ -11,6 +11,7 @@ import { requirePageContext } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { CHANNEL_LABEL } from "@/lib/labels";
 import { getFeedback } from "@/services/feedback.service";
+import { similarTo } from "@/services/similar.service";
 import { ReclassifyButton } from "@/components/ai/reclassify-button";
 
 export const metadata: Metadata = { title: "Feedback" };
@@ -22,6 +23,7 @@ export default async function FeedbackDetailPage({ params }: { params: { id: str
     if (e instanceof ApiError && e.status === 404) notFound();
     throw e;
   });
+  const sim = await similarTo(ctx, f.id);
   const rows: [string, React.ReactNode][] = [
     ["Channel", CHANNEL_LABEL[f.channel]],
     ["Customer", f.customerLabel ?? "Not recorded"],
@@ -91,6 +93,45 @@ export default async function FeedbackDetailPage({ params }: { params: { id: str
             </div>
           ))}
         </dl>
+      </Card>
+
+      <Card className="mt-6 max-w-3xl">
+        <h2 className="px-6 pt-5 font-medium text-ink">Similar feedback</h2>
+        {!sim.indexed ? (
+          <p className="px-6 py-4 text-sm text-ink-soft">
+            This item has not been indexed for similarity yet.{" "}
+            {can(ctx.role, "ai:run") ? "Open Settings and use “Generate missing embeddings”." : "An admin can index it from Settings."}
+          </p>
+        ) : sim.similar.length === 0 ? (
+          <p className="px-6 py-4 text-sm text-ink-soft">Nothing else in your workspace is close to this.</p>
+        ) : (
+          <>
+            {sim.veryClose > 0 && (
+              <p className="px-6 pt-2 text-sm text-ink-soft">
+                <strong className="text-ink">{sim.veryClose}</strong> other {sim.veryClose === 1 ? "item says" : "items say"} something very
+                close to this.
+              </p>
+            )}
+            <ul className="mt-2 divide-y divide-surface-line">
+              {sim.similar.map((s) => (
+                <li key={s.id} className="flex items-start gap-3 px-6 py-3">
+                  <div className="min-w-0 flex-1">
+                    <Link href={`/inbox/${s.id}`} className="text-ink hover:underline">
+                      {s.content}
+                    </Link>
+                    <p className="mt-1 text-xs text-ink-soft">
+                      {CHANNEL_LABEL[s.channel]} · {s.customerLabel ?? "No customer"} · {format(s.submittedAt, "d MMM yyyy")}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <SentimentBadge sentiment={s.sentiment} />
+                    <span className="text-xs tabular-nums text-ink-faint">{Math.round(s.similarity * 100)}% similar</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </Card>
     </>
   );

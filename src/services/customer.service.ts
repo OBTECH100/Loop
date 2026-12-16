@@ -41,7 +41,9 @@ const MAX_GROUPS = 2000;
 /** Feedback grouped by customer label (case-insensitive), with a health verdict from the last 30 days. */
 export async function listCustomers(ctx: AuthContext, query: CustomersQuery, now = new Date()) {
   const since = new Date(now.getTime() - RECENT_DAYS * 86_400_000);
-  const like = query.q ? Prisma.sql`AND lower("customerLabel") LIKE ${`%${query.q.toLowerCase().replace(/[\\%_]/g, "\\$&")}%`}` : Prisma.empty;
+  const like = query.q
+    ? Prisma.sql`AND lower("customerLabel") LIKE ${`%${query.q.toLowerCase().replace(/[\\%_]/g, "\\$&")}%`}`
+    : Prisma.empty;
   const rows = await prisma.$queryRaw<Raw[]>`
     SELECT (array_agg("customerLabel" ORDER BY "submittedAt" DESC))[1] AS name,
       count(*)::int AS total,
@@ -72,11 +74,22 @@ export async function listCustomers(ctx: AuthContext, query: CustomersQuery, now
     happy: all.filter((c) => c.health === "happy").length,
   };
   const sorters: Record<CustomersQuery["sort"], (a: CustomerRow, b: CustomerRow) => number> = {
-    risk: (a, b) => RANK[a.health] - RANK[b.health] || b.recentNegative - a.recentNegative || b.lastReceived.localeCompare(a.lastReceived) || a.name.localeCompare(b.name),
+    risk: (a, b) =>
+      RANK[a.health] - RANK[b.health] ||
+      b.recentNegative - a.recentNegative ||
+      b.lastReceived.localeCompare(a.lastReceived) ||
+      a.name.localeCompare(b.name),
     volume: (a, b) => b.total - a.total || a.name.localeCompare(b.name),
     recent: (a, b) => b.lastReceived.localeCompare(a.lastReceived) || a.name.localeCompare(b.name),
   };
   const sorted = [...all].sort(sorters[query.sort]);
   const start = (query.page - 1) * query.pageSize;
-  return { items: sorted.slice(start, start + query.pageSize), summary, page: query.page, pageSize: query.pageSize, total: sorted.length, totalPages: Math.max(1, Math.ceil(sorted.length / query.pageSize)) };
+  return {
+    items: sorted.slice(start, start + query.pageSize),
+    summary,
+    page: query.page,
+    pageSize: query.pageSize,
+    total: sorted.length,
+    totalPages: Math.max(1, Math.ceil(sorted.length / query.pageSize)),
+  };
 }

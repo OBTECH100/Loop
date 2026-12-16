@@ -13,11 +13,22 @@ export const RECENT_DAYS = 30;
 const GENERIC = [/^(ios|android|ipad|iphone|mac|windows|web)( app)? user$/i, /^verified buyer$/i, /^anonymous/i, /^unknown/i];
 export const isGenericLabel = (name: string) => GENERIC.some((re) => re.test(name.trim()));
 
-export function customerHealth(c: { name: string; recentNegative: number; recentPositive: number }): { health: CustomerHealth; reason: string } {
+export function customerHealth(c: { name: string; recentNegative: number; recentPositive: number }): {
+  health: CustomerHealth;
+  reason: string;
+} {
   if (isGenericLabel(c.name)) return { health: "unknown", reason: "A generic label that covers many people, so no health is shown." };
   const { recentNegative: neg, recentPositive: pos } = c;
-  if (neg >= 2 && neg > pos) return { health: "at_risk", reason: `${neg} negative ${neg === 1 ? "item" : "items"} in the last ${RECENT_DAYS} days${pos ? `, against ${pos} positive` : ""}.` };
+  if (neg >= 2 && neg > pos)
+    return {
+      health: "at_risk",
+      reason: `${neg} negative ${neg === 1 ? "item" : "items"} in the last ${RECENT_DAYS} days${pos ? `, against ${pos} positive` : ""}.`,
+    };
   if (neg >= 1) return { health: "watch", reason: `${neg} negative ${neg === 1 ? "item" : "items"} in the last ${RECENT_DAYS} days.` };
-  if (pos >= 1) return { health: "happy", reason: `${pos} positive ${pos === 1 ? "item" : "items"} and nothing negative in the last ${RECENT_DAYS} days.` };
+  if (pos >= 1)
+    return {
+      health: "happy",
+      reason: `${pos} positive ${pos === 1 ? "item" : "items"} and nothing negative in the last ${RECENT_DAYS} days.`,
+    };
   return { health: "unknown", reason: `No classified feedback in the last ${RECENT_DAYS} days.` };
 }

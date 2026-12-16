@@ -18,6 +18,13 @@ export async function upsertEmbedding(db: Db, e: { workspaceId: string; feedback
     ON CONFLICT ("feedbackId") DO UPDATE SET vector = EXCLUDED.vector, model = EXCLUDED.model, "createdAt" = now()`;
 }
 
+/** One item's own stored vector and the model that made it (null if it has not been embedded). Always workspace-scoped. */
+export async function getEmbedding(db: Db, workspaceId: string, feedbackId: string): Promise<{ vector: number[]; model: string } | null> {
+  const rows = await db.$queryRaw<{ v: string; model: string }[]>`
+    SELECT vector::text AS v, model FROM "Embedding" WHERE "workspaceId" = ${workspaceId} AND "feedbackId" = ${feedbackId} LIMIT 1`;
+  return rows[0] ? { vector: parseVectorText(rows[0].v), model: rows[0].model } : null;
+}
+
 export interface SimilarHit {
   id: string;
   similarity: number;

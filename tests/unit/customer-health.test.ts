@@ -5,8 +5,15 @@ const h = (recentNegative: number, recentPositive: number, name = "Acme Co") => 
 
 describe("customerHealth (explainable rule, last 30 days)", () => {
   it.each([
-    [3, 0, "at_risk"], [2, 1, "at_risk"], [2, 2, "watch"], [2, 3, "watch"], [1, 0, "watch"], [1, 5, "watch"],
-    [0, 1, "happy"], [0, 4, "happy"], [0, 0, "unknown"],
+    [3, 0, "at_risk"],
+    [2, 1, "at_risk"],
+    [2, 2, "watch"],
+    [2, 3, "watch"],
+    [1, 0, "watch"],
+    [1, 5, "watch"],
+    [0, 1, "happy"],
+    [0, 4, "happy"],
+    [0, 0, "unknown"],
   ] as const)("%i negative, %i positive → %s", (neg, pos, expected) => expect(h(neg, pos).health).toBe(expected));
 
   it("always explains itself in plain words", () => {
@@ -21,6 +28,7 @@ describe("customerHealth (explainable rule, last 30 days)", () => {
       expect(isGenericLabel(name), name).toBe(true);
       expect(h(9, 0, name).health).toBe("unknown");
     }
-    for (const name of ["Acme Co", "Brightside Dental", "forum: dev_marta", "Prospect: Orbit Media"]) expect(isGenericLabel(name), name).toBe(false);
+    for (const name of ["Acme Co", "Brightside Dental", "forum: dev_marta", "Prospect: Orbit Media"])
+      expect(isGenericLabel(name), name).toBe(false);
   });
 });

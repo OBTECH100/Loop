@@ -95,7 +95,12 @@ export const MAX_EXPORT_ROWS = 5000;
 /** Every feedback item matching the filters (ignoring paging), newest first, capped at MAX_EXPORT_ROWS. */
 export async function exportFeedback(ctx: AuthContext, query: ListFeedbackQuery) {
   const where = { ...(await buildWhere(ctx, query)), workspaceId: ctx.workspaceId };
-  const rows = await prisma.feedback.findMany({ where, select: feedbackSelect, orderBy: [{ submittedAt: "desc" }, { id: "desc" }], take: MAX_EXPORT_ROWS + 1 });
+  const rows = await prisma.feedback.findMany({
+    where,
+    select: feedbackSelect,
+    orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
+    take: MAX_EXPORT_ROWS + 1,
+  });
   return { items: rows.slice(0, MAX_EXPORT_ROWS).map((i) => mask(ctx, i)), truncated: rows.length > MAX_EXPORT_ROWS };
 }
 

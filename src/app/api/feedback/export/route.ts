@@ -8,7 +8,19 @@ import { exportFeedback, MAX_EXPORT_ROWS } from "@/services/feedback.service";
 
 export const dynamic = "force-dynamic";
 
-const HEADER = ["id", "received", "channel", "customer", "sentiment", "sentiment_score", "feature_area", "themes", "status", "classification", "content"];
+const HEADER = [
+  "id",
+  "received",
+  "channel",
+  "customer",
+  "sentiment",
+  "sentiment_score",
+  "feature_area",
+  "themes",
+  "status",
+  "classification",
+  "content",
+];
 
 /** Downloads the inbox view described by the same filters as GET /api/feedback (paging is ignored, capped at 5,000 rows). */
 export const GET = withAuth("feedback:read", async (ctx, req) => {
@@ -16,7 +28,19 @@ export const GET = withAuth("feedback:read", async (ctx, req) => {
   const { items, truncated } = await exportFeedback(ctx, parseQuery(req, listFeedbackQuerySchema));
   const csv = toCsv(
     HEADER,
-    items.map((f) => [f.id, f.submittedAt.toISOString(), f.channel, f.customerLabel, f.sentiment, f.sentimentScore, f.featureArea, f.themes.map((t) => t.theme.name).join("; "), f.status, f.classificationStatus, f.content]),
+    items.map((f) => [
+      f.id,
+      f.submittedAt.toISOString(),
+      f.channel,
+      f.customerLabel,
+      f.sentiment,
+      f.sentimentScore,
+      f.featureArea,
+      f.themes.map((t) => t.theme.name).join("; "),
+      f.status,
+      f.classificationStatus,
+      f.content,
+    ]),
   );
   return new NextResponse(csv, {
     status: 200,

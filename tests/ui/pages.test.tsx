@@ -154,7 +154,9 @@ describe("inbox page", () => {
   it("shows the customer filter chip and an export link that carries the active filters", async () => {
     await as("ANALYST");
     const ws = await demoWorkspaceId();
-    const expected = await testPrisma.feedback.count({ where: { workspaceId: ws, customerLabel: { equals: "Brightside Dental", mode: "insensitive" } } });
+    const expected = await testPrisma.feedback.count({
+      where: { workspaceId: ws, customerLabel: { equals: "Brightside Dental", mode: "insensitive" } },
+    });
     expect(expected).toBeGreaterThan(0);
     const html = await render(InboxPage({ searchParams: { customer: "Brightside Dental", sentiment: "NEGATIVE" } }));
     expect(html).toContain("Showing feedback from");
@@ -203,12 +205,15 @@ describe("settings page", () => {
   });
 });
 
-
 describe("customers page", () => {
   it("lists customers with health badges and links that open the inbox filtered to that customer", async () => {
     await as("VIEWER");
     const html = await render(CustomersPage({ searchParams: {} }));
-    const distinct = (await testPrisma.$queryRaw<{ n: number }[]>`SELECT count(DISTINCT lower(btrim("customerLabel")))::int AS n FROM "Feedback" WHERE "workspaceId" = ${await demoWorkspaceId()} AND "customerLabel" IS NOT NULL`)[0].n;
+    const distinct = (
+      await testPrisma.$queryRaw<
+        { n: number }[]
+      >`SELECT count(DISTINCT lower(btrim("customerLabel")))::int AS n FROM "Feedback" WHERE "workspaceId" = ${await demoWorkspaceId()} AND "customerLabel" IS NOT NULL`
+    )[0].n;
     expect(html).toMatch(new RegExp(`text-2xl[^>]*>${distinct}<`)); // the summary count comes from the database
     expect(html).toContain("/inbox?customer=Brightside%20Dental");
     expect(html).toContain("Generic label"); // "iOS user" and friends
@@ -222,7 +227,6 @@ describe("customers page", () => {
     await expect(CustomersPage({ searchParams: {} })).rejects.toThrow("NEXT_REDIRECT:/login");
   });
 });
-
 
 describe("insights", () => {
   /** Independent of the service: per-theme counts straight from SQL, then the documented rules and formula. */
@@ -245,7 +249,7 @@ describe("insights", () => {
     expect(html).toContain("See all and what to fix first");
     expect(html).toContain('href="/insights"');
     const top3 = html.slice(html.indexOf(">Insights<"));
-    expect(top3).toContain(`${spiking[0]} is spiking`.replace(/&/g, "&amp;")) ;
+    expect(top3).toContain(`${spiking[0]} is spiking`.replace(/&/g, "&amp;"));
   });
 
   it("the Insights page ranks themes by the documented formula and explains how", async () => {
@@ -253,12 +257,23 @@ describe("insights", () => {
     const html = await render(InsightsPage({ searchParams: {} }));
     const ranked = (await themeStats())
       .filter((t) => t.neg > 0)
-      .map((t) => ({ name: t.name, score: Math.round(t.neg * (1 + Math.min(3, Math.max(0, t.cur - t.prev) / Math.max(1, t.prev))) * 10) / 10, neg: t.neg }))
+      .map((t) => ({
+        name: t.name,
+        score: Math.round(t.neg * (1 + Math.min(3, Math.max(0, t.cur - t.prev) / Math.max(1, t.prev))) * 10) / 10,
+        neg: t.neg,
+      }))
       .sort((a, b) => b.score - a.score || b.neg - a.neg || a.name.localeCompare(b.name));
     const first = html.slice(html.indexOf('aria-label="Priority 1"'), html.indexOf('aria-label="Priority 2"'));
     expect(first).toContain(ranked[0].name);
     expect(first).toContain(`>${ranked[0].score}<`);
-    for (const label of ["What to fix first", "What we noticed", "How is this calculated?", "negative mentions × (1 + growth)", "No AI writes it"]) expect(html).toContain(label.replace("×", "×"));
+    for (const label of [
+      "What to fix first",
+      "What we noticed",
+      "How is this calculated?",
+      "negative mentions × (1 + growth)",
+      "No AI writes it",
+    ])
+      expect(html).toContain(label.replace("×", "×"));
   });
 
   it("the period links work, junk falls back to 30 days, and an empty workspace gets an explanation", async () => {
@@ -269,5 +284,42 @@ describe("insights", () => {
     expect(await render(InsightsPage({ searchParams: {} }))).toContain("Not enough feedback to find patterns yet");
     asUser(null);
     await expect(InsightsPage({ searchParams: {} })).rejects.toThrow("NEXT_REDIRECT:/login");
+  });
+});
+
+describe("similar feedback on the detail page", () => {
+  it("lists similar items from the same workspace with similarity, sentiment and links", async () => {
+    await as("VIEWER");
+    const ws = await demoWorkspaceId();
+    const item = await testPrisma.feedback.findFirstOrThrow({
+      where: { workspaceId: ws, content: { contains: "PDF" } },
+      select: { id: true },
+    });
+    const html = await render(await FeedbackDetailPage({ params: { id: item.id } }));
+    expect(html).toContain("Similar feedback");
+    expect(html).toMatch(/\d+% similar/);
+    const links = [...html.matchAll(/href="\/inbox\/([a-z0-9]+)"/g)].map((m) => m[1]).filter((id) => id !== item.id);
+    expect(links.length).toBeGreaterThan(0);
+    const inWorkspace = await testPrisma.feedback.count({ where: { id: { in: links }, workspaceId: ws } });
+    expect(inWorkspace).toBe(links.length); // every suggestion belongs to this workspace
+  });
+
+  it("tells you when an item is not indexed, with the right next step for your role", async () => {
+    const ws = await demoWorkspaceId();
+    const fresh = await testPrisma.feedback.create({
+      data: {
+        workspaceId: ws,
+        content: "A brand new item that nobody has indexed yet",
+        channel: "SUPPORT_TICKET",
+        submittedAt: new Date(),
+        contentHash: "fresh-unindexed-item",
+      },
+    });
+    await as("ADMIN");
+    expect(await render(await FeedbackDetailPage({ params: { id: fresh.id } }))).toContain("Generate missing embeddings");
+    await as("VIEWER");
+    const viewerHtml = await render(await FeedbackDetailPage({ params: { id: fresh.id } }));
+    expect(viewerHtml).toContain("has not been indexed for similarity yet");
+    expect(viewerHtml).toContain("An admin can index it from Settings");
   });
 });

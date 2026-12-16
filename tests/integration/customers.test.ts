@@ -19,30 +19,56 @@ const ctxOf = (w: World): AuthContext => ({ userId: w.analyst.id, workspaceId: w
 const q = (o: object = {}) => customersQuerySchema.parse(o);
 let n = 0;
 
-async function mk(ws: string, label: string | null, sentiment: "POSITIVE" | "NEUTRAL" | "NEGATIVE" | null, days: number, channel: "SUPPORT_TICKET" | "NPS_SURVEY" = "SUPPORT_TICKET") {
+async function mk(
+  ws: string,
+  label: string | null,
+  sentiment: "POSITIVE" | "NEUTRAL" | "NEGATIVE" | null,
+  days: number,
+  channel: "SUPPORT_TICKET" | "NPS_SURVEY" = "SUPPORT_TICKET",
+) {
   const content = `Customer feedback sample ${++n}`;
   const submittedAt = ago(days);
-  return testPrisma.feedback.create({ data: { workspaceId: ws, content, channel, customerLabel: label, sentiment, submittedAt, contentHash: feedbackHash(content, channel, label ?? "", submittedAt), classificationStatus: sentiment ? "CLASSIFIED" : "PENDING" } });
+  return testPrisma.feedback.create({
+    data: {
+      workspaceId: ws,
+      content,
+      channel,
+      customerLabel: label,
+      sentiment,
+      submittedAt,
+      contentHash: feedbackHash(content, channel, label ?? "", submittedAt),
+      classificationStatus: sentiment ? "CLASSIFIED" : "PENDING",
+    },
+  });
 }
 
 async function seed(ws: string) {
   // Acme Co: three recent negatives (labels differ only in case) and one old positive → AT RISK
-  await mk(ws, "Acme Co", "NEGATIVE", 2); await mk(ws, "ACME CO", "NEGATIVE", 5, "NPS_SURVEY"); await mk(ws, "acme co", "NEGATIVE", 9); await mk(ws, "Acme Co", "POSITIVE", 60);
+  await mk(ws, "Acme Co", "NEGATIVE", 2);
+  await mk(ws, "ACME CO", "NEGATIVE", 5, "NPS_SURVEY");
+  await mk(ws, "acme co", "NEGATIVE", 9);
+  await mk(ws, "Acme Co", "POSITIVE", 60);
   // Bolt Ltd: one recent negative, two positives → WATCH
-  await mk(ws, "Bolt Ltd", "NEGATIVE", 5); await mk(ws, "Bolt Ltd", "POSITIVE", 3); await mk(ws, "Bolt Ltd", "POSITIVE", 4);
+  await mk(ws, "Bolt Ltd", "NEGATIVE", 5);
+  await mk(ws, "Bolt Ltd", "POSITIVE", 3);
+  await mk(ws, "Bolt Ltd", "POSITIVE", 4);
   // Cora Inc: positives only → HAPPY
-  await mk(ws, "Cora Inc", "POSITIVE", 1); await mk(ws, "Cora Inc", "POSITIVE", 8);
+  await mk(ws, "Cora Inc", "POSITIVE", 1);
+  await mk(ws, "Cora Inc", "POSITIVE", 8);
   // Dyno: only unclassified → UNKNOWN
-  await mk(ws, "Dyno", null, 2); await mk(ws, "Dyno", null, 2);
+  await mk(ws, "Dyno", null, 2);
+  await mk(ws, "Dyno", null, 2);
   // a generic label with many negatives → UNKNOWN, flagged generic
   for (const d of [3, 4, 5, 6, 7]) await mk(ws, "iOS user", "NEGATIVE", d);
   // Zeta: a negative, but long ago → UNKNOWN (nothing recent)
   await mk(ws, "Zeta", "NEGATIVE", 60);
   // Mixed Co: 2 negative vs 3 positive recently → WATCH (negatives do not outnumber positives)
-  await mk(ws, "Mixed Co", "NEGATIVE", 1); await mk(ws, "Mixed Co", "NEGATIVE", 2);
+  await mk(ws, "Mixed Co", "NEGATIVE", 1);
+  await mk(ws, "Mixed Co", "NEGATIVE", 2);
   for (const d of [3, 4, 5]) await mk(ws, "Mixed Co", "POSITIVE", d);
   // feedback with no usable customer is ignored
-  await mk(ws, null, "NEGATIVE", 1); await mk(ws, "   ", "NEGATIVE", 1);
+  await mk(ws, null, "NEGATIVE", 1);
+  await mk(ws, "   ", "NEGATIVE", 1);
 }
 
 beforeEach(async () => {
@@ -59,7 +85,19 @@ describe("customers (hand-calculated)", () => {
     const { items, summary, total } = await listCustomers(ctxOf(A), q({ pageSize: 100 }), NOW);
     expect(total).toBe(7);
     const by = Object.fromEntries(items.map((c) => [c.name, c]));
-    expect(by["Acme Co"]).toMatchObject({ total: 4, negative: 3, positive: 1, neutral: 0, unclassified: 0, channels: 2, recentTotal: 3, recentNegative: 3, recentPositive: 0, health: "at_risk", generic: false });
+    expect(by["Acme Co"]).toMatchObject({
+      total: 4,
+      negative: 3,
+      positive: 1,
+      neutral: 0,
+      unclassified: 0,
+      channels: 2,
+      recentTotal: 3,
+      recentNegative: 3,
+      recentPositive: 0,
+      health: "at_risk",
+      generic: false,
+    });
     expect(by["Bolt Ltd"]).toMatchObject({ total: 3, recentNegative: 1, recentPositive: 2, health: "watch" });
     expect(by["Cora Inc"]).toMatchObject({ total: 2, health: "happy" });
     expect(by["Dyno"]).toMatchObject({ total: 2, unclassified: 2, recentTotal: 2, health: "unknown" });
@@ -79,7 +117,8 @@ describe("customers (hand-calculated)", () => {
   });
 
   it("sorts by risk, volume and recency, with stable tie-breaks", async () => {
-    const names = async (sort: "risk" | "volume" | "recent") => (await listCustomers(ctxOf(A), q({ sort, pageSize: 100 }), NOW)).items.map((c) => c.name);
+    const names = async (sort: "risk" | "volume" | "recent") =>
+      (await listCustomers(ctxOf(A), q({ sort, pageSize: 100 }), NOW)).items.map((c) => c.name);
     expect(await names("risk")).toEqual(["Acme Co", "Mixed Co", "Bolt Ltd", "iOS user", "Dyno", "Zeta", "Cora Inc"]);
     expect(await names("volume")).toEqual(["iOS user", "Mixed Co", "Acme Co", "Bolt Ltd", "Cora Inc", "Dyno", "Zeta"]);
     const recent = await names("recent");

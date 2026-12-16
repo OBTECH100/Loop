@@ -9,7 +9,11 @@ import { getInsights, RULES } from "@/services/insights.service";
 export const metadata: Metadata = { title: "Insights" };
 export const dynamic = "force-dynamic";
 
-const RANGES = [["7d", "7 days"], ["30d", "30 days"], ["90d", "90 days"]] as const;
+const RANGES = [
+  ["7d", "7 days"],
+  ["30d", "30 days"],
+  ["90d", "90 days"],
+] as const;
 
 export default async function InsightsPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
   const ctx = await requirePageContext("analytics:read");
@@ -19,7 +23,10 @@ export default async function InsightsPage({ searchParams }: { searchParams: Rec
 
   return (
     <>
-      <PageHeader title="Insights" description={`What changed in the last ${period.days} days compared with the ${period.days} before, and what to fix first.`} />
+      <PageHeader
+        title="Insights"
+        description={`What changed in the last ${period.days} days compared with the ${period.days} before, and what to fix first.`}
+      />
       <nav aria-label="Period" className="mb-5 flex gap-2">
         {RANGES.map(([value, label]) => (
           <Link
@@ -35,12 +42,17 @@ export default async function InsightsPage({ searchParams }: { searchParams: Rec
 
       {insights.length === 0 && priorities.length === 0 ? (
         <Card>
-          <EmptyState title="Not enough feedback to find patterns yet" description="Insights appear as feedback arrives and is classified. Add or import some feedback to get started." />
+          <EmptyState
+            title="Not enough feedback to find patterns yet"
+            description="Insights appear as feedback arrives and is classified. Add or import some feedback to get started."
+          />
         </Card>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
           <section aria-labelledby="fix-first">
-            <h2 id="fix-first" className="mb-2 text-sm font-medium text-ink">What to fix first</h2>
+            <h2 id="fix-first" className="mb-2 text-sm font-medium text-ink">
+              What to fix first
+            </h2>
             <Card>
               {priorities.length === 0 ? (
                 <EmptyState title="Nothing negative to prioritise" description="No theme has negative feedback in this period." />
@@ -50,26 +62,37 @@ export default async function InsightsPage({ searchParams }: { searchParams: Rec
               <details className="border-t border-surface-line px-5 py-3 text-sm text-ink-soft">
                 <summary className="cursor-pointer font-medium text-ink">How is this calculated?</summary>
                 <p className="mt-2">
-                  Each theme scores <strong>negative mentions × (1 + growth)</strong>. Growth is how much the theme rose compared with the previous period, relative to that period (at least 1), and is capped at {RULES.growthCap}, so a theme can score at most four times its negative mentions. Themes that are
-                  shrinking get no bonus. It is a simple, visible rule, not a prediction: use it to start a conversation.
+                  Each theme scores <strong>negative mentions × (1 + growth)</strong>. Growth is how much the theme rose compared with the
+                  previous period, relative to that period (at least 1), and is capped at {RULES.growthCap}, so a theme can score at most
+                  four times its negative mentions. Themes that are shrinking get no bonus. It is a simple, visible rule, not a prediction:
+                  use it to start a conversation.
                 </p>
               </details>
             </Card>
           </section>
 
           <section aria-labelledby="noticed">
-            <h2 id="noticed" className="mb-2 text-sm font-medium text-ink">What we noticed</h2>
+            <h2 id="noticed" className="mb-2 text-sm font-medium text-ink">
+              What we noticed
+            </h2>
             <Card>
               {insights.length === 0 ? (
                 <EmptyState title="Nothing unusual" description="No spikes, shifts or hotspots stand out in this period." />
               ) : (
-                <ul className="divide-y divide-surface-line">{insights.map((i, n) => <InsightItem key={`${i.kind}-${n}`} insight={i} />)}</ul>
+                <ul className="divide-y divide-surface-line">
+                  {insights.map((i, n) => (
+                    <InsightItem key={`${i.kind}-${n}`} insight={i} />
+                  ))}
+                </ul>
               )}
             </Card>
           </section>
         </div>
       )}
-      <p className="mt-5 text-xs text-ink-faint">Everything on this page is calculated from your feedback with fixed rules. No AI writes it, so nothing is invented, and each item links to the evidence. Customer health always looks at the last 30 days.</p>
+      <p className="mt-5 text-xs text-ink-faint">
+        Everything on this page is calculated from your feedback with fixed rules. No AI writes it, so nothing is invented, and each item
+        links to the evidence. Customer health always looks at the last 30 days.
+      </p>
     </>
   );
 }

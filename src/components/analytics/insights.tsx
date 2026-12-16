@@ -37,7 +37,10 @@ export function PriorityList({ priorities }: { priorities: Priority[] }) {
     <ol className="divide-y divide-surface-line">
       {priorities.map((p) => (
         <li key={p.themeId} className="flex items-start gap-4 px-5 py-3.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-navy-900 text-sm font-semibold text-white" aria-label={`Priority ${p.rank}`}>
+          <span
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-navy-900 text-sm font-semibold text-white"
+            aria-label={`Priority ${p.rank}`}
+          >
             {p.rank}
           </span>
           <div className="min-w-0 flex-1">
