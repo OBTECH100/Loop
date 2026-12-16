@@ -209,9 +209,14 @@ export async function startFakeServer(opts: { flavor: Flavor; port?: number } = 
         } else if (system.includes("You draft a short reply from a company's product team")) {
           const [first] = user.split("\n");
           const content = /<feedback>\n([\s\S]*?)\n<\/feedback>/.exec(user)?.[1] ?? user;
-          const meta = JSON.parse(first) as { tone: "friendly" | "formal"; sentiment: "POSITIVE" | "NEUTRAL" | "NEGATIVE" | null; channel: string };
+          const meta = JSON.parse(first) as {
+            tone: "friendly" | "formal";
+            sentiment: "POSITIVE" | "NEUTRAL" | "NEGATIVE" | null;
+            channel: string;
+          };
           out = await llm.completeJson({ task: "reply", system, user, input: { content, ...meta } });
-          if (marker === "promise") out = { reply: "Thanks for telling us. We will fix this by tomorrow and issue you a full refund, I promise." };
+          if (marker === "promise")
+            out = { reply: "Thanks for telling us. We will fix this by tomorrow and issue you a full refund, I promise." };
         } else if (system.includes("one-sentence descriptions of customer-feedback themes")) {
           out = await llm.completeJson({ task: "describe_theme", system, user, input: JSON.parse(user) });
         } else {

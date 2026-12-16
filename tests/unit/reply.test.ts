@@ -10,17 +10,50 @@ describe("checkReply (what a draft must never contain)", () => {
   });
 
   it.each([
-    ["We will fix this by tomorrow and let you know once it is done, thank you for your patience with us on this one.", "promises an action"],
-    ["Thanks for the report, I promise we will sort this out properly and make sure it never happens to you again at all.", "makes a guarantee"],
-    ["Sorry about the trouble with your invoice. We'll process a full refund for you right away and pass this to the team too.", "mentions money or compensation"],
-    ["Thank you for telling us. We offer a discount on your next order to say sorry, and we have passed your note to the team.", "mentions money or compensation"],
-    ["Thank you for the feedback, the team has it now. Someone will get back to you within 24 hours with some more details for you.", "gives a timeframe"],
-    ["Thanks for flagging this. The team will look at it by Friday and write back to you with what they found out for you.", "gives a date"],
-    ["Good news, this has already been fixed in the latest version so please update the app and try the export again, thank you.", "claims something is already fixed"],
-    ["Thanks for the note. You can read more at https://example.com/help or write to support@example.com for more information on it.", "includes a link or contact detail"],
-    ["Thanks for the note. Please call us on 555-123-4567 at any time and the team will be glad to talk it through with you today.", "includes a link or contact detail"],
-    ["As an AI language model I cannot promise anything, but I have noted your feedback and will share it with the product team soon.", "talks about being an AI"],
-    ["**Thank you** for your feedback. We have passed it to the team and they will take it into account when planning their work.", "uses markdown"],
+    [
+      "We will fix this by tomorrow and let you know once it is done, thank you for your patience with us on this one.",
+      "promises an action",
+    ],
+    [
+      "Thanks for the report, I promise we will sort this out properly and make sure it never happens to you again at all.",
+      "makes a guarantee",
+    ],
+    [
+      "Sorry about the trouble with your invoice. We'll process a full refund for you right away and pass this to the team too.",
+      "mentions money or compensation",
+    ],
+    [
+      "Thank you for telling us. We offer a discount on your next order to say sorry, and we have passed your note to the team.",
+      "mentions money or compensation",
+    ],
+    [
+      "Thank you for the feedback, the team has it now. Someone will get back to you within 24 hours with some more details for you.",
+      "gives a timeframe",
+    ],
+    [
+      "Thanks for flagging this. The team will look at it by Friday and write back to you with what they found out for you.",
+      "gives a date",
+    ],
+    [
+      "Good news, this has already been fixed in the latest version so please update the app and try the export again, thank you.",
+      "claims something is already fixed",
+    ],
+    [
+      "Thanks for the note. You can read more at https://example.com/help or write to support@example.com for more information on it.",
+      "includes a link or contact detail",
+    ],
+    [
+      "Thanks for the note. Please call us on 555-123-4567 at any time and the team will be glad to talk it through with you today.",
+      "includes a link or contact detail",
+    ],
+    [
+      "As an AI language model I cannot promise anything, but I have noted your feedback and will share it with the product team soon.",
+      "talks about being an AI",
+    ],
+    [
+      "**Thank you** for your feedback. We have passed it to the team and they will take it into account when planning their work.",
+      "uses markdown",
+    ],
   ])("rejects: %s → %s", (text, why) => {
     const v = checkReply(text);
     expect(v.ok).toBe(false);
@@ -44,7 +77,10 @@ describe("checkReply (what a draft must never contain)", () => {
   });
 
   it("does not reject honest wording that merely mentions the customer's own problem", () => {
-    for (const ok of ["Sorry the export is not fixed for you yet, I've shared this with the team so they can look into it and I would like to understand more about what you saw when it happened. Could you tell us which device you were using?", GOOD]) {
+    for (const ok of [
+      "Sorry the export is not fixed for you yet, I've shared this with the team so they can look into it and I would like to understand more about what you saw when it happened. Could you tell us which device you were using?",
+      GOOD,
+    ]) {
       expect(checkReply(ok), ok).toEqual({ ok: true });
     }
   });
@@ -63,13 +99,16 @@ describe("buildTemplateReply (the fallback)", () => {
   const tones: ReplyTone[] = ["friendly", "formal"];
   const sentiments: ReplySentiment[] = ["NEGATIVE", "POSITIVE", "NEUTRAL", null];
 
-  it.each(tones.flatMap((t) => sentiments.map((s) => [t, s] as const)))("%s / %s passes the same safety check, has a sensible length, and satisfies the schema", (tone, sentiment) => {
-    const text = buildTemplateReply({ tone, sentiment });
-    expect(checkReply(text)).toEqual({ ok: true });
-    expect(countWords(text)).toBeGreaterThanOrEqual(35);
-    expect(countWords(text)).toBeLessThanOrEqual(90);
-    expect(replySchema.safeParse({ reply: text }).success).toBe(true);
-  });
+  it.each(tones.flatMap((t) => sentiments.map((s) => [t, s] as const)))(
+    "%s / %s passes the same safety check, has a sensible length, and satisfies the schema",
+    (tone, sentiment) => {
+      const text = buildTemplateReply({ tone, sentiment });
+      expect(checkReply(text)).toEqual({ ok: true });
+      expect(countWords(text)).toBeGreaterThanOrEqual(35);
+      expect(countWords(text)).toBeLessThanOrEqual(90);
+      expect(replySchema.safeParse({ reply: text }).success).toBe(true);
+    },
+  );
 
   it("apologises for negative feedback, thanks for positive, and differs by tone", () => {
     expect(buildTemplateReply({ tone: "friendly", sentiment: "NEGATIVE" })).toMatch(/sorry/i);
@@ -80,6 +119,8 @@ describe("buildTemplateReply (the fallback)", () => {
   });
 
   it("is deterministic", () => {
-    expect(buildTemplateReply({ tone: "formal", sentiment: "NEGATIVE" })).toBe(buildTemplateReply({ tone: "formal", sentiment: "NEGATIVE" }));
+    expect(buildTemplateReply({ tone: "formal", sentiment: "NEGATIVE" })).toBe(
+      buildTemplateReply({ tone: "formal", sentiment: "NEGATIVE" }),
+    );
   });
 });

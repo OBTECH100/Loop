@@ -11,13 +11,25 @@ export type ReplySentiment = "POSITIVE" | "NEUTRAL" | "NEGATIVE" | null;
 export const replySchema = z.object({ reply: z.string().trim().min(20).max(900) });
 
 const PROMISES: [RegExp, string][] = [
-  [/\b(?:we|i)(?:'ll| will| are going to| shall| can) (?:definitely |certainly |absolutely )?(?:fix|resolve|solve|ship|release|add|build|deliver|refund|credit|compensate|prioriti[sz]e|have it|get this)/i, "promises an action"],
+  [
+    /\b(?:we|i)(?:'ll| will| are going to| shall| can) (?:definitely |certainly |absolutely )?(?:fix|resolve|solve|ship|release|add|build|deliver|refund|credit|compensate|prioriti[sz]e|have it|get this)/i,
+    "promises an action",
+  ],
   [/\b(?:i|we) (?:promise|guarantee|assure|commit)\b/i, "makes a guarantee"],
-  [/\b(?:refund(?:ed|s)?|credit(?:ed)?|discount(?:ed)?|compensat\w+|free of charge|waive[sd]?|voucher|coupon)\b/i, "mentions money or compensation"],
-  [/\b(?:by|before|on) (?:tomorrow|tonight|today|monday|tuesday|wednesday|thursday|friday|next week|next month|the end of|end of)\b/i, "gives a date"],
+  [
+    /\b(?:refund(?:ed|s)?|credit(?:ed)?|discount(?:ed)?|compensat\w+|free of charge|waive[sd]?|voucher|coupon)\b/i,
+    "mentions money or compensation",
+  ],
+  [
+    /\b(?:by|before|on) (?:tomorrow|tonight|today|monday|tuesday|wednesday|thursday|friday|next week|next month|the end of|end of)\b/i,
+    "gives a date",
+  ],
   [/\bwithin (?:\d+|a|an|one|two|three|four|five|a few) ?(?:minutes?|hours?|days?|weeks?|months?|business days?)\b/i, "gives a timeframe"],
   // "already been fixed", "has been resolved", "is now live", "was fixed", "we've fixed it", "fixed in the latest version"
-  [/\b(?:already|now|has|have|had|was|were|is|are)\s+(?:(?:already|now|just|since|been)\s+)*(?:fixed|resolved|solved|corrected|addressed|live|released|shipped)\b|\bwe(?:'ve| have)?\s+(?:already |just |now )?(?:fixed|resolved|solved|corrected|shipped|released)\b|\bfixed in\b/i, "claims something is already fixed"],
+  [
+    /\b(?:already|now|has|have|had|was|were|is|are)\s+(?:(?:already|now|just|since|been)\s+)*(?:fixed|resolved|solved|corrected|addressed|live|released|shipped)\b|\bwe(?:'ve| have)?\s+(?:already |just |now )?(?:fixed|resolved|solved|corrected|shipped|released)\b|\bfixed in\b/i,
+    "claims something is already fixed",
+  ],
   [/https?:\/\/|\bwww\.|[\w.+-]+@[\w-]+\.[\w.]+|\b\d{3}[-. ]\d{3}[-. ]\d{4}\b/i, "includes a link or contact detail"],
   [/\bas an ai\b|\blanguage model\b/i, "talks about being an AI"],
   [/```|^#{1,6}\s|\*\*|^\s*[-*]\s/m, "uses markdown"],

@@ -324,7 +324,6 @@ describe("similar feedback on the detail page", () => {
   });
 });
 
-
 describe("reply drafter on the detail page", () => {
   it("appears for people who can edit feedback, and not for viewers", async () => {
     const ws = await demoWorkspaceId();

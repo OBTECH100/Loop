@@ -46,7 +46,13 @@ export function ReplyDrafter({ id }: { id: string }) {
     }
   }
 
-  const origin = !draft ? "" : draft.source === "template" ? "Standard reply" : draft.provider.live ? `Drafted by ${draft.provider.name}` : "Demo AI draft (offline mock, not a real model)";
+  const origin = !draft
+    ? ""
+    : draft.source === "template"
+      ? "Standard reply"
+      : draft.provider.live
+        ? `Drafted by ${draft.provider.name}`
+        : "Demo AI draft (offline mock, not a real model)";
 
   return (
     <section aria-label="Reply to this customer" className="mt-6 rounded-lg border border-surface-line p-4">
@@ -56,7 +62,12 @@ export function ReplyDrafter({ id }: { id: string }) {
         <label htmlFor="reply-tone" className="sr-only">
           Tone
         </label>
-        <select id="reply-tone" value={tone} onChange={(e) => setTone(e.target.value as "friendly" | "formal")} className={`${inputClass} w-36`}>
+        <select
+          id="reply-tone"
+          value={tone}
+          onChange={(e) => setTone(e.target.value as "friendly" | "formal")}
+          className={`${inputClass} w-36`}
+        >
           <option value="friendly">Friendly</option>
           <option value="formal">Formal</option>
         </select>

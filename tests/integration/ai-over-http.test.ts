@@ -233,7 +233,10 @@ describe("customer reply drafts over real HTTP", () => {
   it("a model that answers in the wrong shape produces the standard reply with an explanation", async () => {
     use(openaiEnv({ OPENAI_API_KEY: `sk-fake-wrongshape-${uniq()}-0123456789` }));
     const f = await makeFeedback(A.ws.id, "The export is slow");
-    expect(await draftReply(ctx, f.id, "formal")).toMatchObject({ source: "template", note: "The AI did not return a usable draft, so this is a standard reply." });
+    expect(await draftReply(ctx, f.id, "formal")).toMatchObject({
+      source: "template",
+      note: "The AI did not return a usable draft, so this is a standard reply.",
+    });
   });
 });
 
