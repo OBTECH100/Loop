@@ -295,7 +295,7 @@ describe("similar feedback on the detail page", () => {
       where: { workspaceId: ws, content: { contains: "PDF" } },
       select: { id: true },
     });
-    const html = await render(await FeedbackDetailPage({ params: { id: item.id } }));
+    const html = await render(FeedbackDetailPage({ params: { id: item.id } }));
     expect(html).toContain("Similar feedback");
     expect(html).toMatch(/\d+% similar/);
     const links = [...html.matchAll(/href="\/inbox\/([a-z0-9]+)"/g)].map((m) => m[1]).filter((id) => id !== item.id);
@@ -316,9 +316,9 @@ describe("similar feedback on the detail page", () => {
       },
     });
     await as("ADMIN");
-    expect(await render(await FeedbackDetailPage({ params: { id: fresh.id } }))).toContain("Generate missing embeddings");
+    expect(await render(FeedbackDetailPage({ params: { id: fresh.id } }))).toContain("Generate missing embeddings");
     await as("VIEWER");
-    const viewerHtml = await render(await FeedbackDetailPage({ params: { id: fresh.id } }));
+    const viewerHtml = await render(FeedbackDetailPage({ params: { id: fresh.id } }));
     expect(viewerHtml).toContain("has not been indexed for similarity yet");
     expect(viewerHtml).toContain("An admin can index it from Settings");
   });
