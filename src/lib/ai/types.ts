@@ -7,7 +7,7 @@ export interface Usage {
   completionTokens: number;
 }
 
-export type AITask = "classify" | "describe_theme" | "answer" | "report";
+export type AITask = "classify" | "describe_theme" | "answer" | "report" | "reply";
 
 export interface JsonLlmRequest {
   task: AITask;

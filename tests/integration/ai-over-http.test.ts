@@ -13,6 +13,8 @@ import { askLoop } from "@/services/ask.service";
 import { backfillEmbeddings } from "@/services/embedding.service";
 import { classifyOne, classifyPending } from "@/services/classification.service";
 import { generateReport } from "@/services/report.service";
+import { draftReply } from "@/services/reply.service";
+import { checkReply } from "@/lib/reply";
 import { reportInputSchema } from "@/lib/validations/analytics";
 import * as askRoute from "@/app/api/ai/ask/route";
 import type { AuthContext } from "@/lib/session";
@@ -201,6 +203,38 @@ describe("OpenAI over real HTTP", () => {
     expect(report.content.narrativeNote).toMatch(/9999|quotation/);
     expect(JSON.stringify(report.content.narrative)).not.toMatch(/9999|quarterly revenue/);
   }, 20_000);
+});
+
+describe("customer reply drafts over real HTTP", () => {
+  it.each([
+    ["OpenAI", () => use(openaiEnv()), () => openai],
+    ["Gemini", () => use(geminiEnv()), () => gemini],
+  ])("%s: returns a draft that passes the safety check, and the request carries the safety rules", async (_n, setup, server) => {
+    setup();
+    const f = await makeFeedback(A.ws.id, "The PDF export crashes every time on my iPad");
+    const d = await draftReply(ctx, f.id, "friendly");
+    expect(d).toMatchObject({ source: "ai", note: null, provider: { live: true } });
+    expect(checkReply(d.reply)).toEqual({ ok: true });
+    const sent = chats(server()).at(-1)!.body as { messages: { role: string; content: string }[]; response_format: { type: string } };
+    expect(sent.response_format.type).toBe("json_object");
+    expect(sent.messages[0].content).toMatch(/Do NOT promise a fix, a date, a timeframe, a refund/);
+    expect(sent.messages[1].content).toContain("<feedback>\nThe PDF export crashes every time on my iPad\n</feedback>");
+  });
+
+  it("a model that promises a refund and a deadline is overruled by the safety check, even over real HTTP", async () => {
+    use(openaiEnv({ OPENAI_API_KEY: `sk-fake-promise-${uniq()}-0123456789` }));
+    const f = await makeFeedback(A.ws.id, "Please refund me, the export is broken");
+    const d = await draftReply(ctx, f.id, "friendly");
+    expect(d.source).toBe("template");
+    expect(d.note).toMatch(/replaced by a standard reply because the draft/);
+    expect(d.reply).not.toMatch(/refund|tomorrow|promise/i);
+  });
+
+  it("a model that answers in the wrong shape produces the standard reply with an explanation", async () => {
+    use(openaiEnv({ OPENAI_API_KEY: `sk-fake-wrongshape-${uniq()}-0123456789` }));
+    const f = await makeFeedback(A.ws.id, "The export is slow");
+    expect(await draftReply(ctx, f.id, "formal")).toMatchObject({ source: "template", note: "The AI did not return a usable draft, so this is a standard reply." });
+  });
 });
 
 describe("Gemini (free tier) over real HTTP", () => {

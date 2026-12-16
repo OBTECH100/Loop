@@ -1,4 +1,6 @@
 import { EMBEDDING_DIMS, type Embedder, type JsonLlm, type JsonLlmRequest } from "@/lib/ai/types";
+import { buildTemplateReply } from "@/lib/reply";
+import type { ReplyInput } from "@/lib/ai/prompts";
 import { buildComputedNarrative } from "@/lib/reports/narrative";
 import type { ReportStats } from "@/lib/reports/schema";
 
@@ -154,6 +156,10 @@ export class MockJsonLlm implements JsonLlm {
       case "report": {
         const i = req.input as { stats: ReportStats; period: { start: string; end: string; days: number } };
         return buildComputedNarrative(i.stats, i.period);
+      }
+      case "reply": {
+        const i = req.input as ReplyInput;
+        return { reply: buildTemplateReply({ tone: i.tone, sentiment: i.sentiment }) };
       }
       default:
         throw new Error(`The mock provider does not implement task "${req.task}".`);

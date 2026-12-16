@@ -108,10 +108,11 @@ describe("code quality rules from the brief", () => {
         .map(rel)
         .filter((f) => !exempt.has(f)),
       "src/app/api/feedback/[id]/classify/route.ts",
+      "src/app/api/feedback/[id]/reply/route.ts",
       "src/app/api/reports/route.ts",
       "src/app/api/auth/register/route.ts",
     ];
-    expect(mustLimit.length).toBeGreaterThanOrEqual(7);
+    expect(mustLimit.length).toBeGreaterThanOrEqual(8);
     const unlimited = mustLimit.filter((f) => !/\benforce\(/.test(read(join(ROOT, f))));
     expect(unlimited).toEqual([]);
     expect(read(join(ROOT, "src/lib/auth.ts"))).toMatch(/peek\(/); // sign-in checks the failure limits before comparing passwords

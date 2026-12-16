@@ -13,7 +13,7 @@
  * It is NOT the real service: it is my reading of the documented behaviour, so passing these tests shows LOOP follows
  * that reading, not that Google's or OpenAI's servers behave identically. `npm run ai:check` against a real key does that.
  *
- * Failure modes are chosen by a marker inside the API key: -429once -429always -500 -badjson -wrongshape -fabricate -slow
+ * Failure modes are chosen by a marker inside the API key: -429once -429always -500 -badjson -wrongshape -fabricate -promise -slow
  * The answers themselves come from LOOP's offline mock model, wrapped in the real response format.
  */
 import http from "node:http";
@@ -70,7 +70,7 @@ export async function startFakeServer(opts: { flavor: Flavor; port?: number } = 
     } catch {
       return fail(res, 400, "We could not parse the JSON body of your request.");
     }
-    const marker = (/-(429once|429always|500|badjson|wrongshape|fabricate|slow)/.exec(key) ?? [])[1] ?? "";
+    const marker = (/-(429once|429always|500|badjson|wrongshape|fabricate|promise|slow)/.exec(key) ?? [])[1] ?? "";
     requests.push({
       method: req.method ?? "",
       path: url.pathname,
@@ -206,6 +206,12 @@ export async function startFakeServer(opts: { flavor: Flavor; port?: number } = 
               executiveSummary:
                 'Feedback grew by 9999% and one customer wrote "the checkout destroyed our entire quarterly revenue plan" yesterday.',
             };
+        } else if (system.includes("You draft a short reply from a company's product team")) {
+          const [first] = user.split("\n");
+          const content = /<feedback>\n([\s\S]*?)\n<\/feedback>/.exec(user)?.[1] ?? user;
+          const meta = JSON.parse(first) as { tone: "friendly" | "formal"; sentiment: "POSITIVE" | "NEUTRAL" | "NEGATIVE" | null; channel: string };
+          out = await llm.completeJson({ task: "reply", system, user, input: { content, ...meta } });
+          if (marker === "promise") out = { reply: "Thanks for telling us. We will fix this by tomorrow and issue you a full refund, I promise." };
         } else if (system.includes("one-sentence descriptions of customer-feedback themes")) {
           out = await llm.completeJson({ task: "describe_theme", system, user, input: JSON.parse(user) });
         } else {

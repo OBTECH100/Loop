@@ -22,6 +22,8 @@ export const CLUSTER: Rule = { name: "cluster", limit: 10, windowSeconds: HOUR }
 export const EMBEDDINGS: Rule = { name: "embeddings", limit: 30, windowSeconds: HOUR };
 export const RECLASSIFY: Rule = { name: "reclassify", limit: 60, windowSeconds: HOUR };
 export const REPORT_CREATE: Rule = { name: "report-create", limit: 10, windowSeconds: HOUR };
+/** Drafting a customer reply (one AI call each). */
+export const REPLY_DRAFT: Rule = { name: "reply-draft", limit: 30, windowSeconds: HOUR };
 export const EXPORT: Rule = { name: "export", limit: 20, windowSeconds: HOUR };
 /** Classifying a manually added item inline. Over the limit the item is still saved, just left in the queue. */
 export const INLINE_CLASSIFY: Rule = { name: "inline-classify", limit: 100, windowSeconds: HOUR };

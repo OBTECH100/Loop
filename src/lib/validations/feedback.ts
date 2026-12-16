@@ -27,6 +27,8 @@ export const createFeedbackSchema = z.object({
 // Only status is editable. Re-classification is its own endpoint (Phase 3).
 export const updateFeedbackSchema = z.object({ status: z.nativeEnum(FeedbackStatus) });
 
+export const replyBodySchema = z.object({ tone: z.enum(["friendly", "formal"]).default("friendly") });
+
 export const listFeedbackQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),

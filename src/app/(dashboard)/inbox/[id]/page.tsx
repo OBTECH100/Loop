@@ -10,6 +10,7 @@ import { ApiError } from "@/lib/errors";
 import { requirePageContext } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { CHANNEL_LABEL } from "@/lib/labels";
+import { ReplyDrafter } from "@/components/ai/reply-drafter";
 import { getFeedback } from "@/services/feedback.service";
 import { similarTo } from "@/services/similar.service";
 import { ReclassifyButton } from "@/components/ai/reclassify-button";
@@ -85,6 +86,7 @@ export default async function FeedbackDetailPage({ params }: { params: { id: str
             <ReclassifyButton id={f.id} label={f.classificationStatus === "CLASSIFIED" ? "Reclassify" : "Classify now"} />
           </div>
         )}
+        {can(ctx.role, "feedback:write") && <ReplyDrafter id={f.id} />}
         <dl className="mt-6 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-[9rem_1fr]">
           {rows.map(([k, v]) => (
             <div key={k} className="contents">

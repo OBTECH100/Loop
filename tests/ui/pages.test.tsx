@@ -323,3 +323,24 @@ describe("similar feedback on the detail page", () => {
     expect(viewerHtml).toContain("An admin can index it from Settings");
   });
 });
+
+
+describe("reply drafter on the detail page", () => {
+  it("appears for people who can edit feedback, and not for viewers", async () => {
+    const ws = await demoWorkspaceId();
+    const item = await testPrisma.feedback.findFirstOrThrow({ where: { workspaceId: ws }, select: { id: true } });
+    for (const role of ["ANALYST", "ADMIN"] as const) {
+      await as(role);
+      const html = await render(FeedbackDetailPage({ params: { id: item.id } }));
+      expect(html).toContain("Reply to this customer");
+      expect(html).toContain("It never sends anything");
+      expect(html).toContain("Draft a reply");
+      expect(html).toContain("Friendly");
+      expect(html).toContain("Formal");
+    }
+    await as("VIEWER");
+    const viewerHtml = await render(FeedbackDetailPage({ params: { id: item.id } }));
+    expect(viewerHtml).not.toContain("Reply to this customer");
+    expect(viewerHtml).not.toContain("Draft a reply");
+  });
+});
