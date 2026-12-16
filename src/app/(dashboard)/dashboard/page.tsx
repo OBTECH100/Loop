@@ -14,6 +14,8 @@ import { resolvePeriod } from "@/lib/analytics-period";
 import { analyticsQuerySchema } from "@/lib/validations/analytics";
 import { getOverview, getSentiment, getThemes, getTrends, getVolume } from "@/services/analytics.service";
 import { listFeedback } from "@/services/feedback.service";
+import { getInsights } from "@/services/insights.service";
+import { InsightItem } from "@/components/analytics/insights";
 
 export const metadata: Metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
@@ -32,13 +34,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
   const query = parsed.success ? parsed.data : analyticsQuerySchema.parse({});
   const period = resolvePeriod(query);
 
-  const [overview, volume, sentiment, themes, trends, recent] = await Promise.all([
+  const [overview, volume, sentiment, themes, trends, recent, insights] = await Promise.all([
     getOverview(ctx, query),
     getVolume(ctx, query),
     getSentiment(ctx, query),
     getThemes(ctx, query),
     getTrends(ctx, query),
     listFeedback(ctx, { page: 1, pageSize: 5, channel: query.channel }),
+    getInsights(ctx, query),
   ]);
   const lastDay = (d: Date) => new Date(d.getTime() - 1);
   const maxChannel = Math.max(1, ...overview.channels.map((c) => c.count));
@@ -116,6 +119,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Re
           {overview.unclassified.toLocaleString()} of {overview.total.toLocaleString()} items in this period are not classified yet, so
           sentiment percentages cover the other {overview.classified.toLocaleString()}.
         </p>
+      )}
+
+      {insights.insights.length > 0 && (
+        <Card className="mt-6">
+          <div className="flex items-center justify-between px-5 pt-4">
+            <h2 className="font-medium text-ink">Insights</h2>
+            <Link href="/insights" className="text-sm font-medium text-brand-600 hover:underline">
+              See all and what to fix first
+            </Link>
+          </div>
+          <ul className="mt-1 divide-y divide-surface-line">
+            {insights.insights.slice(0, 3).map((i, n) => (
+              <InsightItem key={`${i.kind}-${n}`} insight={i} />
+            ))}
+          </ul>
+        </Card>
       )}
 
       {noData ? (

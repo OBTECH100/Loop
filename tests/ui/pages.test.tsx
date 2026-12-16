@@ -22,6 +22,7 @@ import InboxPage from "@/app/(dashboard)/inbox/page";
 import FeedbackDetailPage from "@/app/(dashboard)/inbox/[id]/page";
 import SettingsPage from "@/app/(dashboard)/settings/page";
 import CustomersPage from "@/app/(dashboard)/customers/page";
+import InsightsPage from "@/app/(dashboard)/insights/page";
 
 const render = async (page: Promise<React.ReactElement>) => renderToStaticMarkup(await page);
 const as = async (role: "ADMIN" | "ANALYST" | "VIEWER") => {
@@ -219,5 +220,54 @@ describe("customers page", () => {
     expect(await render(CustomersPage({ searchParams: {} }))).toContain("No customers yet");
     asUser(null);
     await expect(CustomersPage({ searchParams: {} })).rejects.toThrow("NEXT_REDIRECT:/login");
+  });
+});
+
+
+describe("insights", () => {
+  /** Independent of the service: per-theme counts straight from SQL, then the documented rules and formula. */
+  async function themeStats() {
+    const ws = await demoWorkspaceId();
+    return testPrisma.$queryRaw<{ name: string; cur: number; prev: number; neg: number }[]>`
+      SELECT t.name,
+        (count(*) FILTER (WHERE f."submittedAt" >= now() - interval '30 days'))::int AS cur,
+        (count(*) FILTER (WHERE f."submittedAt" < now() - interval '30 days' AND f."submittedAt" >= now() - interval '60 days'))::int AS prev,
+        (count(*) FILTER (WHERE f."submittedAt" >= now() - interval '30 days' AND f.sentiment = 'NEGATIVE'))::int AS neg
+      FROM "FeedbackTheme" ft JOIN "Theme" t ON t.id = ft."themeId" JOIN "Feedback" f ON f.id = ft."feedbackId"
+      WHERE ft."workspaceId" = ${ws} GROUP BY t.name`;
+  }
+
+  it("the dashboard shows an Insights card whose spike findings match the rule applied to the raw data", async () => {
+    await as("VIEWER");
+    const html = await render(DashboardPage({ searchParams: {} }));
+    const spiking = (await themeStats()).filter((t) => t.cur >= 3 && (t.prev === 0 || t.cur >= 2 * t.prev)).map((t) => t.name);
+    expect(spiking.length).toBeGreaterThan(0); // the seed is built to contain at least one spike
+    expect(html).toContain("See all and what to fix first");
+    expect(html).toContain('href="/insights"');
+    const top3 = html.slice(html.indexOf(">Insights<"));
+    expect(top3).toContain(`${spiking[0]} is spiking`.replace(/&/g, "&amp;")) ;
+  });
+
+  it("the Insights page ranks themes by the documented formula and explains how", async () => {
+    await as("VIEWER");
+    const html = await render(InsightsPage({ searchParams: {} }));
+    const ranked = (await themeStats())
+      .filter((t) => t.neg > 0)
+      .map((t) => ({ name: t.name, score: Math.round(t.neg * (1 + Math.min(3, Math.max(0, t.cur - t.prev) / Math.max(1, t.prev))) * 10) / 10, neg: t.neg }))
+      .sort((a, b) => b.score - a.score || b.neg - a.neg || a.name.localeCompare(b.name));
+    const first = html.slice(html.indexOf('aria-label="Priority 1"'), html.indexOf('aria-label="Priority 2"'));
+    expect(first).toContain(ranked[0].name);
+    expect(first).toContain(`>${ranked[0].score}<`);
+    for (const label of ["What to fix first", "What we noticed", "How is this calculated?", "negative mentions × (1 + growth)", "No AI writes it"]) expect(html).toContain(label.replace("×", "×"));
+  });
+
+  it("the period links work, junk falls back to 30 days, and an empty workspace gets an explanation", async () => {
+    await as("ANALYST");
+    expect(await render(InsightsPage({ searchParams: { range: "7d" } }))).toMatch(/aria-current="page"[^>]*>7 days</);
+    expect(await render(InsightsPage({ searchParams: { range: "banana" } }))).toMatch(/aria-current="page"[^>]*>30 days</);
+    asUser(outsider.id);
+    expect(await render(InsightsPage({ searchParams: {} }))).toContain("Not enough feedback to find patterns yet");
+    asUser(null);
+    await expect(InsightsPage({ searchParams: {} })).rejects.toThrow("NEXT_REDIRECT:/login");
   });
 });

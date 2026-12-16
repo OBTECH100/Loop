@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { FileText, Inbox, LayoutDashboard, LogOut, Menu, Settings, Sparkles, Tags, Users, X } from "lucide-react";
+import { FileText, Inbox, LayoutDashboard, Lightbulb, LogOut, Menu, Settings, Sparkles, Tags, Users, X } from "lucide-react";
 import { Wordmark } from "@/components/ui/wordmark";
 import { cn } from "@/lib/utils";
 import { ROLE_LABEL } from "@/lib/labels";
@@ -13,6 +13,7 @@ import type { Role } from "@prisma/client";
 // Only pages that exist are listed.
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/insights", label: "Insights", icon: Lightbulb },
   { href: "/inbox", label: "Feedback inbox", icon: Inbox },
   { href: "/themes", label: "Themes", icon: Tags },
   { href: "/customers", label: "Customers", icon: Users },
