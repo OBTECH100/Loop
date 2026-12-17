@@ -38,7 +38,9 @@ npm run typecheck && npm run lint && npm test && npm run build
 7. **Business logic lives in `src/services`**, not in React components or route handlers.
 8. Client components must not import server modules or read `process.env`. A test enforces it.
 9. **Anything that spends AI budget or creates accounts must be rate limited**: add a rule in `src/lib/rate-limit-rules.ts` and call `await enforce(RULE, ctx.userId)` at the top of the handler. A test fails if an AI route lacks it.
-10. **Do not weaken the CSP.** Never add `'unsafe-inline'` or `'unsafe-eval'` to `script-src`; if something is blocked, fix the cause or extend `src/lib/csp.ts` for a specific origin.
+10. **Forms that collect a password must use `method="post"` and keep their submit button disabled until hydrated** (`useHydrated`). A test enforces it: an early native submission otherwise puts the password in the URL.
+11. **Anything that downloads customer text as CSV must go through `toCsv`** so formulas are neutralised.
+12. **Do not weaken the CSP.** Never add `'unsafe-inline'` or `'unsafe-eval'` to `script-src`; if something is blocked, fix the cause or extend `src/lib/csp.ts` for a specific origin.
 
 ## Tests
 

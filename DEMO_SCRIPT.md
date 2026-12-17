@@ -28,8 +28,17 @@ Target length **4:30**. Speak at about 150 words a minute. Every click below was
 | 3:10 | Ask `quantum entanglement of tulips` | "And when the evidence isn't there, it says so. It doesn't invent an answer, and it doesn't even call the model." |
 | 3:25 | **Reports** → **Generate report** → **Generate**. Scroll through the ten sections; point at the quotations | "Voice-of-Customer report. The numbers are calculated in code, the quotations are copied word for word from real feedback, and the AI only writes the narrative. That narrative is checked against the figures, and if it invents a number or a quote, it's rejected." Click **Download PDF** and open it |
 | 4:00 | Log out. Log in as **Viewer**. Open **Inbox** and **Reports** | "Roles are enforced on the server, not just hidden in the UI. The viewer can read but can't write or generate. Each company's data is isolated, down to database constraints." |
-| 4:20 | Back to the dashboard (or your editor on the README test table) | "349 automated tests plus a 31-scenario browser suite, including tests for tenant isolation, login lockout, a Content-Security-Policy that blocks injected scripts, and a test that checks the AI can't fabricate numbers or quotes. Limits I'm upfront about: live AI providers are untested, and there's no password reset yet." |
+| 4:20 | Back to the dashboard (or your editor on the README test table) | "460 automated tests plus a 36-scenario browser suite, including tests for tenant isolation, login lockout, a Content-Security-Policy that blocks injected scripts, and a test that checks the AI can't fabricate numbers or quotes. Limits I'm upfront about: live AI providers are untested, and there's no password reset yet." |
 | 4:30 | End | "Thanks for watching." |
+
+## Optional segments (swap in for Themes, or extend to about 6 minutes)
+
+| Segment | Screen and action | Say |
+|---|---|---|
+| Insights (30 s) | **Insights**. Point at "What to fix first", open "How is this calculated?", then at a spike and "customers at risk" | "These findings are calculated from the data with fixed rules, so nothing is invented. Each one links to the evidence, and the ranking formula is shown." |
+| Customers (20 s) | **Customers**. Point at the At risk badge, hover it, click a customer | "Health is a plain rule over the last 30 days. Click through to see exactly that customer's feedback." |
+| Close the loop (40 s) | Open a negative item. Show **Similar feedback**, then **Draft a reply**, switch to Formal, edit the text | "LOOP finds similar feedback with no extra AI call, and drafts a reply. It never sends anything, and code rejects any draft that promises a fix, a date or a refund." |
+| Export (10 s) | Inbox, filter to Negative, **Export … as CSV**, open the file | "Any view can be exported. Customer text can't run as a spreadsheet formula." |
 
 ## If something goes wrong on camera
 

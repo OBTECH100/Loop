@@ -148,7 +148,13 @@ describe("insights (hand-calculated)", () => {
 
   it("lists the three biggest spikes and summarises the rest, so a quarter where everything rises stays readable", async () => {
     // five more themes, each rising: 3 now vs 0 before (+3), 4 vs 1 (+3), 5 vs 2 (+3)... all spikes
-    const rising: [string, number, number][] = [["Alpha", 8, 1], ["Beta", 7, 1], ["Gamma", 5, 0], ["Delta", 4, 0], ["Epsilon", 3, 0]];
+    const rising: [string, number, number][] = [
+      ["Alpha", 8, 1],
+      ["Beta", 7, 1],
+      ["Gamma", 5, 0],
+      ["Delta", 4, 0],
+      ["Epsilon", 3, 0],
+    ];
     for (const [theme, now, before] of rising) {
       for (let i = 0; i < now; i++) await mk(A.ws.id, { theme, sentiment: "NEGATIVE", days: 1 + (i % 20), area: theme });
       for (let i = 0; i < before; i++) await mk(A.ws.id, { theme, sentiment: "NEGATIVE", days: 35 + i, area: theme });

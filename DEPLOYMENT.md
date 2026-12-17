@@ -81,6 +81,8 @@ Give Preview a **separate database** (Neon branches make this cheap) and its own
 - [ ] Add a feedback item; it is classified. Import `docs/demo/demo-import.csv`; click **Classify now**.
 - [ ] Ask LOOP: ask an on-topic question (cited answer) and a nonsense one (honest refusal).
 - [ ] Generate a report and download the PDF.
+- [ ] Open Insights and Customers; open an item and check "Similar feedback" appears (after embeddings exist) and that a viewer does not see the reply drafter.
+- [ ] In the inbox, filter and use "Export … as CSV"; open the file in Excel or Sheets (accents should display correctly).
 - [ ] Optional full browser pass on a **demo** instance (it creates data): `BASE_URL=https://your-demo npm run e2e`.
 - [ ] If you switched to a live AI provider: Settings → **Generate missing embeddings**, then re-test Ask LOOP.
 

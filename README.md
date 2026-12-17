@@ -17,15 +17,15 @@ All four phases are built. This table is deliberately specific about evidence, b
 | Area | Evidence | Not verified |
 |---|---|---|
 | Type safety, lint, production build | `tsc --noEmit`, `next lint` and `next build` all pass | |
-| Logic, security, data isolation | **349 automated tests** (116 unit, 171 integration, 33 security, 25 page-render, 4 performance) run against real PostgreSQL 16 + pgvector | Run through Prisma's WASM engine in the authoring sandbox. Please run `npm test` once on a normal machine |
-| The running product | **30 browser scenarios** on the mock provider (login, charts, search, import, classification, Ask LOOP, reports, PDF download, print view, roles, tenant isolation, logout, login lockout, API 429, CSP enforcement, mobile and tablet layouts; 3 consecutive passing runs), **31** with `AI_PROVIDER=gemini` against the fake Gemini server (adds the data-use notice and the regenerate-embeddings flow), and **6** free-tier-limit scenarios (what the user sees when the provider's quota is used up), all in real Chromium. See `e2e/` | Only Chromium, only Linux. An intermittent failure seen along the way turned out to be a real UX bug (fixed), not test flakiness |
+| Logic, security, data isolation | **460 automated tests** (164 unit, 224 integration, 34 security, 34 page-render, 4 performance) run against real PostgreSQL 16 + pgvector | Run through Prisma's WASM engine in the authoring sandbox. Please run `npm test` once on a normal machine |
+| The running product | **35 browser scenarios** on the mock provider (login, charts, search, import, classification, Ask LOOP, reports, PDF download, print view, roles, tenant isolation, logout, login lockout, API 429, CSP enforcement, mobile and tablet layouts; passing on repeated runs), **36** with `AI_PROVIDER=gemini` against the fake Gemini server (adds the data-use notice and the regenerate-embeddings flow), and **6** free-tier-limit scenarios (what the user sees when the provider's quota is used up), all in real Chromium. See `e2e/` | Only Chromium, only Linux. An intermittent failure seen along the way turned out to be a real UX bug (fixed), not test flakiness |
 | Visual quality | Screenshots and the PDF were reviewed by eye and several defects fixed | Safari, Firefox, real phones |
 | Security | Tests assert 401/403/404 behaviour, cross-workspace isolation (in the API, the database and raw SQL), secret hygiene and security headers. Each guard was also **broken on purpose to prove its test fails** | No external penetration test |
 | AI features | Run end to end on an **offline mock provider**. The OpenAI-compatible client (used for **OpenAI and Gemini**) is also run end to end over real HTTP against a fake server that enforces the documented API rules (see `scripts/fake-openai.ts`). `npm run ai:check` verifies a real key in about a minute | **No live OpenAI, Gemini or Anthropic call has ever been made from here.** The fake is my reading of the docs, not the real service Prompts, default models and similarity thresholds are untuned |
 | Database migration | Applied to PostgreSQL 16 + pgvector 0.6 and exercised by every test | Hand-written (Prisma's schema engine was unavailable). Run the drift check in [Database](#database) once |
 | Deployment (Vercel, Neon) | Documented in [DEPLOYMENT.md](DEPLOYMENT.md) | **Never deployed.** The demo video has not been recorded |
 
-Bugs that real-browser testing found and that are now fixed (each has a regression test): logout did not stick because Auth.js re-issued the session cookie on link prefetches; a hash collision made the offline mock answer an unrelated question; a dashboard control overflowed at tablet width; the "Classified N" confirmation vanished the moment the queue emptied; concurrent classification crashed on a duplicate-theme race.
+Bugs that real-browser testing found and that are now fixed (each has a regression test): logout did not stick because Auth.js re-issued the session cookie on link prefetches; a hash collision made the offline mock answer an unrelated question; a dashboard control overflowed at tablet width; the "Classified N" confirmation vanished the moment the queue emptied; **password forms submitted before the page's JavaScript loaded put the email and password in the URL** (found by a flaky browser test; now fixed and guarded by a static test and a browser scenario); a random database id could make an invented number look legitimate in a report; concurrent classification crashed on a duplicate-theme race.
 
 ## Features
 
@@ -37,6 +37,11 @@ Bugs that real-browser testing found and that are now fixed (each has a regressi
 - **Ask LOOP**: retrieval-augmented answers that cite real feedback records and refuse when the evidence is thin.
 - **Voice-of-Customer reports**: figures and quotations are calculated or copied by code; the AI writes only the prose, which is verified against the figures. Saved history, on-screen view, print view and **PDF export**.
 - **Workspaces, roles, security**: strict per-workspace isolation; ADMIN, ANALYST and VIEWER roles enforced on the server.
+- **Insights and "What to fix first"**: spikes, new and easing themes, sentiment shifts, hotspots, at-risk customers and a ranked priority list, all computed from your data with fixed, documented rules (no AI, nothing invented).
+- **Customers**: feedback grouped by customer with a transparent health rule (at risk, watch, happy) and a link into the filtered inbox.
+- **Similar feedback** on every item (from stored embeddings, no AI call) with a count of near-duplicates.
+- **Draft a reply** to the customer: an AI draft you review and send yourself. A safety check rejects any draft that promises a fix, date, refund or link, falling back to a standard reply. Never sent by LOOP.
+- **CSV export** of any inbox view (up to 5,000 rows), safe against spreadsheet formula injection.
 - **Responsive UI** for desktop, tablet and mobile, with loading, empty, error and success states.
 
 ## Screenshots
@@ -47,7 +52,9 @@ Bugs that real-browser testing found and that are now fixed (each has a regressi
 | ![Themes](docs/screenshots/themes.png) **Themes** with spike detection | ![Theme detail](docs/screenshots/theme-detail.png) **Theme detail**: volume over time |
 | ![Ask LOOP](docs/screenshots/ask-loop.png) **Ask LOOP**: cited, checkable answers | ![Report](docs/screenshots/report.png) **Voice-of-Customer report** |
 | ![PDF page 1](docs/screenshots/report-pdf-1.png) **PDF export**, page 1 | ![PDF page 2](docs/screenshots/report-pdf-2.png) **PDF export**, page 2 |
-| ![Mobile](docs/screenshots/mobile-inbox.png) **Mobile** | ![Tablet](docs/screenshots/tablet-dashboard.png) **Tablet** |
+| ![Insights](docs/screenshots/insights.png) **Insights** and what to fix first | ![Customers](docs/screenshots/customers.png) **Customers** with health |
+| ![Detail](docs/screenshots/detail-reply.png) **Similar feedback** and a draft reply | ![Mobile](docs/screenshots/mobile-inbox.png) **Mobile** |
+| ![Tablet](docs/screenshots/tablet-dashboard.png) **Tablet** | |
 
 More: [login lockout](docs/screenshots/login-locked.png), [landing](docs/screenshots/landing.png), [reports list](docs/screenshots/reports-list.png), [settings](docs/screenshots/settings.png), [mobile menu](docs/screenshots/mobile-menu.png). The seed data is demo content, and the AI notice on screen says when the offline mock is active.
 
@@ -219,18 +226,23 @@ All endpoints return the standard envelope. Writes need a role with the permissi
 | `GET /api/analytics/themes` | analytics:read |
 | `GET /api/analytics/trends` | analytics:read |
 | `GET /api/analytics/volume` | analytics:read |
-| `GET, POST /api/auth/*` (includes `GET /api/auth/session`) | Auth.js |
+| `GET, POST /api/auth/*` | Auth.js (includes `GET /api/auth/session`) |
 | `POST /api/auth/register` | public |
 | `GET /api/cron/classify` | Bearer CRON_SECRET |
+| `GET /api/customers` | analytics:read |
 | `GET /api/feedback` | feedback:read |
 | `POST /api/feedback` | feedback:write |
 | `DELETE /api/feedback/[id]` | feedback:write |
 | `GET /api/feedback/[id]` | feedback:read |
 | `PATCH /api/feedback/[id]` | feedback:write |
 | `POST /api/feedback/[id]/classify` | feedback:classify |
+| `POST /api/feedback/[id]/reply` | feedback:write |
+| `GET /api/feedback/[id]/similar` | feedback:read |
 | `POST /api/feedback/bulk` | feedback:write |
+| `GET /api/feedback/export` | feedback:read |
 | `POST /api/feedback/import` | feedback:write |
 | `POST /api/feedback/simulate` | feedback:write |
+| `GET /api/insights` | analytics:read |
 | `GET /api/reports` | reports:read |
 | `POST /api/reports` | reports:create |
 | `GET /api/reports/[id]` | reports:read |
@@ -249,6 +261,12 @@ Request/response details worth knowing:
 - `GET /api/analytics/*`: `range=7d|30d|90d` or `from`+`to`, optional `channel`.
 - `POST /api/ai/ask`: `{ question }` → `{ answer, grounded, reason, sources[], retrievedCount, provider, live }`.
 - `POST /api/reports`: `{ range? | from?+to?, title? }`.
+- `GET /api/feedback/export`: the same filters as `GET /api/feedback` (paging ignored); returns `text/csv` with a UTF-8 BOM, `x-loop-rows` and `x-loop-truncated` headers.
+- `GET /api/feedback?customer=Name`: exact, case-insensitive customer filter.
+- `GET /api/feedback/[id]/similar`: `{ indexed, similar[], veryClose }`.
+- `POST /api/feedback/[id]/reply`: `{ tone?: "friendly" | "formal" }` → `{ reply, source: "ai" | "template", note, provider }`.
+- `GET /api/insights`: `range` or `from`+`to`, optional `channel` → `{ insights[], priorities[] }`.
+- `GET /api/customers`: `sort=risk|volume|recent`, `page`, `pageSize`, `q`.
 
 ## Authentication and roles
 
@@ -305,6 +323,9 @@ What the guards do **not** guarantee: that a cited record truly supports the sen
 - **Authorization on the server.** `withAuth(permission)` wraps every route; UI visibility is never the control.
 - **Tenant isolation in layers:** the workspace comes from the session, never the request; services query with `{ id, workspaceId }`; raw SQL is confined and always scoped; composite foreign keys make PostgreSQL reject cross-workspace links. A static test fails the build if tenant data is queried without `workspaceId`.
 - **Sessions.** Reads are read-only: only sign-in and sign-out ever set the cookie, so a background request cannot resurrect a signed-out session. On HTTPS only the `__Secure-` cookie name is accepted.
+- **Password forms** (login, register, add team member) submit by POST and keep their button disabled until the page's JavaScript has loaded. Before this fix, an early submission was a native GET that put the password into the URL.
+- **CSV exports** neutralise formulas (`=`, `+`, `-`, `@`) in customer text, are workspace-scoped, capped and rate limited.
+- **Reply drafts** treat customer text as data, are never sent, and are checked in code for promises, dates, refunds, links and markdown before being shown.
 - **Passwords** are bcrypt-hashed; login does constant-work comparisons so response time does not reveal which emails exist.
 - **Headers:** `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS. No `X-Powered-By`.
 - **Content-Security-Policy** with a fresh nonce per request: scripts run only with that nonce (no `'unsafe-inline'`, no `'unsafe-eval'` in production), and framing, plugins, `<base>` injection and third-party connections are blocked. The browser test injects an inline script and an inline handler into a page and confirms both are blocked, and that the app runs with zero CSP violations. Styles still allow `'unsafe-inline'` because React and Recharts set inline styles. Pages are rendered per request so each can carry its nonce.
@@ -322,6 +343,8 @@ What the guards do **not** guarantee: that a cited record truly supports the sen
 | Manual reclassify, per user | 60 per hour |
 | Generate report, per user | 10 per hour |
 | Inline classification of manually added items, per user | 100 per hour (over it the item is still saved and queued) |
+| Draft a customer reply, per user | 30 per hour |
+| CSV export, per user | 20 per hour |
 - **Secrets** never reach the browser (a test checks client components cannot import server modules or read `process.env`). `.env` is git-ignored.
 - **Input:** every body, query and path parameter is Zod-validated; CSV size and row limits; PDF text is sanitised.
 
@@ -349,6 +372,10 @@ See **[DEPLOYMENT.md](DEPLOYMENT.md)** for Neon/Supabase and Vercel steps, envir
 - The CSP is verified in Chromium only. Adding third-party scripts, fonts or images means extending `src/lib/csp.ts`.
 - No email invitations, email verification or password reset. Admins create members with a temporary password.
 - Registration reveals whether an email is already registered.
+- **Insights thresholds and the priority formula are starting points** (see `RULES` in `src/services/insights.service.ts`); they are fixed rules, not learned from your data. Customer health is based on the free-text customer label, so the same company written two ways is two customers (only case and spacing are normalised).
+- **Similar feedback** is only as good as the embeddings; with the offline mock it matches shared words, not meaning.
+- **Reply drafts** use one AI call each. The safety check is deliberately conservative: a draft that merely mentions "credit card" or a day of the week may be replaced by the standard reply. LOOP never sends anything, so a human always reviews it.
+- **CSV export** stops at 5,000 rows (the response says so) and there is no export of customers or insights yet.
 - **Search** is full-text on whole words (stemmed), plus customer label; it considers at most 5,000 matches.
 - **Vector search is exact** per workspace. The HNSW index is migrated but deliberately bypassed, because it filters by workspace *after* its approximate search and could starve small workspaces. Revisit if one workspace passes about 50,000 items.
 - Ask LOOP is stateless and answers about the retrieved sample only.
