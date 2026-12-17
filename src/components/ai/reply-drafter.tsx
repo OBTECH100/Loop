@@ -62,15 +62,12 @@ export function ReplyDrafter({ id }: { id: string }) {
         <label htmlFor="reply-tone" className="sr-only">
           Tone
         </label>
-        <select
-          id="reply-tone"
-          value={tone}
-          onChange={(e) => setTone(e.target.value as "friendly" | "formal")}
-          className={`${inputClass} w-36`}
-        >
-          <option value="friendly">Friendly</option>
-          <option value="formal">Formal</option>
-        </select>
+        <div className="w-36">
+          <select id="reply-tone" value={tone} onChange={(e) => setTone(e.target.value as "friendly" | "formal")} className={inputClass}>
+            <option value="friendly">Friendly</option>
+            <option value="formal">Formal</option>
+          </select>
+        </div>
         <Button size="sm" variant="secondary" onClick={run} disabled={busy}>
           <MessageSquareText size={14} aria-hidden="true" />
           {busy ? "Drafting…" : draft ? "Draft again" : "Draft a reply"}

@@ -55,18 +55,16 @@ export default async function CustomersPage({ searchParams }: { searchParams: Re
       </div>
 
       <form method="get" role="search" aria-label="Customer filters" className="mb-4 flex flex-wrap items-end gap-3">
-        <input
-          name="q"
-          defaultValue={query.q}
-          placeholder="Search customers"
-          aria-label="Search customers"
-          className={`${inputClass} max-w-xs`}
-        />
-        <select name="sort" defaultValue={query.sort} aria-label="Sort" className={`${inputClass} w-48`}>
-          <option value="risk">Most at risk first</option>
-          <option value="volume">Most feedback</option>
-          <option value="recent">Most recent</option>
-        </select>
+        <div className="w-full sm:w-64">
+          <input name="q" defaultValue={query.q} placeholder="Search customers" aria-label="Search customers" className={inputClass} />
+        </div>
+        <div className="w-full sm:w-56">
+          <select name="sort" defaultValue={query.sort} aria-label="Sort" className={inputClass}>
+            <option value="risk">Most at risk first</option>
+            <option value="volume">Most feedback</option>
+            <option value="recent">Most recent</option>
+          </select>
+        </div>
         <Button type="submit" variant="secondary">
           Apply
         </Button>
