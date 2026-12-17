@@ -103,6 +103,23 @@ await step("Content-Security-Policy is sent, and the browser really blocks injec
   assert(ran.length === 0, `CSP did not block: ${ran.join(",")}`);
 });
 
+await step("password forms never put credentials in the URL, even if submitted before the page's JavaScript has loaded", async () => {
+  // Without JavaScript nothing can intercept a submission, which is exactly the situation of a very early click.
+  const nojs = await browser.newContext({ javaScriptEnabled: false, extraHTTPHeaders: HDRS });
+  const np = await nojs.newPage();
+  const secret = "Sup3r-Secret-Pa55word";
+  for (const path of ["/login", "/register"]) {
+    await np.goto(`${BASE}${path}`);
+    await np.fill('input[type="password"]', secret);
+    const email = await np.$('input[type="email"]');
+    if (email) await email.fill("leak-test@e2e.test");
+    assert(await np.locator('form button[type="submit"]').first().isDisabled(), `${path}: the submit button must be disabled until JavaScript has loaded`);
+    await Promise.all([np.waitForNavigation({ timeout: 8000 }).catch(() => {}), np.evaluate(() => document.querySelector("form").submit())]);
+    assert(!np.url().includes(secret) && !/[?&](password|email)=/i.test(np.url()), `${path}: credentials appeared in the URL: ${np.url()}`);
+  }
+  await nojs.close();
+});
+
 await step("signed-out visit to /dashboard, /inbox, /reports redirects to /login", async () => {
   for (const p of ["/dashboard", "/inbox", "/reports", "/settings", "/ask-loop", "/themes"]) {
     await page.goto(`${BASE}${p}`);
