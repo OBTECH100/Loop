@@ -59,6 +59,8 @@ export const RULES = {
   channelMinShare: 0.5,
   easingMinPrevious: 3,
   growthCap: 3,
+  /** Spikes listed individually; the rest are summarised in one line so a quarter in which everything rises stays readable. */
+  maxSpikesListed: 3,
 } as const;
 
 /** priority = negative mentions x (1 + growth), where growth = rise over the previous period relative to it, capped at 3. */
@@ -98,14 +100,27 @@ export async function getInsights(ctx: AuthContext, q: AnalyticsQuery, now = new
   const out: Insight[] = [];
   const days = p.days;
 
-  // 1. spikes
-  for (const t of themes.themes.filter((x) => x.spike)) {
+  // 1. spikes: the biggest few individually, the rest in one line
+  const spikes = themes.themes
+    .filter((x) => x.spike)
+    .sort((a, b) => b.change - a.change || b.count - a.count || a.name.localeCompare(b.name));
+  for (const t of spikes.slice(0, RULES.maxSpikesListed)) {
     out.push({
       kind: "spike",
       severity: "high",
-      title: `${t.name} is spiking`,
+      title: `Spike in ${t.name}`,
       detail: `${plural(t.count, "mention")} in the last ${days} days, up from ${t.previousCount} (${signed(t.change)}).`,
       href: `/themes/${t.id}`,
+    });
+  }
+  const moreSpikes = spikes.slice(RULES.maxSpikesListed);
+  if (moreSpikes.length) {
+    out.push({
+      kind: "spike",
+      severity: "high",
+      title: `${plural(moreSpikes.length, "more theme")} also spiking`,
+      detail: `${moreSpikes.map((t) => t.name).join(", ")}.`,
+      href: "/themes",
     });
   }
   // 2. customers at risk (always the last 30 days, see customer-health.ts)
@@ -176,7 +191,7 @@ export async function getInsights(ctx: AuthContext, q: AnalyticsQuery, now = new
     out.push({
       kind: "improving",
       severity: "good",
-      title: `${t.name} is easing`,
+      title: `Easing: ${t.name}`,
       detail: `${plural(t.count, "mention")}, down from ${t.previousCount} in the previous ${days} days.`,
       href: `/themes/${t.id}`,
     });

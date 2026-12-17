@@ -114,7 +114,7 @@ describe("insights (hand-calculated)", () => {
     const by = Object.fromEntries(insights.map((i) => [i.kind, i]));
     expect(by.spike).toMatchObject({
       severity: "high",
-      title: "Billing is spiking",
+      title: "Spike in Billing",
       detail: "6 mentions in the last 30 days, up from 1 (+5).",
     });
     expect(by.at_risk_customers).toMatchObject({ severity: "high", title: "1 customer at risk", href: "/customers" });
@@ -135,7 +135,7 @@ describe("insights (hand-calculated)", () => {
     });
     expect(by.improving).toMatchObject({
       severity: "good",
-      title: "Notifications is easing",
+      title: "Easing: Notifications",
       detail: "1 mention, down from 4 in the previous 30 days.",
     });
     expect(by.channel_hotspot).toMatchObject({
@@ -146,11 +146,26 @@ describe("insights (hand-calculated)", () => {
     expect(by.backlog).toMatchObject({ title: "2 items waiting for AI classification" });
   });
 
+  it("lists the three biggest spikes and summarises the rest, so a quarter where everything rises stays readable", async () => {
+    // five more themes, each rising: 3 now vs 0 before (+3), 4 vs 1 (+3), 5 vs 2 (+3)... all spikes
+    const rising: [string, number, number][] = [["Alpha", 8, 1], ["Beta", 7, 1], ["Gamma", 5, 0], ["Delta", 4, 0], ["Epsilon", 3, 0]];
+    for (const [theme, now, before] of rising) {
+      for (let i = 0; i < now; i++) await mk(A.ws.id, { theme, sentiment: "NEGATIVE", days: 1 + (i % 20), area: theme });
+      for (let i = 0; i < before; i++) await mk(A.ws.id, { theme, sentiment: "NEGATIVE", days: 35 + i, area: theme });
+    }
+    const { insights } = await getInsights(ctxOf(A), q(), NOW);
+    const spikes = insights.filter((i) => i.kind === "spike");
+    // Billing (+5), Alpha (+7), Beta (+6), Gamma (+5), Delta (+4), Epsilon (+3): biggest three are Alpha, Beta, then Billing/Gamma (+5, more mentions first = Billing 6 > Gamma 5)
+    expect(spikes.slice(0, 3).map((s) => s.title)).toEqual(["Spike in Alpha", "Spike in Beta", "Spike in Billing"]);
+    expect(spikes[3]).toMatchObject({ title: "3 more themes also spiking", detail: "Gamma, Delta, Epsilon." });
+    expect(spikes).toHaveLength(4);
+  });
+
   it("does NOT raise findings the data does not support (controls)", async () => {
     const kinds = (await getInsights(ctxOf(A), q(), NOW)).insights.map((i) => i.title);
     expect(kinds.some((t) => /Search/.test(t))).toBe(false); // unchanged theme
     expect(kinds.some((t) => /volume/i.test(t))).toBe(false); // +40% is below the 50% threshold
-    expect(kinds.some((t) => /Onboarding is spiking/.test(t))).toBe(false); // only 2 mentions
+    expect(kinds.some((t) => /Spike in Onboarding/.test(t))).toBe(false); // only 2 mentions
   });
 
   it("ranks 'what to fix first' with the documented formula and explains each entry", async () => {

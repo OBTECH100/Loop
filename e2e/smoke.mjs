@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import Papa from "papaparse";
 import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -416,6 +417,86 @@ await step("tablet (820px): dashboard and report fit the screen", async () => {
   assert((await tp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 1, "tablet dashboard overflows");
   await shot(tp, "14-tablet-dashboard");
   await tctx.close();
+});
+
+await step("insights: dashboard card, then the full page with ranked priorities and how they are calculated", async () => {
+  await page.goto(`${BASE}/dashboard`);
+  await page.waitForSelector("text=See all and what to fix first");
+  await page.click("text=See all and what to fix first");
+  await page.waitForURL("**/insights");
+  await page.waitForSelector("h2:has-text('What to fix first')");
+  assert((await page.locator('[aria-label^="Priority "]').count()) >= 1, "no ranked priorities");
+  assert((await page.locator("h2:has-text('What we noticed')").count()) === 1, "no findings section");
+  await page.click("summary:has-text('How is this calculated?')");
+  await page.waitForSelector("text=negative mentions × (1 + growth)");
+  await shot(page, "16-insights", true);
+  await page.click('nav[aria-label="Period"] >> text=7 days');
+  await page.waitForURL("**/insights?range=7d");
+  assert(/aria-current="page"/.test(await page.content()), "the chosen period is not marked");
+});
+
+await step("customers: summary and table, health badges explain themselves, and a customer opens a filtered inbox", async () => {
+  await page.goto(`${BASE}/customers`);
+  await page.waitForSelector("h1:has-text('Customers')");
+  assert((await page.locator("tbody tr").count()) >= 5, "too few customers listed");
+  assert((await page.locator("tbody span[title*='days']").count()) >= 1, "health badges lack explanations");
+  await shot(page, "17-customers", true);
+  const link = page.locator("tbody tr td a").first();
+  const name = ((await link.textContent()) ?? "").trim();
+  await link.click();
+  await page.waitForURL(/\/inbox\?customer=/);
+  await page.waitForSelector("text=Showing feedback from");
+  assert((await page.locator(`strong:has-text("${name}")`).count()) >= 1, "the customer chip is missing");
+  assert((await page.locator('a[href^="/inbox/"]').count()) >= 1, "the filtered inbox is empty");
+  await page.click("text=Show everyone");
+  await page.waitForURL(`${BASE}/inbox`);
+});
+
+await step("export: the filtered inbox downloads as a real CSV that matches what the page says", async () => {
+  await page.goto(`${BASE}/inbox?sentiment=NEGATIVE`);
+  const label = (await page.locator('a:has-text("as CSV")').textContent()) ?? "";
+  const expected = Number((/Export ([\d,]+) as CSV/.exec(label) ?? [])[1]?.replace(/,/g, ""));
+  assert(expected > 0, `no count in "${label}"`);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.click('a:has-text("as CSV")')]);
+  assert(/^loop-feedback-\d{4}-\d{2}-\d{2}\.csv$/.test(download.suggestedFilename()), `filename ${download.suggestedFilename()}`);
+  const file = join(WORK, "export.csv");
+  await download.saveAs(file);
+  const bytes = readFileSync(file);
+  assert(bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf, "no UTF-8 byte order mark for Excel");
+  const rows = Papa.parse(bytes.toString("utf8").replace(/^\uFEFF/, "").trim(), { skipEmptyLines: true }).data;
+  assert(rows[0][0] === "id" && rows[0][10] === "content", `header ${rows[0]}`);
+  assert(rows.length - 1 === expected, `file has ${rows.length - 1} rows, the page said ${expected}`);
+  assert(rows.slice(1).every((r) => r[4] === "NEGATIVE"), "the export ignored the sentiment filter");
+});
+
+await step("detail page: similar feedback, a safe editable draft reply (formal tone differs), and viewers do not get the drafter", async () => {
+  await page.goto(`${BASE}/inbox?sentiment=NEGATIVE`);
+  await page.locator('a[href^="/inbox/"]').first().click();
+  await page.waitForSelector("h2:has-text('Similar feedback')");
+  await page.waitForSelector("text=/\\d+% similar/");
+  const url = page.url();
+  assert((await page.locator("text=It never sends anything").count()) === 1, "the 'never sends' reassurance is missing");
+  await page.click('button:has-text("Draft a reply")');
+  await page.waitForSelector("#reply-text");
+  const friendly = await page.inputValue("#reply-text");
+  assert(/sorry/i.test(friendly), `a negative item should be apologised to: ${friendly}`);
+  assert(!/refund|tomorrow|guarantee|promise|within \d/i.test(friendly), `the draft makes a promise: ${friendly}`);
+  await page.selectOption("#reply-tone", "formal");
+  await page.click('button:has-text("Draft again")');
+  await page.waitForFunction(() => /apologise/i.test(document.querySelector("#reply-text").value), null, { timeout: 30000 });
+  await page.fill("#reply-text", "My own edited wording for the customer.");
+  assert((await page.inputValue("#reply-text")) === "My own edited wording for the customer.", "the draft is not editable");
+  await shot(page, "18-detail-reply", true);
+  const vctx = await browser.newContext({ extraHTTPHeaders: HDRS, viewport: { width: 1360, height: 900 } });
+  const vp = await vctx.newPage();
+  await vp.goto(`${BASE}/login`);
+  await vp.fill("#email", "viewer@demo.loop.test");
+  await vp.fill("#password", "Demo-Viewer-2026");
+  await Promise.all([vp.waitForURL("**/dashboard", { timeout: 20000 }), vp.click('button[type="submit"]')]);
+  await vp.goto(url);
+  await vp.waitForSelector("h2:has-text('Similar feedback')");
+  assert((await vp.locator("text=Reply to this customer").count()) === 0, "a viewer can see the reply drafter");
+  await vctx.close();
 });
 
 await step("login lockout: after 5 wrong passwords the page says so (same for an unknown email), other emails are unaffected", async () => {

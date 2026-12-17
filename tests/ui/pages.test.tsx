@@ -249,7 +249,7 @@ describe("insights", () => {
     expect(html).toContain("See all and what to fix first");
     expect(html).toContain('href="/insights"');
     const top3 = html.slice(html.indexOf(">Insights<"));
-    expect(top3).toContain(`${spiking[0]} is spiking`.replace(/&/g, "&amp;"));
+    expect(spiking.some((name) => top3.includes(`Spike in ${name}`) || top3.includes("also spiking"))).toBe(true);
   });
 
   it("the Insights page ranks themes by the documented formula and explains how", async () => {
