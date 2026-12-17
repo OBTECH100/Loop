@@ -6,6 +6,7 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Field, FormAlert, inputClass } from "@/components/ui/field";
+import { useHydrated } from "@/lib/use-hydrated";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
 
 export function RegisterForm() {
@@ -13,6 +14,7 @@ export function RegisterForm() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
+  const hydrated = useHydrated();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -43,7 +45,7 @@ export function RegisterForm() {
 
   const fe = (k: string) => fieldErrors[k]?.[0];
   return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+    <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
       <div>
         <h1 className="text-lg font-semibold text-ink">Create your workspace</h1>
         <p className="mt-1 text-sm text-ink-soft">You will be the admin and can invite your team afterwards.</p>
@@ -61,7 +63,7 @@ export function RegisterForm() {
       <Field label="Password" htmlFor="password" error={fe("password")} hint="At least 10 characters, with a letter and a number.">
         <input id="password" name="password" type="password" autoComplete="new-password" required className={inputClass} />
       </Field>
-      <Button type="submit" className="w-full" disabled={busy}>
+      <Button type="submit" className="w-full" disabled={busy || !hydrated}>
         {busy ? "Creating workspace…" : "Create workspace"}
       </Button>
       <p className="text-center text-sm text-ink-soft">

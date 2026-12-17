@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useHydrated } from "@/lib/use-hydrated";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ export function MembersPanel({ members, currentUserId }: { members: Member[]; cu
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
+  const hydrated = useHydrated();
 
   const report = (err: unknown) => {
     if (err instanceof ClientApiError) {
@@ -133,7 +135,7 @@ export function MembersPanel({ members, currentUserId }: { members: Member[]; cu
         </table>
       </div>
 
-      <form onSubmit={add} className="space-y-4 rounded-xl border border-surface-line bg-white p-5" noValidate>
+      <form method="post" onSubmit={add} className="space-y-4 rounded-xl border border-surface-line bg-white p-5" noValidate>
         <div>
           <h3 className="font-medium text-ink">Add a team member</h3>
           <p className="mt-1 text-sm text-ink-soft">
@@ -160,7 +162,7 @@ export function MembersPanel({ members, currentUserId }: { members: Member[]; cu
             <input id="m-password" name="password" type="password" autoComplete="new-password" required className={inputClass} />
           </Field>
         </div>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy || !hydrated}>
           {busy ? "Adding…" : "Add member"}
         </Button>
       </form>

@@ -506,7 +506,14 @@ await step("login lockout: after 5 wrong passwords the page says so (same for an
   const tryLogin = async (email, pw) => { await lp.goto(`${BASE}/login`); await lp.waitForLoadState("networkidle"); await lp.fill("#email", email); await lp.fill("#password", pw); await lp.click('button[type="submit"]'); };
   for (let i = 0; i < 5; i++) { await tryLogin("victim@e2e.test", `wrong-password-${i}`); await lp.waitForSelector("text=Email or password is incorrect."); }
   await tryLogin("victim@e2e.test", "wrong-password-again");
-  await lp.waitForSelector("text=Too many failed attempts", { timeout: 15000 });
+  try {
+    await lp.waitForSelector("text=Too many failed attempts", { timeout: 15000 });
+  } catch (e) {
+    // keep evidence of what the LOGIN page showed (the generic failure screenshot is of the admin page)
+    await lp.screenshot({ path: join(SHOTS, "FAILED-lockout-login-page.png"), fullPage: true }).catch(() => {});
+    console.log("EVIDENCE lockout page text:", ((await lp.textContent("body").catch(() => "")) ?? "").replace(/\s+/g, " ").slice(0, 300));
+    throw e;
+  }
   await shot(lp, "15-login-locked");
   await tryLogin("someone.else@e2e.test", "wrong-password-1"); // a different account is not locked
   await lp.waitForSelector("text=Email or password is incorrect.");

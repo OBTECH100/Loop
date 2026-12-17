@@ -99,6 +99,19 @@ describe("code quality rules from the brief", () => {
     expect(read(join(ROOT, "src/app/api/auth/register/route.ts"))).toMatch(/withErrors\(/);
   });
 
+  it("forms that collect a password submit by POST and stay inert until the page's JavaScript has loaded", () => {
+    // Without a method the browser sends GET, which puts the email and PASSWORD into the URL if the form is submitted before
+    // React has attached its handler (history, server logs, Referer). So: method="post" AND a disabled submit until hydrated.
+    const withPassword = src.map(rel).filter((f) => /type="password"/.test(read(join(ROOT, f))));
+    expect(withPassword.length).toBeGreaterThanOrEqual(3); // login, register, add team member
+    for (const f of withPassword) {
+      const text = read(join(ROOT, f));
+      expect(text, `${f}: <form> must declare method="post"`).toMatch(/<form[^>]*\bmethod="post"/);
+      expect(text, `${f}: the submit button must wait for hydration`).toMatch(/useHydrated\(\)/);
+      expect(text, `${f}: the submit button must be disabled until hydrated`).toMatch(/disabled=\{[^}]*!hydrated[^}]*\}/);
+    }
+  });
+
   it("every route that spends AI budget or creates accounts is rate limited", () => {
     // Read-only AI endpoints and the token-protected scheduler are exempt; everything else under api/ai must call enforce().
     const exempt = new Set(["src/app/api/ai/status/route.ts", "src/app/api/ai/themes/route.ts", "src/app/api/ai/themes/[id]/route.ts"]);
