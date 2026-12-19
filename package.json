@@ -18,16 +18,12 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:reset": "prisma migrate reset",
-<<<<<<< HEAD
     "postinstall": "prisma generate",
     "e2e": "node e2e/smoke.mjs",
     "ai:check": "tsx scripts/ai-check.ts",
-    "e2e:limits": "node e2e/free-tier-limits.mjs"
-=======
+    "e2e:limits": "node e2e/free-tier-limits.mjs",
     "reset-password": "tsx scripts/reset-password.ts",
-    "mail:test": "tsx scripts/test-email.ts",
-    "postinstall": "prisma generate"
->>>>>>> 31732737518c62a3d87db328790d0f31136cd3fd
+    "mail:test": "tsx scripts/test-email.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
