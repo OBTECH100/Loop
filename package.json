@@ -25,6 +25,7 @@
     "reset-password": "tsx scripts/reset-password.ts",
     "mail:test": "tsx scripts/test-email.ts"
   },
+  
   "dependencies": {
     "@prisma/client": "^5.22.0",
     "bcryptjs": "^3.0.3",
