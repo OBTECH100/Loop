@@ -1,4 +1,4 @@
-import bcrypt from "bcryptjs";
+import { hashPassword } from "@/lib/password-hash";
 import { Prisma, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { badRequest, conflict, notFound } from "@/lib/errors";
@@ -6,12 +6,11 @@ import { uniqueSlug } from "@/lib/server-utils";
 import type { AuthContext } from "@/lib/session";
 import type { RegisterInput } from "@/lib/validations/auth";
 
-const BCRYPT_COST = 12;
 const memberSelect = { id: true, name: true, email: true, role: true, createdAt: true } as const;
 
 /** Registration: workspace + ADMIN user are created atomically; a failure leaves nothing behind. */
 export async function registerWorkspaceOwner(input: RegisterInput) {
-  const passwordHash = await bcrypt.hash(input.password, BCRYPT_COST);
+  const passwordHash = await hashPassword(input.password);
   try {
     return await prisma.$transaction(async (tx) => {
       const workspace = await tx.workspace.create({ data: { name: input.workspaceName, slug: uniqueSlug(input.workspaceName) } });
@@ -51,11 +50,12 @@ export async function listMembers(ctx: AuthContext) {
 }
 
 export async function addMember(ctx: AuthContext, input: { name: string; email: string; role: Role; password: string }) {
-  const passwordHash = await bcrypt.hash(input.password, BCRYPT_COST);
+  const passwordHash = await hashPassword(input.password);
   try {
     // workspaceId comes from the session, never from the request body.
     return await prisma.user.create({
-      data: { name: input.name, email: input.email, role: input.role, passwordHash, workspaceId: ctx.workspaceId },
+      // An admin adding a teammate vouches for the address, so it counts as confirmed (they have no link to wait for).
+      data: { name: input.name, email: input.email, role: input.role, passwordHash, workspaceId: ctx.workspaceId, emailVerifiedAt: new Date() },
       select: memberSelect,
     });
   } catch (err) {

@@ -1,22 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Sentiment } from "@prisma/client";
+import { Inbox as InboxIcon, SearchX } from "lucide-react";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { inputClass } from "@/components/ui/field";
-import { Button } from "@/components/ui/button";
+import { buttonClass } from "@/components/ui/button-styles";
 import { AddFeedbackForm } from "@/components/inbox/add-feedback-form";
+import { ClassifyButton } from "@/components/inbox/classify-button";
 import { ImportPanel } from "@/components/inbox/import-panel";
+import { InboxFilters } from "@/components/inbox/inbox-filters";
 import { InboxList } from "@/components/inbox/inbox-list";
+<<<<<<< HEAD
 import { ClassifyBanner } from "@/components/ai/classify-banner";
 import { getQueueStats } from "@/services/classification.service";
+=======
+import { aiEnabled } from "@/lib/ai";
+>>>>>>> 31732737518c62a3d87db328790d0f31136cd3fd
 import { requirePageContext } from "@/lib/guards";
 import { can } from "@/lib/permissions";
-import { CHANNELS, CHANNEL_LABEL, SENTIMENT_LABEL, STATUSES, STATUS_LABEL } from "@/lib/labels";
 import { listFeedbackQuerySchema } from "@/lib/validations/feedback";
+import { countPendingClassification } from "@/services/classify.service";
 import { listFeedback, listThemeOptions } from "@/services/feedback.service";
 
-export const metadata: Metadata = { title: "Feedback inbox" };
+export const metadata: Metadata = { title: "Feedback Inbox" };
 export const dynamic = "force-dynamic";
 
 const iso = (d?: Date) => (d ? d.toISOString().slice(0, 10) : "");
@@ -32,7 +37,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
   const query = parsed.success ? parsed.data : listFeedbackQuerySchema.parse({});
   const [result, themes] = await Promise.all([listFeedback(ctx, query), listThemeOptions(ctx)]);
   const canWrite = can(ctx.role, "feedback:write");
+<<<<<<< HEAD
   const queue = can(ctx.role, "feedback:classify") ? await getQueueStats(ctx) : { pending: 0, needsReview: 0 };
+=======
+  const pending = can(ctx.role, "feedback:classify") && aiEnabled() ? await countPendingClassification(ctx) : 0;
+>>>>>>> 31732737518c62a3d87db328790d0f31136cd3fd
 
   const active = {
     q: query.q,
@@ -40,9 +49,14 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
     status: query.status,
     sentiment: query.sentiment,
     theme: query.theme,
+<<<<<<< HEAD
     customer: query.customer,
     from: iso(query.from),
     to: iso(query.to),
+=======
+    from: iso(query.from) || undefined,
+    to: iso(query.to) || undefined,
+>>>>>>> 31732737518c62a3d87db328790d0f31136cd3fd
   };
   const filtered = Object.values(active).some(Boolean);
   const href = (page: number) =>
@@ -51,15 +65,26 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
   return (
     <>
       <PageHeader
-        title="Feedback inbox"
-        description="Everything customers have told you, newest first."
-        action={canWrite ? undefined : <Badge>Read-only access</Badge>}
+        title="Feedback Inbox"
+        description="Collect, review and manage customer feedback in one place."
+        action={
+          canWrite ? (
+            <>
+              {pending > 0 && <ClassifyButton pending={pending} />}
+              <ImportPanel />
+              <AddFeedbackForm />
+            </>
+          ) : (
+            <Badge>Read-only access</Badge>
+          )
+        }
       />
       {!parsed.success && (
         <p role="alert" className="mb-4 rounded-lg bg-negative-50 px-3 py-2 text-sm text-negative-700">
           Some filters were not valid and were ignored.
         </p>
       )}
+<<<<<<< HEAD
       <ClassifyBanner pending={queue.pending} needsReview={queue.needsReview} />
       {canWrite && (
         <div className="mb-5 space-y-3">
@@ -135,24 +160,27 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
           </Link>
         </p>
       )}
+=======
 
-      <Card>
+      <InboxFilters active={active} themes={themes} />
+>>>>>>> 31732737518c62a3d87db328790d0f31136cd3fd
+
+      <Card className="overflow-hidden">
         {result.items.length === 0 ? (
           <EmptyState
+            icon={filtered ? <SearchX size={20} /> : <InboxIcon size={20} />}
             title={filtered ? "Nothing matches those filters" : "No feedback yet"}
             description={
               filtered
                 ? "Try different words or clear the filters."
                 : canWrite
-                  ? "Add feedback, import a CSV, or generate sample data above."
+                  ? "Add feedback, import a CSV, or generate sample data to get started."
                   : "An analyst or admin needs to add feedback first."
             }
             action={
               filtered ? (
-                <Link href="/inbox">
-                  <Button size="sm" variant="secondary">
-                    Clear filters
-                  </Button>
+                <Link href="/inbox" className={buttonClass("secondary", "sm")}>
+                  Clear filters
                 </Link>
               ) : undefined
             }
@@ -161,7 +189,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
           <InboxList canWrite={canWrite} items={result.items.map((f) => ({ ...f, submittedAt: f.submittedAt.toISOString() }))} />
         )}
         {result.total > 0 && (
-          <nav className="flex items-center justify-between border-t border-surface-line px-5 py-3 text-sm" aria-label="Pagination">
+          <nav className="flex items-center justify-between border-t border-surface-line px-4 py-3 text-sm" aria-label="Pagination">
             <p className="text-ink-soft">
               Page {result.page} of {result.totalPages} · {result.total.toLocaleString()} {result.total === 1 ? "item" : "items"}
             </p>
@@ -174,17 +202,13 @@ export default async function InboxPage({ searchParams }: { searchParams: Record
             </a>
             <div className="flex gap-2">
               {result.page > 1 && (
-                <Link href={href(result.page - 1)}>
-                  <Button variant="secondary" size="sm">
-                    Previous
-                  </Button>
+                <Link href={href(result.page - 1)} className={buttonClass("secondary", "sm")}>
+                  Previous
                 </Link>
               )}
               {result.page < result.totalPages && (
-                <Link href={href(result.page + 1)}>
-                  <Button variant="secondary" size="sm">
-                    Next
-                  </Button>
+                <Link href={href(result.page + 1)} className={buttonClass("secondary", "sm")}>
+                  Next
                 </Link>
               )}
             </div>

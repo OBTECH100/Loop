@@ -69,6 +69,7 @@ describe("dashboard page (server-rendered with real data)", () => {
     const exp = await expectedFigures();
     expect(exp.total).toBeGreaterThan(50); // the demo data is large enough to be meaningful
     const html = await render(DashboardPage({ searchParams: {} }));
+<<<<<<< HEAD
     expect(html).toMatch(kpi(exp.total));
     expect(html).toMatch(kpi(exp.negative));
     expect(html).toMatch(kpi(exp.positive));
@@ -81,6 +82,15 @@ describe("dashboard page (server-rendered with real data)", () => {
       WHERE ft."workspaceId" = ${await demoWorkspaceId()} AND f."submittedAt" >= ${start} AND f."submittedAt" < ${end}
       GROUP BY t.name ORDER BY n DESC, t.name ASC LIMIT 1`;
     expect(html).toContain(`${top.name} ${top.n}`);
+=======
+    expect(html).toMatch(/text-3xl[^>]*>12</); // total feedback
+    expect(html).toMatch(/text-3xl[^>]*>50%</); // 6 of 12 classified are negative
+    expect(html).toContain("Requiring review");
+    expect(html).toMatch(/text-3xl[^>]*>8</); // 8 seeded rows still have status New
+    expect(html).toContain("Feedback volume per day: 12 items over 30 days");
+    expect(html).toContain("Feature requests 3"); // top theme in the chart's accessible label
+    expect(html).toContain("Spike"); // 3 mentions, none in previous period
+>>>>>>> 31732737518c62a3d87db328790d0f31136cd3fd
     expect(html).toContain("Trending issues");
     expect(html).toContain("Spike"); // the seed deliberately contains a billing spike
   });
@@ -197,10 +207,12 @@ describe("feedback detail page", () => {
 describe("settings page", () => {
   it("only admins see team management", async () => {
     await as("ADMIN");
-    expect(await render(SettingsPage())).toContain("Add a team member");
+    const adminSettings = await render(SettingsPage());
+    expect(adminSettings).toContain("Open Administration");
+    expect(adminSettings).toContain("Change password");
     await as("ANALYST");
     const a = await render(SettingsPage());
-    expect(a).not.toContain("Add a team member");
+    expect(a).not.toContain("Open Administration");
     expect(a).toContain("Only admins can change this");
   });
 });

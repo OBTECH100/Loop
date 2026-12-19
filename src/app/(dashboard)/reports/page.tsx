@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
+<<<<<<< HEAD
 import Link from "next/link";
 import { format } from "date-fns";
 import { AiModeNotice } from "@/components/ai/ai-mode-notice";
 import { GenerateReportForm } from "@/components/reports/generate-form";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
+=======
+import { PageHeader } from "@/components/ui/card";
+import { ReportsWorkspace } from "@/components/reports/reports-workspace";
+>>>>>>> 31732737518c62a3d87db328790d0f31136cd3fd
 import { requirePageContext } from "@/lib/guards";
 import { can } from "@/lib/permissions";
 import { listReports } from "@/services/report.service";
@@ -12,6 +17,7 @@ import { listReports } from "@/services/report.service";
 export const metadata: Metadata = { title: "Reports" };
 export const dynamic = "force-dynamic";
 
+<<<<<<< HEAD
 const day = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 export default async function ReportsPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
@@ -86,6 +92,18 @@ export default async function ReportsPage({ searchParams }: { searchParams: Reco
           </nav>
         )}
       </Card>
+=======
+export default async function ReportsPage() {
+  const ctx = await requirePageContext("reports:read");
+  const reports = await listReports(ctx);
+  return (
+    <>
+      <PageHeader
+        title="Voice-of-Customer Reports"
+        description="Turn any date range into a shareable report of what customers are saying."
+      />
+      <ReportsWorkspace reports={reports} canCreate={can(ctx.role, "reports:create")} />
+>>>>>>> 31732737518c62a3d87db328790d0f31136cd3fd
     </>
   );
 }

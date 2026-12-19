@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge, SentimentBadge, StatusBadge } from "@/components/ui/badge";
 import { FeedbackActions } from "@/components/inbox/feedback-actions";
@@ -53,9 +53,9 @@ export default async function FeedbackDetailPage({ params }: { params: { id: str
       f.themes.length ? (
         <span key="t" className="flex flex-wrap gap-1.5">
           {f.themes.map((t) => (
-            <Badge key={t.theme.id} className="bg-brand-50 text-brand-700">
-              {t.theme.name}
-            </Badge>
+            <Link key={t.theme.id} href={`/themes/${t.theme.id}`}>
+              <Badge className="bg-brand-50 text-brand-700 hover:bg-brand-100">{t.theme.name}</Badge>
+            </Link>
           ))}
         </span>
       ) : (
@@ -71,9 +71,14 @@ export default async function FeedbackDetailPage({ params }: { params: { id: str
       </Link>
       <Card className="max-w-3xl p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <h1 className="text-lg font-semibold text-ink">Feedback</h1>
-          {can(ctx.role, "feedback:write") ? <FeedbackActions id={f.id} status={f.status} /> : <StatusBadge status={f.status} />}
+          <h1 className="text-xl font-semibold tracking-tight text-ink">Feedback</h1>
+          {can(ctx.role, "feedback:write") ? (
+            <FeedbackActions id={f.id} status={f.status} redirectOnDelete="/inbox" />
+          ) : (
+            <StatusBadge status={f.status} />
+          )}
         </div>
+<<<<<<< HEAD
         <blockquote className="mt-4 whitespace-pre-wrap border-l-2 border-brand-600 pl-4 text-ink">{f.content}</blockquote>
         {f.explanation && <p className="mt-4 rounded-lg bg-ai-50 px-3 py-2 text-sm text-ai-700">{f.explanation}</p>}
         {f.classificationError && (
@@ -88,6 +93,18 @@ export default async function FeedbackDetailPage({ params }: { params: { id: str
         )}
         {can(ctx.role, "feedback:write") && <ReplyDrafter id={f.id} />}
         <dl className="mt-6 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-[9rem_1fr]">
+=======
+        <blockquote className="mt-4 whitespace-pre-wrap border-l-2 border-brand-600 pl-4 text-[15px] leading-relaxed text-ink">
+          {f.content}
+        </blockquote>
+        {f.explanation && (
+          <p className="mt-4 flex items-start gap-2 rounded-lg bg-ai-50 px-3 py-2 text-sm text-ai-700">
+            <Sparkles size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+            {f.explanation}
+          </p>
+        )}
+        <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-[9rem_1fr]">
+>>>>>>> 31732737518c62a3d87db328790d0f31136cd3fd
           {rows.map(([k, v]) => (
             <div key={k} className="contents">
               <dt className="text-ink-soft">{k}</dt>

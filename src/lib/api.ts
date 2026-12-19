@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { ZodError, type ZodTypeAny, type z } from "zod";
+<<<<<<< HEAD
 import { AIConfigError, AIProviderError } from "@/lib/ai/errors";
+=======
+>>>>>>> 31732737518c62a3d87db328790d0f31136cd3fd
 import { ApiError, RateLimitError, badRequest, forbidden, unauthorized } from "@/lib/errors";
 import { can, type Permission } from "@/lib/permissions";
 import { getAuthContext, type AuthContext } from "@/lib/session";
@@ -11,6 +14,12 @@ export const ok = <T>(data: T, status = 200) => NextResponse.json({ data }, { st
 export const created = <T>(data: T) => ok(data, 201);
 
 export function errorResponse(err: unknown): NextResponse {
+  if (err instanceof RateLimitError) {
+    return NextResponse.json(
+      { error: { code: err.code, message: err.message } },
+      { status: 429, headers: { "Retry-After": String(err.retryAfterSec) } },
+    );
+  }
   if (err instanceof ApiError) {
     return NextResponse.json(
       { error: { code: err.code, message: err.message, details: err.details } },
@@ -46,6 +55,18 @@ export function errorResponse(err: unknown): NextResponse {
     if (err.code === "P2002")
       return NextResponse.json({ error: { code: "CONFLICT", message: "That record already exists." } }, { status: 409 });
     if (err.code === "P2025") return NextResponse.json({ error: { code: "NOT_FOUND", message: "Resource not found." } }, { status: 404 });
+  }
+  // The database is not running (Docker stopped, wrong port). Say so, instead of a mystery "something went wrong".
+  if (err instanceof Prisma.PrismaClientInitializationError) {
+    console.error("[api] database unreachable:", err.message.split("\n").filter(Boolean).pop());
+    return NextResponse.json(
+      { error: { code: "DATABASE_UNAVAILABLE", message: "We can’t reach the database right now. If you are running locally, start it (docker compose up -d) and try again." } },
+      { status: 503 },
+    );
+  }
+  // A generated Prisma client older than the schema (forgot `npx prisma generate` after an update): tell the developer how to fix it.
+  if (err instanceof Prisma.PrismaClientValidationError && /Unknown (argument|field)/i.test(err.message)) {
+    console.error("[api] The Prisma client is out of date with prisma/schema.prisma. Stop the server and run:  npx prisma generate");
   }
   console.error("[api] unhandled error", err); // full detail stays in server logs only
   return NextResponse.json({ error: { code: "INTERNAL", message: "Something went wrong on our side." } }, { status: 500 });

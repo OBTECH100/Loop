@@ -47,6 +47,32 @@ enum ClassificationStatus {
   NEEDS_REVIEW
 }
 
+enum ReviewStore {
+  APP_STORE
+  PLAY_STORE // reserved: not connected yet (Google offers no public API for other apps' reviews)
+}
+
+/// An app whose store reviews are pulled into the feedback inbox.
+model ReviewSource {
+  id           String      @id @default(cuid())
+  workspaceId  String
+  store        ReviewStore
+  externalId   String // Apple's numeric app id
+  name         String
+  developer    String?
+  iconUrl      String?
+  country      String      @default("us") // each storefront has its own reviews
+  lastSyncedAt DateTime?
+  lastSyncNew  Int         @default(0)
+  lastError    String?
+  createdAt    DateTime    @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, store, externalId, country])
+  @@index([workspaceId])
+}
+
 model Workspace {
   id        String   @id @default(cuid())
   name      String
@@ -60,6 +86,8 @@ model Workspace {
   feedbackThemes FeedbackTheme[]
   embeddings     Embedding[]
   reports        Report[]
+  passwordResets PasswordResetRequest[]
+  reviewSources  ReviewSource[]
 }
 
 model User {
@@ -71,9 +99,17 @@ model User {
   workspaceId  String
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  // Set when a password is reset. Any session signed in before this moment stops working (see getAuthContext).
+  passwordChangedAt DateTime?
+  // When the owner proved they control this email (clicked the emailed link, signed in with Google, or reset a password by email).
+  emailVerifiedAt   DateTime?
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  reports   Report[]
+  workspace      Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  reports        Report[]
+  resetRequests  PasswordResetRequest[] @relation("ResetRequester")
+  resolvedResets PasswordResetRequest[] @relation("ResetResolver")
+  resetTokens    PasswordResetToken[]
+  verifyTokens   EmailVerificationToken[]
 
   @@index([workspaceId])
   @@index([workspaceId, role])
@@ -188,6 +224,7 @@ model Report {
   @@index([workspaceId, createdAt])
 }
 
+<<<<<<< HEAD
 /// Fixed-window counters for rate limiting. Not tenant data: `key` is a hashed identifier
 /// such as "login-email-ip:<sha256>", so no email address or IP address is stored.
 model RateLimit {
@@ -197,4 +234,64 @@ model RateLimit {
 
   @@id([key, windowStart])
   @@index([windowStart])
+=======
+// A person who forgot their password asks their workspace admin for a temporary one. There is no email service,
+// so the request waits here until an admin resolves it. At most one OPEN request per user (partial unique index in
+// the migration), so the public request form cannot be used to fill this table.
+model PasswordResetRequest {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  userId       String
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user       User      @relation("ResetRequester", fields: [userId], references: [id], onDelete: Cascade)
+  resolvedBy User?     @relation("ResetResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, resolvedAt])
+  @@index([userId])
+}
+
+// One-time "reset your password" links. Only the SHA-256 of the token is stored, so a database leak does not hand out
+// working links. A token is single use and expires after an hour.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Counters behind rate limiting. They live in Postgres, not memory, so the limits hold across serverless instances.
+// Keys are hashes of the email / IP, so no personal data is stored here. Not tenant data (no workspaceId).
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+// The 6-digit "confirm your email" code. Only a keyed hash (HMAC with the server secret) is stored, because a 6-digit code
+// would be trivial to brute-force from a plain hash. It expires in minutes and dies after a few wrong guesses.
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  attempts  Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+>>>>>>> 31732737518c62a3d87db328790d0f31136cd3fd
 }

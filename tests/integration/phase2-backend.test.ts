@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { asUser, authMock, jsonReq, params } from "../helpers/http";
+import { asUser, authMock, jsonReq } from "../helpers/http";
 
 vi.mock("@/lib/auth", () => authMock());
 vi.mock("@/lib/prisma", async () => ({ prisma: (await import("../helpers/db")).testPrisma }));
